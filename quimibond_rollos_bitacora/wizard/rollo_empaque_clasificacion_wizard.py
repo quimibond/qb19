@@ -207,7 +207,7 @@ class RolloEmpaqueClasificacionWizard(models.TransientModel):
         if self.cambia and not (self.motivo_ajuste or '').strip():
             raise UserError(_('Captura el motivo del cambio: la calidad o los metros no son los de Inspección '
                               '(%(c)s, %(m).2f m).', c=dict(CLASIFICACIONES).get(rollo.clasificacion), m=rollo.metros))
-        return self.env['hr.employee']._qb_operador_requerido(self.empleado_numero)
+        return self.env['hr.employee']._qb_operador_requerido(self.empleado_numero, 'clasificacion')
 
     def action_confirmar(self):
         self.ensure_one()

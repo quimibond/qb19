@@ -83,6 +83,7 @@ class RolloInspeccionWizard(models.TransientModel):
 
     def action_confirmar(self):
         self.ensure_one()
+        self.env['mrp.rollo.acceso']._verificar('inspeccion', self.env['hr.employee']._qb_operador(self.empleado_numero))
         rollo = self.rollo_id
         if not rollo:
             raise UserError(_('Escanea el código de barras de la etiqueta de Rama del rollo.'))

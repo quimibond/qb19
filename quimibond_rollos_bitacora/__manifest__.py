@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Quimibond - Taras y Bitácora de Rollos (Tela Acabada)',
-    'version': '19.0.3.25.0',
+    'version': '19.0.3.26.0',
     'category': 'Manufacturing',
     'summary': 'Tabla de taras por producto y operación, bitácora de rollos y pesaje en Rama de la MO en kg',
     'description': """
@@ -54,6 +54,9 @@ Diseño técnico v5.4, §8, §9, §12.1 y §13.
 * 3.21.0 (Junta de Calidad, 2026-11-13): al liberar, control de calidad registra la calidad final de cada rollo PQ (PQ, FE
   o Segunda; FE y Segunda piden defectos y causa del cambio). Empaque ve la calidad de Inspección y la de laboratorio y
   arranca con la de laboratorio; puede cambiarla antes de confirmar.
+* 3.25.0 (junta del piloto, 2026-11-26): todas las etiquetas de 10 x 7.6 cm, ZPL sin acentos.
+* 3.26.0: Manufactura → Configuración → «Empleados por botón» y Calidad → Laboratorio → «Empleados por botón»: qué empleados
+  usan cada botón de Rama, desperdicio de Rama, Inspección, Juntar Tramos, Clasificación y los de Calidad. Lista vacía = todos.
 """,
     'author': 'Jose Sacramento Consolti',
     'license': 'LGPL-3',
@@ -69,6 +72,7 @@ Diseño técnico v5.4, §8, §9, §12.1 y §13.
         'security/ir.model.access.csv',
         'data/calidad.defecto.tela.csv',
         'data/ir_config_parameter.xml',
+        'data/mrp_rollo_acceso_data.xml',
         'views/calidad_defecto_tela_views.xml',
         'views/mrp_inspeccion_restriccion_views.xml',
         'views/mrp_tara_producto_views.xml',
@@ -87,6 +91,7 @@ Diseño técnico v5.4, §8, §9, §12.1 y §13.
         'wizard/rollo_liberacion_lab_wizard_views.xml',
         'wizard/rollo_tramo_wizard_views.xml',
         'report/report_etiqueta_rama.xml',
+        'views/mrp_rollo_acceso_views.xml',
         'views/menus.xml',
     ],
     'post_init_hook': 'post_init_hook',
