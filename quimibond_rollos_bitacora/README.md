@@ -474,6 +474,17 @@ que **Odoo asigna el número de baño**:
 - La etiqueta final imprime el número de baño como «Lote de producción» y en el código de barras
   (metros;kg;baño;rollo). La orden se busca por número de baño.
 
+## Empleados por botón (3.26.0, junta del piloto 26-nov-2026)
+
+- Manufactura → Configuración → **Empleados por botón**: Rama (registro y etiquetado de rollos), desperdicios de Rama,
+  Inspección (registro y etiquetado), Juntar Tramos y Clasificación (clasificar y etiquetar). Calidad → Laboratorio tela
+  acabada → **Empleados por botón**: Registro Rama, Revisión tela acabada y Liberar para Empaque.
+- Modelo `mrp.rollo.acceso` (un registro por botón, datos `noupdate`). **Lista vacía = sin restricción** (como antes); con
+  lista, solo esos empleados: el asistente busca el número como siempre (`hr.employee._qb_operador_requerido(numero, clave)`)
+  y rechaza a quien no esté.
+- Registro Rama y Revisión tela acabada (`quimibond_hojas_calidad` 3.1.0) piden número de empleado solo cuando su botón tiene lista.
+- Quitar tramo se valida con el botón de Inspección; el legado `rollo.inspeccion.wizard` también.
+
 ## Etiquetas de 10 x 7.6 cm (3.25.0, junta del piloto 26-nov-2026)
 
 - **Todas las etiquetas** (Rama, preliminar de Inspección, desperdicios y finales PQ, FE, Segunda y Desperdicio) miden

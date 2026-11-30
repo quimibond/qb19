@@ -10,4 +10,7 @@
               parent="menu_laboratorio_tela_acabada" action="mrp_hoja_revision_wizard_action" sequence="10"/>
     <menuitem id="menu_liberar_empaque" name="Liberar para Empaque"
               parent="menu_laboratorio_tela_acabada" action="rollo_liberacion_lab_menu_action" sequence="20"/>
+    <menuitem id="menu_calidad_acceso" name="Empleados por botón"
+              parent="menu_laboratorio_tela_acabada" action="quimibond_rollos_bitacora.action_mrp_rollo_acceso_calidad"
+              groups="quality.group_quality_manager" sequence="90"/>
 </odoo>

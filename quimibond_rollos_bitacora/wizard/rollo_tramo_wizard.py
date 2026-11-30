@@ -92,7 +92,7 @@ class RolloTramoWizard(models.TransientModel):
             raise UserError(_('La ficha del acabado no tiene rendimiento: captura los metros del tramo.'))
         if not self.defecto_ids:
             raise UserError(_('Captura al menos un defecto: el tramo se quitó por una causa.'))
-        emp = self.env['hr.employee']._qb_operador_requerido(self.empleado_numero)
+        emp = self.env['hr.employee']._qb_operador_requerido(self.empleado_numero, 'inspeccion')
         self.env['mrp.inspeccion.restriccion']._validar_centro(self.workcenter_id, self.product_id)
         return emp
 
@@ -247,7 +247,7 @@ class RolloTramosJuntarWizard(models.TransientModel):
         if not self.defecto_ids:
             raise UserError(_('Captura al menos un defecto: un rollo de %s necesita la causa.',
                               dict(CALIDADES_TRAMOS).get(self.clasificacion)))
-        emp = self.env['hr.employee']._qb_operador_requerido(self.empleado_numero)
+        emp = self.env['hr.employee']._qb_operador_requerido(self.empleado_numero, 'juntar_tramos')
         if emp and not emp.siglas:
             raise UserError(_('El operador %s no tiene siglas: captúralas en el empleado (van en la etiqueta).', emp.name))
         self.env['mrp.inspeccion.restriccion']._validar_centro(self.workcenter_id, self.product_id)

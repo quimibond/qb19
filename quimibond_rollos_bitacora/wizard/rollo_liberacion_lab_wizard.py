@@ -84,7 +84,7 @@ class RolloLiberacionLabWizard(models.TransientModel):
                               'a abrirla.', orden.name))
         for linea in self.linea_ids:
             linea._validar()
-        empleado = self.env['hr.employee'].sudo()._qb_operador_requerido(self.empleado_numero)
+        empleado = self.env['hr.employee'].sudo()._qb_operador_requerido(self.empleado_numero, 'calidad_liberar')
         self._validar_puesto(empleado)
         operador = ' - '.join(filter(None, [self.empleado_numero, empleado.name if empleado else False]))
         ahora = fields.Datetime.now()

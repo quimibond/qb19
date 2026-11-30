@@ -5,6 +5,7 @@ from . import mrp_tara_producto
 from . import mrp_rollo_bitacora
 from . import mrp_rollo_final  # 3.1.0: después de la bitácora (la extiende)
 from . import mrp_rollo_tramo  # 3.22.0: tramos quitados a los rollos (los junta un rollo final)
+from . import mrp_rollo_acceso  # 3.26.0: empleados con acceso por botón
 from . import hr_employee
 from . import stock_lot
 from . import stock_move  # 3.3.1: la orden de saldos no lanza abastecimiento
