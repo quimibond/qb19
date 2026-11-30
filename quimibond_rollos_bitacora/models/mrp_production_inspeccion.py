@@ -29,7 +29,7 @@ from odoo import api, fields, models, _
 from odoo.exceptions import UserError
 from odoo.tools import float_compare, float_is_zero
 
-from .mrp_rollo_bitacora import CALIDADES_EN_METROS, CLASIFICACIONES, PARAM_PRELIM_ALTO, PARAM_PRELIM_ANCHO
+from .mrp_rollo_bitacora import CALIDADES_EN_METROS, CLASIFICACIONES
 from .mrp_production import DESPERDICIO_RAMA
 
 PARAM_CIERRE_MINIMO_PCT = 'quimibond_rollos_bitacora.cierre_minimo_pct'
@@ -267,11 +267,11 @@ class MrpProductionInspeccion(models.Model):
 
     def _zpl_etiqueta_desperdicio(self, producto, lote, kg, fecha):
         """Etiqueta del desperdicio (3.15.0, José 2026-11-08; la de Rama desde 3.17.0): fecha, producto (código), nombre,
-        número de lote, cantidad con su unidad de medida y el código de barras del número de lote. Tamaño: el de la
-        preliminar (68 x 38 mm, ajustable en Ajustes de la etiqueta preliminar)."""
+        número de lote, cantidad con su unidad de medida y el código de barras del número de lote. Tamaño: el de todas las
+        etiquetas (10 x 7.6 cm, ajustable en Ajustes)."""
         fecha = fields.Datetime.context_timestamp(self, fecha or fields.Datetime.now())
         return self.env['mrp.rollo.bitacora']._zpl_preliminar_acomodo(
-            PARAM_PRELIM_ANCHO, PARAM_PRELIM_ALTO, [
+            [
                 'PRODUCTO: %s' % (producto.default_code or ''),
                 'NOMBRE: %s' % producto.name,
                 'FECHA: %s' % fecha.strftime('%d/%m/%Y %H:%M'),

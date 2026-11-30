@@ -474,6 +474,18 @@ que **Odoo asigna el número de baño**:
 - La etiqueta final imprime el número de baño como «Lote de producción» y en el código de barras
   (metros;kg;baño;rollo). La orden se busca por número de baño.
 
+## Etiquetas de 10 x 7.6 cm (3.25.0, junta del piloto 26-nov-2026)
+
+- **Todas las etiquetas** (Rama, preliminar de Inspección, desperdicios y finales PQ, FE, Segunda y Desperdicio) miden
+  10 x 7.6 cm = 800 x 608 puntos a 203 dpi. Parámetros únicos `quimibond_rollos_bitacora.etiqueta_ancho/alto`
+  (Ajustes → Tamaño de las etiquetas); la migración 3.25.0 borra los seis parámetros anteriores por tipo.
+- **Impresión:** el ZPL sale sin acentos ni caracteres fuera de ASCII (`ARTICULO`, no `ARTÍCULO`) y todas empiezan con
+  `^XA^PW..^LL..^CI28^LH0,0`. Las de desperdicio, que no llevaban acentos, sí imprimían; las de Rama e Inspección no.
+  Si siguen sin salir, revisar en la IoT Box la impresora asignada a cada reporte de etiqueta.
+- **Final:** banda con el código del producto, metros y yardas, peso neto y bruto (PQ) o kilos y libras (FE, Segunda,
+  Desperdicio), lote, rollo, **un solo** código de barras, fecha de fabricación y siglas. Ya no lleva color, ancho,
+  textos informativos al pie («Nuestras entretelas…», «Hecho en México») ni el segundo código con siglas de defectos.
+
 ## Etiquetas preliminares de 68 x 38 mm (3.4.0, Dirección 2026-11-05)
 
 Hay dos etiquetas preliminares, una de Rama y otra de Inspección, de **68 mm de ancho x 38 mm de alto**

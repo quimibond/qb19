@@ -1,4 +1,6 @@
 # -*- coding: utf-8 -*-
+import unicodedata
+
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError
 
@@ -23,17 +25,11 @@ LIBRAS_POR_KG = 2.2046226
 
 PARAM_ALERTA_METROS_INSP = 'quimibond_rollos_bitacora.alerta_metros_insp'
 PARAM_ALERTA_DIFERENCIA_PCT = 'quimibond_rollos_bitacora.alerta_diferencia_pct'
-# Etiqueta final (3.3.7, Sistemas 2026-11-05): 76 mm de ancho x 102 mm de alto = 608 x 816 puntos a 203 dpi.
-PARAM_FINAL_ANCHO = 'quimibond_rollos_bitacora.etiqueta_final_ancho'
-PARAM_FINAL_ALTO = 'quimibond_rollos_bitacora.etiqueta_final_alto'
-FINAL_ANCHO, FINAL_ALTO = 608, 816
-# Etiquetas preliminares de Rama e Inspección (3.4.0, Sistemas 2026-11-05): 68 mm de ancho x 38 mm de alto
-# = 544 x 304 puntos a 203 dpi. Inspección imprime al confirmar la preliminar o la final (parámetro).
-PARAM_RAMA_ANCHO = 'quimibond_rollos_bitacora.etiqueta_rama_ancho'
-PARAM_RAMA_ALTO = 'quimibond_rollos_bitacora.etiqueta_rama_alto'
-PARAM_PRELIM_ANCHO = 'quimibond_rollos_bitacora.etiqueta_prelim_ancho'
-PARAM_PRELIM_ALTO = 'quimibond_rollos_bitacora.etiqueta_prelim_alto'
-PRELIM_ANCHO, PRELIM_ALTO = 544, 304
+# Tamaño único de todas las etiquetas (3.25.0, junta del 26-nov-2026): 10 cm de ancho x 7.6 cm de alto = 800 x 608 puntos
+# a 203 dpi (8 puntos = 1 mm). Rama, preliminar de Inspección, desperdicios y finales lo comparten.
+PARAM_ETIQUETA_ANCHO = 'quimibond_rollos_bitacora.etiqueta_ancho'
+PARAM_ETIQUETA_ALTO = 'quimibond_rollos_bitacora.etiqueta_alto'
+ETIQUETA_ANCHO, ETIQUETA_ALTO = 800, 608
 PARAM_INSPECCION_IMPRIME = 'quimibond_rollos_bitacora.inspeccion_imprime'
 CALIDAD_CORTA = {'PQ': 'PQ', 'FE': 'FE', 'SEGUNDA': '2DA', 'DESP': 'DESP'}
 
@@ -195,51 +191,69 @@ class MrpRolloBitacora(models.Model):
 
     @api.model
     def _zpl_texto(self, texto):
-        """Quita los caracteres de control de ZPL (^ y ~) de un texto libre."""
-        return (texto or '').replace('^', ' ').replace('~', ' ')
+        """Texto seguro para ZPL: sin acentos ni signos fuera de ASCII (la etiquetadora de planta no imprimió las etiquetas
+        con «Í» o «Ó»; las de desperdicio, sin acentos, sí) y sin los caracteres de control ^ y ~."""
+        texto = unicodedata.normalize('NFKD', texto or '')
+        texto = ''.join(c for c in texto if not unicodedata.combining(c)).encode('ascii', 'ignore').decode('ascii')
+        return texto.replace('^', ' ').replace('~', ' ')
 
     @api.model
-    def _zpl_preliminar_acomodo(self, param_ancho, param_alto, renglones, cantidades, lote, calidad=False):
-        """Etiqueta preliminar de 68 x 38 mm (544 x 304 puntos a 203 dpi; escala si Ajustes cambia el tamaño), 3.4.0.
-        Arriba los `renglones` (artículo, orden, fecha, centro); en medio las `cantidades` en grande (kg, metros); abajo
-        el código de barras del lote con su texto. `calidad` (PQ, FE, 2DA, DESP) va en un recuadro a la derecha."""
+    def _zpl_medidas(self):
+        """(ancho, alto, p): tamaño de la etiqueta en puntos (Ajustes; 800 x 608 de fábrica) y la función que escala una
+        medida del diseño base de 800 x 608 si se cambia el tamaño."""
         params = self.env['ir.config_parameter'].sudo()
-        ancho = int(params.get_param(param_ancho, PRELIM_ANCHO))
-        alto = int(params.get_param(param_alto, PRELIM_ALTO))
-        escala = min(ancho / PRELIM_ANCHO, alto / PRELIM_ALTO)
+        ancho = int(params.get_param(PARAM_ETIQUETA_ANCHO, ETIQUETA_ANCHO))
+        alto = int(params.get_param(PARAM_ETIQUETA_ALTO, ETIQUETA_ALTO))
+        escala = min(ancho / float(ETIQUETA_ANCHO), alto / float(ETIQUETA_ALTO))
 
-        def p(n):
-            return int(round(n * escala))
+        def p(valor):
+            return max(int(round(valor * escala)), 1)
 
+        return ancho, alto, p
+
+    @api.model
+    def _zpl_inicio(self, ancho, alto):
+        """Encabezado común de todas las etiquetas: tamaño, UTF-8 y origen en cero (^LH0,0), para que no dependa de un
+        desplazamiento que haya quedado guardado en la etiquetadora."""
+        return '^XA^PW%d^LL%d^CI28^LH0,0' % (ancho, alto)
+
+    @api.model
+    def _zpl_preliminar_acomodo(self, renglones, cantidades, lote, calidad=False):
+        """Etiqueta de Rama, preliminar de Inspección y de desperdicio, de 10 x 7.6 cm (800 x 608 puntos, 3.25.0). Arriba
+        los `renglones` (artículo, orden, fecha, centro); en medio las `cantidades` en grande (kg, metros); abajo el código
+        de barras del lote con su texto. `calidad` (PQ, FE, 2DA, DESP) va en un recuadro a la derecha."""
+        ancho, alto, p = self._zpl_medidas()
         t = self._zpl_texto
-        x = p(12)
-        zpl = ['^XA^PW%d^LL%d^CI28' % (ancho, alto)]
-        caja = p(140) if calidad else 0
+        x = p(24)
+        zpl = [self._zpl_inicio(ancho, alto)]
+        caja = p(190) if calidad else 0
         if calidad:
             # Recuadro de la calidad a la derecha de los renglones, letra según su largo.
-            x_caja, letra = ancho - caja - p(8), p(64) if len(calidad) <= 2 else p(46) if len(calidad) == 3 else p(36)
-            zpl.append('^FO%d,%d^GB%d,%d,%d^FS' % (x_caja, p(10), caja, p(96), p(4)))
+            x_caja = ancho - caja - p(16)
+            letra = p(110) if len(calidad) <= 2 else p(76) if len(calidad) == 3 else p(58)
+            zpl.append('^FO%d,%d^GB%d,%d,%d^FS' % (x_caja, p(20), caja, p(150), p(6)))
             zpl.append('^FO%d,%d^A0N,%d,%d^FB%d,1,0,C^FD%s^FS' % (
-                x_caja, p(10) + (p(96) - letra) // 2 + p(4), letra, letra, caja, t(calidad)))
-        y = p(8)
+                x_caja, p(20) + (p(150) - letra) // 2, letra, letra, caja, t(calidad)))
+        y = p(20)
         for i, texto in enumerate(renglones):
-            tam = p(26) if i == 0 else p(22)
-            zpl.append('^FO%d,%d^A0N,%d,%d^FB%d,1,0,L^FD%s^FS' % (x, y, tam, tam, ancho - caja - p(28), t(texto)))
-            y += tam + p(4)  # renglones en 8, 38, 64 y 90; el último termina en 112
-        tam = p(40) if len(cantidades) == 1 else p(30)
-        zpl.append('^FO%d,%d^A0N,%d,%d^FD%s^FS' % (x, p(118), tam, tam, t('     '.join(cantidades))))
-        # Código con su texto abajo: 166 + 84 + ~30 del texto = 280 de 304.
-        zpl.append(self._zpl_codigo_barras(lote, x, ancho, p(166), alto_barras=p(84)))
+            tam = p(42) if i == 0 else p(34)
+            zpl.append('^FO%d,%d^A0N,%d,%d^FB%d,1,0,L^FD%s^FS' % (x, y, tam, tam, ancho - caja - p(48), t(texto)))
+            y += tam + p(8)  # cuatro renglones: terminan en 196
+        cantidad = '     '.join(cantidades)
+        tam = min(p(72) if len(cantidades) == 1 else p(60), int((ancho - 2 * x) / (max(len(cantidad), 1) * 0.55)))
+        zpl.append('^FO%d,%d^A0N,%d,%d^FD%s^FS' % (x, p(222), tam, tam, t(cantidad)))
+        # Código con su texto abajo: 320 + 180 + ~30 del texto = 530 de 608.
+        zpl.append(self._zpl_codigo_barras(lote, x, ancho, p(320), alto_barras=p(180)))
         zpl.append('^XZ')
         return '\n'.join(zpl)
 
     def _zpl_etiqueta_rama(self):
-        """Etiqueta preliminar de Rama (68 x 38 mm, 3.4.0): artículo, orden de trabajo, fecha, Rama, kg netos, metros del
-        cuentametros (3.6.0, si se capturaron) y el código de barras del lote (que ya lleva el número de rollo)."""
+        """Etiqueta de Rama (10 x 7.6 cm): artículo, orden de trabajo, fecha, Rama, kg netos, metros del cuentametros
+        (3.6.0, si se capturaron) y el código de barras del lote (que ya lleva el número de rollo)."""
         self.ensure_one()
         fecha = fields.Datetime.context_timestamp(self, self.fecha_registro_rama or fields.Datetime.now())
-        return self._zpl_preliminar_acomodo(PARAM_RAMA_ANCHO, PARAM_RAMA_ALTO, [
-            'ARTÍCULO: %s' % (self.product_id.default_code or self.product_id.name or ''),
+        return self._zpl_preliminar_acomodo([
+            'ARTICULO: %s' % (self.product_id.default_code or self.product_id.name or ''),
             'ORDEN: %s' % (self.production_id.name or ''),
             'FECHA: %s' % fecha.strftime('%d/%m/%Y %H:%M'),
             'CENTRO: %s' % (self.workcenter_rama_id.name or ''),
@@ -248,11 +262,11 @@ class MrpRolloBitacora(models.Model):
 
     def _zpl_etiqueta_preliminar(self):
         """Etiqueta preliminar de Inspección del flujo anterior a la estación única (F-P-I01-02), con el mismo acomodo de
-        68 x 38 mm que la del rollo final (3.4.0)."""
+        10 x 7.6 cm que la del rollo final."""
         self.ensure_one()
         fecha = fields.Datetime.context_timestamp(self, self.fecha_registro_insp or fields.Datetime.now())
-        return self._zpl_preliminar_acomodo(PARAM_PRELIM_ANCHO, PARAM_PRELIM_ALTO, [
-            'ARTÍCULO: %s' % (self.product_id.default_code or self.product_id.name or ''),
+        return self._zpl_preliminar_acomodo([
+            'ARTICULO: %s' % (self.product_id.default_code or self.product_id.name or ''),
             'ORDEN: %s' % (self.production_id.name or ''),
             'FECHA: %s' % fecha.strftime('%d/%m/%Y %H:%M'),
             'CENTRO: %s' % (self.workcenter_insp_id.name or ''),
@@ -314,25 +328,16 @@ class MrpRolloBitacora(models.Model):
 
     @api.model
     def _zpl_final_acomodo(self, clasif, datos):
-        """Etiqueta final de producto terminado (3.17.0, Dirección 2026-11-10), con el diseño de «Etiqueta producto
-        terminado PQ y FE»: banda negra con el código del producto; color y ancho; metros y yardas en grande; peso neto y
-        bruto (PQ) o kilos y libras (FE, Segunda, Desperdicio); lote y rollo; código de barras (en las defectivas, un
-        segundo con las siglas de los defectos); fecha de fabricación y siglas del operador. Sin título ni clave del
-        producto (Dirección: la etiqueta ya no lleva clave).
+        """Etiqueta final de producto terminado de 10 x 7.6 cm (800 x 608 puntos; 3.25.0, junta del 26-nov-2026): banda
+        negra con el código del producto; metros y yardas en grande; peso neto y bruto (PQ) o kilos y libras (FE, Segunda,
+        Desperdicio); lote y rollo; un solo código de barras; fecha de fabricación y siglas del operador. Sin color, ancho,
+        textos informativos al pie ni segundo código de barras con las siglas de los defectos (ya van en el inventario).
 
-        Tamaño de Ajustes: el diseño es de 76 x 102 mm (608 x 816 puntos a 203 dpi) y escala si se cambia. ``datos``:
-        codigo, color, ancho, metros, yardas, izq (rótulo, valor), der (rótulo, valor), lote, rollo, codigos (datos de 1 o
-        2 códigos de barras), fecha y siglas."""
-        params = self.env['ir.config_parameter'].sudo()
-        ancho = int(params.get_param(PARAM_FINAL_ANCHO, FINAL_ANCHO))
-        alto = int(params.get_param(PARAM_FINAL_ALTO, FINAL_ALTO))
-        escala = min(ancho / float(FINAL_ANCHO), alto / float(FINAL_ALTO))
-
-        def p(valor):
-            return max(int(round(valor * escala)), 1)
-
+        ``datos``: codigo, metros, yardas, izq (rótulo, valor), der (rótulo, valor), lote, rollo, codigo_barras, fecha y
+        siglas."""
+        ancho, alto, p = self._zpl_medidas()
         t = self._zpl_texto
-        margen = p(16)
+        margen = p(24)
         caja = ancho - 2 * margen
         mitad = caja // 2
 
@@ -347,49 +352,35 @@ class MrpRolloBitacora(models.Model):
         def celda(x, y, valor, rotulo, maximo, alto_valor):
             """Valor en grande y su rótulo debajo, centrados en media etiqueta."""
             a = letra(valor, maximo, mitad - p(12))
-            return [texto(x, y + (maximo - a) // 2, valor, a, mitad), texto(x, y + alto_valor, rotulo, p(22), mitad)]
+            return [texto(x, y + (maximo - a) // 2, valor, a, mitad), texto(x, y + alto_valor, rotulo, p(26), mitad)]
 
-        zpl = ['^XA^PW%d^LL%d^CI28' % (ancho, alto)]
-        # Banda negra con el código del producto en blanco.
-        zpl.append('^FO%d,%d^GB%d,%d,%d^FS' % (margen, p(16), caja, p(92), p(92)))
-        zpl.append(texto(margen, p(16) + (p(92) - letra(datos['codigo'], p(56), caja - p(16))) // 2, datos['codigo'],
-                         letra(datos['codigo'], p(56), caja - p(16)), caja, invertido=True))
+        def linea(y):
+            return '^FO%d,%d^GB%d,%d,%d^FS' % (margen, y, caja, p(2), p(2))
+
+        zpl = [self._zpl_inicio(ancho, alto)]
         x2 = margen + mitad
-        # Color | ancho.
-        y = p(120)
-        zpl.append(texto(margen, y, 'COLOR', p(26), mitad))
-        zpl.append(texto(x2, y, 'ANCHO CM', p(26), mitad))
-        zpl.append(texto(margen, y + p(32), datos['color'], letra(datos['color'], p(30), mitad - p(12)), mitad))
-        zpl.append(texto(x2, y + p(32), datos['ancho'], p(30), mitad))
-        zpl.append('^FO%d,%d^GB%d,%d,%d^FS' % (margen, p(198), caja, p(2), p(2)))
+        # Banda negra con el código del producto en blanco.
+        a = letra(datos['codigo'], p(72), caja - p(24))
+        zpl.append('^FO%d,%d^GB%d,%d,%d^FS' % (margen, p(16), caja, p(100), p(100)))
+        zpl.append(texto(margen, p(16) + (p(100) - a) // 2, datos['codigo'], a, caja, invertido=True))
         # Metros | yardas.
-        y = p(206)
-        zpl += celda(margen, y, datos['metros'], 'METROS', p(76), p(86))
-        zpl += celda(x2, y, datos['yardas'], 'YARDAS', p(76), p(86))
-        zpl.append('^FO%d,%d^GB%d,%d,%d^FS' % (margen, p(326), caja, p(2), p(2)))
+        zpl += celda(margen, p(132), datos['metros'], 'METROS', p(84), p(92))
+        zpl += celda(x2, p(132), datos['yardas'], 'YARDAS', p(84), p(92))
+        zpl.append(linea(p(262)))
         # Peso neto | bruto (PQ) o kilos | libras (con defecto).
-        y = p(334)
-        zpl += celda(margen, y, datos['izq'][1], datos['izq'][0], p(52), p(60))
-        zpl += celda(x2, y, datos['der'][1], datos['der'][0], p(52), p(60))
-        zpl.append('^FO%d,%d^GB%d,%d,%d^FS' % (margen, p(430), caja, p(2), p(2)))
+        zpl += celda(margen, p(274), datos['izq'][1], datos['izq'][0], p(60), p(68))
+        zpl += celda(x2, p(274), datos['der'][1], datos['der'][0], p(60), p(68))
+        zpl.append(linea(p(380)))
+        zpl.append('^FO%d,%d^GB%d,%d,%d^FS' % (x2, p(132), p(2), p(240), p(2)))  # divisor vertical
         # Lote | rollo.
-        y = p(440)
-        zpl.append(texto(margen, y, 'LOTE: %s' % datos['lote'], letra('LOTE: %s' % datos['lote'], p(36), mitad - p(8)),
-                         mitad, 'C'))
-        zpl.append(texto(x2, y, 'ROLLO: %s' % datos['rollo'], p(36), mitad))
-        zpl.append('^FO%d,%d^GB%d,%d,%d^FS' % (x2, p(120), p(2), p(310), p(2)))  # divisor vertical
-        zpl.append(texto(margen, p(486), 'NUESTRAS ENTRETELAS NUNCA VAN SOLAS', p(20), caja))
-        # Códigos de barras (el segundo, en las defectivas, con las siglas de los defectos).
-        y = p(512)
-        alto_barras = p(64) if len(datos['codigos']) > 1 else p(84)
-        for dato in datos['codigos']:
-            zpl.append(self._zpl_codigo_barras(dato, p(12), ancho, y, alto_barras=alto_barras))
-            y += alto_barras + p(40)
+        zpl.append(texto(margen, p(392), 'LOTE: %s' % datos['lote'],
+                         letra('LOTE: %s' % datos['lote'], p(40), mitad - p(8)), mitad))
+        zpl.append(texto(x2, p(392), 'ROLLO: %s' % datos['rollo'], p(40), mitad))
+        # Un solo código de barras: metros-peso neto-lote-rollo.
+        zpl.append(self._zpl_codigo_barras(datos['codigo_barras'], p(12), ancho, p(444), alto_barras=p(76)))
         # Fecha de fabricación y siglas del operador.
-        y = max(y, p(704)) if len(datos['codigos']) == 1 else y
-        zpl.append(texto(margen, y, 'FECHA DE FABRICACIÓN  %s' % datos['fecha'], p(22), caja - p(110), 'L'))
-        zpl.append(texto(margen + caja - p(100), y - p(6), datos['siglas'], p(34), p(100), 'R'))
-        zpl.append(texto(margen, alto - p(34), 'HECHO EN MÉXICO          MADE IN MEXICO', p(20), caja))
+        zpl.append(texto(margen, p(566), 'FECHA DE FABRICACION  %s' % datos['fecha'], p(24), caja - p(130), 'L'))
+        zpl.append(texto(margen + caja - p(120), p(556), datos['siglas'], p(40), p(120), 'R'))
         zpl.append('^XZ')
         return '\n'.join(zpl)
 

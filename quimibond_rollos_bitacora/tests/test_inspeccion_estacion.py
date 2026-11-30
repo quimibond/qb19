@@ -906,12 +906,12 @@ class TestInspeccionEstacion(TransactionCase):
         self.assertTrue(accion.get('close_on_report_download'))
         final = orden_kg.rollo_final_kg_ids
         zpl = final.zpl_etiqueta_preliminar
-        self.assertTrue(zpl.startswith('^XA^PW544^LL304'))
-        for texto in ('ARTÍCULO: %s' % self.prod_m.default_code, 'ORDEN: %s' % orden_kg.name, 'FECHA: ',
+        self.assertTrue(zpl.startswith('^XA^PW800^LL608'))
+        for texto in ('ARTICULO: %s' % self.prod_m.default_code, 'ORDEN: %s' % orden_kg.name, 'FECHA: ',
                       'CENTRO: %s' % self.revisadora.name, 'KG: %.2f' % final.kg_neto, 'M: 585.00', '^FDFE^FS'):
             self.assertIn(texto, zpl)
         self.assertIn('^FD%s^FS' % self.env['mrp.rollo.bitacora']._code128_zpl(final.name)[0], zpl)
-        self.assertTrue(final.zpl_etiqueta.startswith('^XA^PW608^LL816'))  # la final se guarda igual
+        self.assertTrue(final.zpl_etiqueta.startswith('^XA^PW800^LL608'))  # la final se guarda igual
 
         self.env['ir.config_parameter'].sudo().set_param('quimibond_rollos_bitacora.inspeccion_imprime', 'final')
         accion = Wizard.create(
@@ -923,7 +923,7 @@ class TestInspeccionEstacion(TransactionCase):
         finales = orden_kg.rollo_final_kg_ids
         texto, _fmt = self.env['ir.actions.report']._render_qweb_text(
             'quimibond_rollos_bitacora.report_etiqueta_rollo_preliminar', finales.ids)
-        self.assertEqual(texto.decode().count('^XA^PW544'), 2)
+        self.assertEqual(texto.decode().count('^XA^PW800'), 2)
 
     def test_39_numero_de_bano(self):
         """3.7.0: el número de baño es el nombre de la orden sin el prefijo («TL/OP-KG/J00001» → «J00001»); se fija una sola
@@ -1459,7 +1459,7 @@ class TestInspeccionEstacion(TransactionCase):
         self.assertEqual(final.defecto_final_ids, self.defecto)
         self.assertIn('580.00-', final.zpl_etiqueta)
         self.assertIn('KILOS', final.zpl_etiqueta, "FE sale como PNC (kilos y libras) con el código de sus defectos")
-        self.assertEqual(final.zpl_etiqueta.count('^BCN'), 2)
+        self.assertEqual(final.zpl_etiqueta.count('^BCN'), 1)  # 3.25.0: un solo código de barras
         self.assertIn('Indicación de Calidad', ' '.join(orden_m.message_ids.mapped('body')))
         orden_m.button_mark_done()
         self.assertAlmostEqual(self._cantidad(self.prod_m, self.ubic['FE'], final.name), 580.0)
