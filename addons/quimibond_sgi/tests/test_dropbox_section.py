@@ -158,6 +158,10 @@ class TestDropboxSection(TransactionCase):
                         'menu_sgi_dropbox_progress')
     OPEN_MENUS = ('menu_sgi_dropbox_search', 'menu_sgi_migration')
 
+    def _active(self, xmlids):
+        """Los menús archivados (57.167.0, se llega por botón) no cuentan."""
+        return [x for x in xmlids if self.env.ref('quimibond_sgi.' + x).active]
+
     def _routine(self):
         proc = self._doc('P-V61', doc_type='procedimiento')
         return self.env['sgi.legacy.routine'].create({
@@ -170,13 +174,13 @@ class TestDropboxSection(TransactionCase):
         self.assertEqual(routine.with_user(user).read(['name'])[0]['name'], 'Rutina de prueba')
         self.env['sgi.dropbox.progress'].with_user(user).search([('process_id', '=', self.process.id)])
         visible = self.env['ir.ui.menu'].with_user(user)._visible_menu_ids()
-        for xmlid in self.RESTRICTED_MENUS + self.OPEN_MENUS:
+        for xmlid in self._active(self.RESTRICTED_MENUS + self.OPEN_MENUS):
             self.assertIn(self.env.ref('quimibond_sgi.' + xmlid).id, visible, (user.login, xmlid))
 
     def test_usuario_sgi_buscador_y_formatos_sin_rutinas_ni_avance(self):
         routine = self._routine()
         visible = self.env['ir.ui.menu'].with_user(self.user)._visible_menu_ids()
-        for xmlid in self.OPEN_MENUS:
+        for xmlid in self._active(self.OPEN_MENUS):
             self.assertIn(self.env.ref('quimibond_sgi.' + xmlid).id, visible, xmlid)
         for xmlid in self.RESTRICTED_MENUS:
             self.assertNotIn(self.env.ref('quimibond_sgi.' + xmlid).id, visible, xmlid)

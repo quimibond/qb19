@@ -14,6 +14,19 @@ Secciones posibles dentro de una entrada: Agregado, Cambiado, Corregido,
 Retirado, Seguridad, Migración, Datos de producción.
 
 
+## 19.0.57.202.8 — 2026-11-30
+
+Fallas del build de dev (`iu9ip3`, 30-nov, ya con el #1165).
+
+### Corregido
+
+- **Ficha técnica y especificaciones**: emitirlas desde Ventas tronaba con «AccessError» al dejar la nota en el proyecto del desarrollo (Ventas no escribe en el proyecto). La nota se deja con sudo y a nombre de quien emite.
+
+### Pruebas
+
+- `test_dev_start.test_03`: la segunda requisición lleva un aprobador antes de confirmarse (Aprobaciones lo exige).
+- `test_dropbox_section`: los menús archivados en 57.167.0 («Procedimientos anteriores», «Formatos y documentos anteriores», «Rutina por rutina») ya no se buscan en el menú visible.
+
 ## 19.0.57.202.7 — 2026-11-27
 
 Fallas del build de dev (`qq9qm4`, 26-nov).
