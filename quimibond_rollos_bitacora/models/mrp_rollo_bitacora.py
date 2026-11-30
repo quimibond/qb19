@@ -330,8 +330,9 @@ class MrpRolloBitacora(models.Model):
     def _zpl_final_acomodo(self, clasif, datos):
         """Etiqueta final de producto terminado de 10 x 7.6 cm (800 x 608 puntos; 3.25.0, junta del 26-nov-2026): banda
         negra con el código del producto; metros y yardas en grande; peso neto y bruto (PQ) o kilos y libras (FE, Segunda,
-        Desperdicio); lote y rollo; un solo código de barras; fecha de fabricación y siglas del operador. Sin color, ancho,
-        textos informativos al pie ni segundo código de barras con las siglas de los defectos (ya van en el inventario).
+        Desperdicio); lote y rollo; un solo código de barras; fecha de fabricación y siglas del operador. Sin color, ancho
+        ni segundo código de barras con las siglas de los defectos (ya van en el inventario). Conserva al pie «Nuestras
+        entretelas nunca van solas» y «Hecho en México».
 
         ``datos``: codigo, metros, yardas, izq (rótulo, valor), der (rótulo, valor), lote, rollo, codigo_barras, fecha y
         siglas."""
@@ -373,14 +374,17 @@ class MrpRolloBitacora(models.Model):
         zpl.append(linea(p(380)))
         zpl.append('^FO%d,%d^GB%d,%d,%d^FS' % (x2, p(132), p(2), p(240), p(2)))  # divisor vertical
         # Lote | rollo.
-        zpl.append(texto(margen, p(392), 'LOTE: %s' % datos['lote'],
+        zpl.append(texto(margen, p(388), 'LOTE: %s' % datos['lote'],
                          letra('LOTE: %s' % datos['lote'], p(40), mitad - p(8)), mitad))
-        zpl.append(texto(x2, p(392), 'ROLLO: %s' % datos['rollo'], p(40), mitad))
+        zpl.append(texto(x2, p(388), 'ROLLO: %s' % datos['rollo'], p(40), mitad))
         # Un solo código de barras: metros-peso neto-lote-rollo.
-        zpl.append(self._zpl_codigo_barras(datos['codigo_barras'], p(12), ancho, p(444), alto_barras=p(76)))
+        zpl.append(self._zpl_codigo_barras(datos['codigo_barras'], p(12), ancho, p(426), alto_barras=p(56)))
         # Fecha de fabricación y siglas del operador.
-        zpl.append(texto(margen, p(566), 'FECHA DE FABRICACION  %s' % datos['fecha'], p(24), caja - p(130), 'L'))
-        zpl.append(texto(margen + caja - p(120), p(556), datos['siglas'], p(40), p(120), 'R'))
+        zpl.append(texto(margen, p(520), 'FECHA DE FABRICACION  %s' % datos['fecha'], p(24), caja - p(130), 'L'))
+        zpl.append(texto(margen + caja - p(120), p(514), datos['siglas'], p(36), p(120), 'R'))
+        # Textos fijos al pie (se conservan tras la junta del 26-nov: José pidió no quitarlos).
+        zpl.append(texto(margen, p(550), 'NUESTRAS ENTRETELAS NUNCA VAN SOLAS', p(24), caja))
+        zpl.append(texto(margen, p(578), 'HECHO EN MEXICO  MADE IN MEXICO', p(24), caja))
         zpl.append('^XZ')
         return '\n'.join(zpl)
 

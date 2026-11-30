@@ -483,8 +483,8 @@ que **Odoo asigna el número de baño**:
   `^XA^PW..^LL..^CI28^LH0,0`. Las de desperdicio, que no llevaban acentos, sí imprimían; las de Rama e Inspección no.
   Si siguen sin salir, revisar en la IoT Box la impresora asignada a cada reporte de etiqueta.
 - **Final:** banda con el código del producto, metros y yardas, peso neto y bruto (PQ) o kilos y libras (FE, Segunda,
-  Desperdicio), lote, rollo, **un solo** código de barras, fecha de fabricación y siglas. Ya no lleva color, ancho,
-  textos informativos al pie («Nuestras entretelas…», «Hecho en México») ni el segundo código con siglas de defectos.
+  Desperdicio), lote, rollo, **un solo** código de barras, fecha de fabricación y siglas. Ya no lleva color, ancho
+  ni el segundo código con siglas de defectos; **conserva** al pie «Nuestras entretelas nunca van solas» y «Hecho en México».
 
 ## Etiquetas preliminares de 68 x 38 mm (3.4.0, Dirección 2026-11-05)
 
