@@ -22,7 +22,6 @@ shell del build `b3px58` (30-nov).
 ### Corregido
 
 - **Ficha técnica y especificaciones**: emitirlas desde Ventas tronaba con «AccessError» al dejar la nota en el proyecto del desarrollo (Ventas no escribe en el proyecto). La nota se deja con sudo y a nombre de quien emite.
-- **Roles relativos** (solicitante, quien detecta, área responsable): en una pantalla sin guardar el usuario llega como registro nuevo y no se encontraba su empleado («el registro no dice quién pide»). Se compara con el registro guardado (`_origin`) y el registro sin guardar se lee sin `sudo()`.
 - **«Ir a hacerlo»** (`sgi_menu_allowed`): Odoo 19 cuenta como visible un menú con acción permitida aunque su carpeta tenga grupos que el usuario no tiene; ahora también se revisan las carpetas activas y lo dice en vez de abrir.
 - **Hoja de checklist**: un `default_*` del contexto con el firmante, la plantilla o el día se rechaza antes del alta con el mensaje del candado (antes Odoo 19 respondía con un error de permisos sin decir por qué).
 - **Portal de NC**: las rutas `/my/nc/<id>` llevan `website=True` (con Sitio web instalado, sin él no abren).
@@ -38,7 +37,7 @@ shell del build `b3px58` (30-nov).
 - Seguimiento de cambios: antes de escribir con otro usuario se cierra el seguimiento pendiente del alta (si no, lo firma quien se anotó primero).
 - Pagos de complementos (S2-01): el diario de banco lleva cuenta de recibos pendientes (sin ella Odoo 18+ no genera asiento).
 - Aviso semanal de RH: se quitan los avisos de los demás departamentos de la base antes de buscar el renglón.
-- `test_relative_roles.test_03`: revisa paso por paso dónde se pierde quien pide (valor, sudo, empleado de la empresa del SGI).
+- `test_relative_roles` (03, 04 y 06): en Odoo 19, `new()` deja el valor por omisión de quien pide o reporta (el usuario de la sesión) aunque se le pase otro; la solicitud y el incidente sin guardar se arman con la sesión de quien pide. La 03 revisa paso por paso dónde se pierde.
 
 ## 19.0.57.202.7 — 2026-11-27
 

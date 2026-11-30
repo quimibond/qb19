@@ -86,7 +86,9 @@ class TestRelativeRoles(TransactionCase):
                              "Un salto por la actividad ligada.")
 
     def test_03_solicitante_y_su_jefe(self):
-        request = self.env['approval.request'].new({
+        # Odoo 19 deja en new() el valor por omisión de quien pide (el usuario
+        # de la sesión): la solicitud se arma con la sesión de quien pide.
+        request = self.env['approval.request'].with_user(self.u_asker).new({
             'name': 'Pide QR', 'request_owner_id': self.u_asker.id})
         role = self._relative('solicitante')
         # Paso por paso, para saber dónde se pierde quien pide si falla.
@@ -108,7 +110,7 @@ class TestRelativeRoles(TransactionCase):
     def test_04_quien_detecta_y_area_responsable(self):
         area = self.env['sgi.area'].create({'code': 'ZQR', 'name': 'Área QR',
                                             'department_id': self.department.id})
-        incident = self.env['sgi.incident'].new({
+        incident = self.env['sgi.incident'].with_user(self.u_asker).new({
             'name': 'Detectado QR', 'reporter_id': self.u_asker.id, 'sgi_area_id': area.id})
         role = self._relative('quien_detecta')
         self.assertEqual(role._sgi_resolve_employees(incident)[0], self.asker)
@@ -154,7 +156,7 @@ class TestRelativeRoles(TransactionCase):
                 'substitute_job_id': job_sub.id, 'condition': 'si aplica'})
 
     def test_06_aprueba_solicitante_nunca_es_quien_pide(self):
-        request = self.env['approval.request'].new({
+        request = self.env['approval.request'].with_user(self.u_asker).new({
             'name': 'Mi propia solicitud', 'request_owner_id': self.u_asker.id})
         role = self._relative('solicitante')
         employees, note = role._sgi_target_employees(request)

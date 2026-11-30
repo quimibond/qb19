@@ -90,9 +90,7 @@ class SgiActivityRoleRelative(models.Model):
     @api.model
     def _sgi_company_employee(self, users):
         """Empleado de la empresa del SGI de cada usuario (o sin empresa)."""
-        # ``._origin``: en un registro ``new`` (pantalla sin guardar) el usuario
-        # llega como NewId y no es igual al ``user_id`` del empleado guardado.
-        users = users._origin.filtered(lambda u: u.id != SUPERUSER_ID and not u.share)
+        users = users.filtered(lambda u: u.id != SUPERUSER_ID and not u.share)
         if not users:
             return self.env['hr.employee']
         company = self.env['sgi.config']._sgi_company()
@@ -100,7 +98,7 @@ class SgiActivityRoleRelative(models.Model):
             [('user_id', 'in', users.ids), ('company_id', 'in', (company.id, False))])
         found = self.env['hr.employee']
         for user in users:
-            found |= employees.filtered(lambda e, u=user: e.user_id.id == u.id)[:1]
+            found |= employees.filtered(lambda e, u=user: e.user_id == u)[:1]
         return found
 
     @api.model
@@ -116,7 +114,7 @@ class SgiActivityRoleRelative(models.Model):
             if not value:
                 continue
             if field.comodel_name == 'hr.employee':
-                return value._origin.sudo(), name
+                return value.sudo(), name
             if field.comodel_name == 'res.users':
                 return self._sgi_company_employee(value), name
         return Employee, False
@@ -173,7 +171,7 @@ class SgiActivityRoleRelative(models.Model):
             field = record_fields.get(name)
             if not field or field.type != 'many2one' or not record[name]:
                 continue
-            value = record[name]._origin.sudo()
+            value = record[name].sudo()
             if field.comodel_name == 'sgi.area':
                 department = value.department_id
             elif field.comodel_name == 'hr.department':
@@ -220,12 +218,7 @@ class SgiActivityRoleRelative(models.Model):
             jobs = self.family_id.sudo().job_ids
             return Employee.search([('job_id', 'in', jobs.ids)]) if jobs else Employee, ''
         relative = self.relative_role
-        # Un registro sin guardar (pantalla abierta) ya trae sus valores: se
-        # lee tal cual; sudo() solo para los guardados.
-        if record and all(record._ids):
-            record = record.sudo()
-        elif not record:
-            record = None
+        record = record.sudo() if record else None
         if record is not None and record._name == 'sgi.process.activity':
             record = None   # la actividad no es un registro que se pide
         if relative == 'dueno_proceso':
