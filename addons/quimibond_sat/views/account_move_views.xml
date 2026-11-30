@@ -34,6 +34,9 @@
                 <field name="sat_estado" invisible="move_type == 'entry'"/>
                 <field name="sat_uuid" invisible="not sat_uuid"/>
                 <field name="sat_origen" invisible="not sat_origen"/>
+                <field name="sat_fecha_anterior" invisible="1"/>
+                <field name="sat_fecha_anterior_motivo" invisible="not sat_fecha_anterior and not sat_fecha_anterior_motivo"
+                       required="sat_fecha_anterior and state == 'draft'" readonly="state != 'draft'"/>
             </xpath>
             <xpath expr="//header" position="inside">
                 <button name="action_sat_reconcile" type="object" string="Conciliar con el SAT"

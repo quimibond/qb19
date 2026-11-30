@@ -18,6 +18,7 @@ en lote lo recalcula antes de publicar.
 from datetime import timedelta
 
 from odoo import _, api, fields, models
+from odoo.exceptions import UserError
 
 from .res_partner import RIESGO_69B
 
@@ -37,6 +38,13 @@ class AccountMoveSemaforo(models.Model):
         ('rojo', 'Rojo: no publicar'),
     ], string='Semáforo', copy=False, index=True, readonly=True)
     sat_semaforo_motivo = fields.Text(string='Qué revisar', copy=False, readonly=True)
+    sat_fecha_anterior = fields.Boolean(
+        string='Fecha contable de un mes anterior', compute='_compute_sat_fecha_anterior',
+        help='La fecha contable cae en un mes anterior al de la fecha de factura.')
+    sat_fecha_anterior_motivo = fields.Char(
+        string='Motivo de la fecha anterior', copy=False, tracking=True,
+        help='Obligatorio para publicar una factura de proveedor con fecha contable de un mes '
+             'anterior al de su fecha de factura. La regla es que la factura va al mes de su fecha.')
 
     # ── reglas del semáforo ─────────────────────────────────────────
 
@@ -201,7 +209,28 @@ class AccountMoveSemaforo(models.Model):
                        'next': {'type': 'ir.actions.client', 'tag': 'soft_reload'}},
         }
 
+    @api.depends('move_type', 'date', 'invoice_date')
+    def _compute_sat_fecha_anterior(self):
+        for move in self:
+            move.sat_fecha_anterior = bool(
+                move.move_type in ('in_invoice', 'in_refund') and move.date and move.invoice_date
+                and move.date < move.invoice_date.replace(day=1))
+
+    def _check_sat_fecha_anterior(self):
+        """La factura de proveedor va al mes de su fecha de factura. Mandarla a
+        un mes anterior (p. ej. la luz emitida el 2-nov al 31-oct) solo con motivo
+        escrito; queda en el historial de la factura."""
+        sin_motivo = self.filtered(lambda m: m.sat_fecha_anterior and not (m.sat_fecha_anterior_motivo or '').strip())
+        if sin_motivo:
+            raise UserError(_(
+                'La fecha contable cae en un mes anterior al de la fecha de factura: %s.\n'
+                'La factura de proveedor va al mes de su fecha. Cambie la fecha contable o, si de '
+                'verdad corresponde al mes anterior, escriba el «Motivo de la fecha anterior».'
+            ) % ', '.join('%s (factura %s, contable %s)' % (m.name if m.name and m.name != '/' else m.ref or m.partner_id.name,
+                                                             m.invoice_date, m.date) for m in sin_motivo))
+
     def _post(self, soft=True):
+        self._check_sat_fecha_anterior()
         res = super()._post(soft=soft)
         learned = self.filtered(lambda m: m.sat_auto_bill and m.state == 'posted')
         if learned:
