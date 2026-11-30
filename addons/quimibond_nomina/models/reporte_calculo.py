@@ -25,10 +25,27 @@ Lo que tiene concepto de CFDI (``l10n_mx_concept``), sale en el recibo, no
 está en el catálogo y no es cero se reporta solo, con el nombre de la regla y
 sin clave NOI: así nada del recibo se pierde aunque falte darlo de alta.
 
+Las claves de NOI no son las mismas en todas las nóminas (1.29.0): NOI tiene
+un catálogo por nómina (semanal, quincenal Toluca y quincenal CDMX, que es otra
+empresa en NOI). Horas sencillas (``H_SENC``) es P017 OTRAS PERCEPCIONES en la
+semanal y P021 en la quincenal (allá P017 es PREMIO DE PRODUCTIVIDAD); P015 es
+LOGRO DE OBJETIVOS en la semanal y PREMIOS DE ASISTENCIA en las quincenales; el
+fondo de ahorro del trabajador es D006, salvo en CDMX, donde es D008. Cada
+concepto dice a qué nóminas aplica (``nominas``) y cada recibo se arma sólo con
+los suyos (``conceptos_para``). La nómina del recibo sale del prefijo de la
+referencia del trabajador (``S-``, ``Q-``, ``C-``, como en NOI) y, sin prefijo,
+de la periodicidad de su contrato. Como la misma clave puede ser dos conceptos,
+la llave de un concepto es clave y nombre (``llave_concepto``).
+
 Este archivo no importa Odoo para poder probarlo con pytest puro
 (``tests_puros/nomina``)."""
 
 TIPOS = ('percepcion', 'deduccion', 'informativo', 'ignorar')
+NOMINAS = ('semanal', 'quincenal', 'cdmx')
+# Prefijo de la referencia del trabajador (como en NOI y en el CFDI: S-1, Q-14, C-26) → nómina.
+PREFIJO_A_NOMINA = {'S': 'semanal', 'Q': 'quincenal', 'C': 'cdmx'}
+# Sin prefijo, la periodicidad del contrato (hr.version.schedule_pay). La quincenal es «bi-weekly».
+PERIODICIDAD_A_NOMINA = {'weekly': 'semanal', 'bi-weekly': 'quincenal', 'semi-monthly': 'quincenal'}
 _ORDEN_TIPO = {t: i for i, t in enumerate(TIPOS)}
 CFDI_A_TIPO = {'perception': 'percepcion', 'deduction': 'deduccion', 'other': 'informativo'}
 
@@ -48,6 +65,33 @@ def parsear_codigos(texto):
         if parte:
             res.append((parte, signo))
     return res
+
+
+def nomina_del_recibo(referencia, schedule_pay=None):
+    """``('Q-14', …)`` → ``'quincenal'``; ``('C-26', …)`` → ``'cdmx'``; sin prefijo conocido,
+    ``'weekly'`` → ``'semanal'`` y ``'bi-weekly'`` → ``'quincenal'``; si no, ``None``."""
+    prefijo, guion, _resto = (referencia or '').strip().partition('-')
+    if guion and prefijo.upper() in PREFIJO_A_NOMINA:
+        return PREFIJO_A_NOMINA[prefijo.upper()]
+    return PERIODICIDAD_A_NOMINA.get(schedule_pay or '')
+
+
+def conceptos_para(conceptos, nomina):
+    """Los conceptos del catálogo que aplican a un recibo de esa nómina. Sin nómina
+    conocida, sólo los que aplican a todas. Un concepto sin ``nominas`` aplica a todas."""
+    res = []
+    for c in conceptos:
+        nominas = set(c.get('nominas') or NOMINAS)
+        if (nomina in nominas) if nomina else nominas >= set(NOMINAS):
+            res.append(c)
+    return res
+
+
+def llave_concepto(clave, nombre):
+    """Llave de un concepto en el resumen y en el Excel: ``'P015 PREMIOS DE ASISTENCIA'``.
+    Con la clave sola, P015 de la semanal (logro de objetivos) y de la quincenal
+    (premio de asistencia) se sumarían en una columna al sacar un periodo con las dos."""
+    return '%s %s' % (clave, nombre) if clave else (nombre or '')
 
 
 def r2(valor):
@@ -79,7 +123,8 @@ def conceptos_de_recibo(lineas, conceptos):
         'gravable': bool}}``
     :param conceptos: lista de ``{'id', 'clave', 'nombre', 'tipo', 'sat',
         'codigos', 'codigos_exento', 'secuencia', 'en_especie'}`` (``codigos`` y
-        ``codigos_exento`` en texto, como en el catálogo).
+        ``codigos_exento`` en texto, como en el catálogo), ya filtrados a la
+        nómina del recibo con ``conceptos_para``.
     :return: lista de renglones ``{'llave', 'clave', 'nombre', 'tipo', 'sat',
         'importe', 'gravado', 'exento', 'especie'}`` con importe distinto de
         cero, en el orden de NOI.
@@ -113,7 +158,7 @@ def conceptos_de_recibo(lineas, conceptos):
         exento = r2(exento) if c['tipo'] == 'percepcion' else 0.0
         gravado = r2(importe - exento) if c['tipo'] == 'percepcion' else 0.0
         renglones.append({
-            'llave': c.get('clave') or c.get('nombre'),
+            'llave': llave_concepto(c.get('clave'), c.get('nombre')),
             'clave': c.get('clave') or '',
             'nombre': c.get('nombre') or '',
             'tipo': c['tipo'],

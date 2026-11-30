@@ -4,11 +4,16 @@
 Cada concepto (P001 SUELDO, D001 ISR…) dice qué reglas salariales de Odoo lo
 forman. Lo usa el asistente ``qb.nomina.reporte`` (``wizard/reporte_nomina.py``)
 para armar el «Reporte de la nómina» y el «Percepción/deducción» con las claves
-que RH ya conoce de NOI. El cálculo está en ``reporte_calculo.py``."""
+que RH ya conoce de NOI. El cálculo está en ``reporte_calculo.py``.
+
+1.29.0: NOI tiene un catálogo por nómina (semanal, quincenal Toluca, quincenal
+CDMX) con claves distintas para lo mismo (horas sencillas: P017 semanal, P021
+quincenal). Las casillas «Semanal», «Quincenal Toluca» y «Quincenal CDMX» dicen
+a cuáles aplica cada concepto."""
 from odoo import _, api, fields, models
 from odoo.exceptions import ValidationError
 
-from .reporte_calculo import TIPOS, parsear_codigos
+from .reporte_calculo import TIPOS, llave_concepto, parsear_codigos
 
 
 class NominaConceptoNoi(models.Model):
@@ -24,6 +29,12 @@ class NominaConceptoNoi(models.Model):
                             help="Informativo: sale en el reporte de percepción/deducción y en el resumen, "
                                  "pero no suma ni resta al neto (subsidio para el empleo aplicado). No reportar: reglas con concepto "
                                  "de CFDI que no son un renglón propio (Bruto sin vacaciones repite el sueldo).")
+    en_semanal = fields.Boolean(string="Semanal", default=True,
+                                help="Aplica a la nómina semanal (trabajadores S-).")
+    en_quincenal = fields.Boolean(string="Quincenal Toluca", default=True,
+                                  help="Aplica a la nómina quincenal de Toluca (trabajadores Q-).")
+    en_cdmx = fields.Boolean(string="Quincenal CDMX", default=True,
+                             help="Aplica a la nómina quincenal de CDMX (trabajadores C-).")
     tipo_orden = fields.Integer(compute='_compute_tipo_orden', store=True)
     clave_sat = fields.Char(string="Clave SAT", size=3)
     codigos = fields.Char(
@@ -51,9 +62,11 @@ class NominaConceptoNoi(models.Model):
         for c in self:
             c.display_name = '%s %s' % (c.clave, c.name) if c.clave else c.name
 
-    @api.constrains('codigos', 'codigos_exento')
+    @api.constrains('codigos', 'codigos_exento', 'en_semanal', 'en_quincenal', 'en_cdmx')
     def _check_codigos(self):
         for c in self:
+            if not (c.en_semanal or c.en_quincenal or c.en_cdmx):
+                raise ValidationError(_("El concepto %s debe aplicar al menos a una nómina.") % c.display_name)
             todos = {cod for cod, _s in parsear_codigos(c.codigos)}
             if not todos:
                 raise ValidationError(_("El concepto %s no tiene reglas.") % c.display_name)
@@ -67,7 +80,14 @@ class NominaConceptoNoi(models.Model):
             'id': c.id, 'clave': c.clave or '', 'nombre': c.name, 'tipo': c.tipo, 'sat': c.clave_sat or '',
             'codigos': c.codigos, 'codigos_exento': c.codigos_exento or '', 'secuencia': c.tipo_orden,
             'en_especie': c.en_especie,
+            # NOI tiene un catálogo por nómina: la misma regla puede llevar otra clave en cada una.
+            'nominas': tuple(n for n, activo in (('semanal', c.en_semanal), ('quincenal', c.en_quincenal),
+                                                  ('cdmx', c.en_cdmx)) if activo),
         } for c in self]
+
+    def _qb_llave(self):
+        self.ensure_one()
+        return llave_concepto(self.clave, self.name)
 
     @api.model
     def qb_nomina_colgar_menu_reportes(self):

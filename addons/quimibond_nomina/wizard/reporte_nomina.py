@@ -20,8 +20,8 @@ import io
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 
-from ..models.reporte_calculo import (clave_empleado_orden, conceptos_de_recibo, por_concepto, resumen,
-                                      totales_de_recibo)
+from ..models.reporte_calculo import (clave_empleado_orden, conceptos_de_recibo, conceptos_para,
+                                      nomina_del_recibo, por_concepto, resumen, totales_de_recibo)
 
 
 class NominaReporte(models.TransientModel):
@@ -127,7 +127,9 @@ class NominaReporte(models.TransientModel):
         recibos = []
         for slip in slips:
             lineas = self._lineas(slip)
-            renglones = conceptos_de_recibo(lineas, conceptos)
+            # Claves del catálogo de NOI de su nómina (S-, Q-, C-; sin prefijo, la periodicidad del contrato).
+            nomina = nomina_del_recibo(slip.employee_id.registration_number, slip.version_id.schedule_pay)
+            renglones = conceptos_de_recibo(lineas, conceptos_para(conceptos, nomina))
             neto = lineas.get('NET', {}).get('total')
             recibos.append({
                 'slip': slip,
@@ -141,7 +143,7 @@ class NominaReporte(models.TransientModel):
             })
         llaves = None
         if self.concepto_ids:
-            llaves = {c.clave or c.name for c in self.concepto_ids}
+            llaves = {c._qb_llave() for c in self.concepto_ids}
         fechas = [r['periodo'] for r in recibos]
         company = self.company_id
         return {

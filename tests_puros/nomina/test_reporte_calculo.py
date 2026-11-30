@@ -20,8 +20,9 @@ _XML = os.path.join(os.path.dirname(__file__), '..', '..', 'addons', 'quimibond_
                     'conceptos_noi.xml')
 
 
-def _catalogo():
-    """El catálogo tal como lo siembra data/conceptos_noi.xml."""
+def _catalogo(nomina='semanal'):
+    """El catálogo tal como lo siembra data/conceptos_noi.xml, con los conceptos de esa nómina
+    (``None``: todos, sin filtrar)."""
     texto = open(_XML, encoding='utf-8').read()
     res = []
     for bloque in re.findall(r'<record [^>]*>(.*?)</record>', texto, re.S):
@@ -29,8 +30,11 @@ def _catalogo():
         res.append({'id': len(res) + 1, 'clave': campos.get('clave', ''), 'nombre': campos['name'],
                     'tipo': campos['tipo'], 'sat': campos.get('clave_sat', ''), 'codigos': campos['codigos'],
                     'codigos_exento': campos.get('codigos_exento', ''),
-                    'en_especie': '<field name="en_especie" eval="True"/>' in bloque})
-    return res
+                    'en_especie': '<field name="en_especie" eval="True"/>' in bloque,
+                    'nominas': tuple(n for n, campo in (('semanal', 'en_semanal'), ('quincenal', 'en_quincenal'),
+                                                        ('cdmx', 'en_cdmx'))
+                                     if '<field name="%s" eval="False"/>' % campo not in bloque)})
+    return res if nomina is None else rc.conceptos_para(res, nomina)
 
 
 CFDI = {  # código → (tipo CFDI, clave SAT, gravable), como l10n_mx_concept en producción
@@ -115,9 +119,10 @@ def test_isr_menos_subsidio():
 
 
 def test_regla_sin_concepto_sale_con_su_nombre():
+    """La semanal no tiene premio de asistencia en NOI: si un recibo semanal lo trae, sale con el nombre de la regla."""
     lineas = _lineas(BASIC=1000.0, PA=150.0, NET=1150.0)
     lineas['PA']['nombre'] = 'Premio de asistencia'
-    r = rc.conceptos_de_recibo(lineas, _catalogo())
+    r = rc.conceptos_de_recibo(lineas, _catalogo('semanal'))
     pa = [x for x in r if x['nombre'] == 'Premio de asistencia'][0]
     assert pa['clave'] == '' and pa['sat'] == '049' and pa['importe'] == 150.0 and pa['gravado'] == 150.0
     assert rc.totales_de_recibo(r, 1150.0)['diferencia'] == 0
@@ -150,7 +155,7 @@ def test_resumen_y_por_concepto():
     p001 = pc[0]
     assert p001['clave'] == 'P001'
     assert [e['clave'] for e in p001['empleados']] == ['S-1', 'S-141', 'S-297']  # orden numérico
-    solo = rc.por_concepto(recibos, {'D001'})
+    solo = rc.por_concepto(recibos, {'D001 ISR'})
     assert [c['clave'] for c in solo] == ['D001']
     assert [e['clave'] for e in solo[0]['empleados']] == ['S-1', 'S-297']  # Sandra sin ISR neto
 
@@ -242,7 +247,96 @@ def test_por_concepto_gravado_y_exento_por_trabajador():
     for i, (clave, lineas) in enumerate([('S-1', GENARO), ('S-141', SANDRA)]):
         ren = rc.conceptos_de_recibo(lineas, _catalogo())
         recibos.append({'empleado': {'id': i, 'clave': clave, 'nombre': clave}, 'renglones': ren})
-    he = rc.por_concepto(recibos, {'P003'})[0]
+    he = rc.por_concepto(recibos, {'P003 HORAS EXTRAS DOBLES'})[0]
     assert (he['empleados'][0]['gravado'], he['empleados'][0]['exento']) == (581.77, 581.77)
-    pdom = rc.por_concepto(recibos, {'P019'})[0]
+    pdom = rc.por_concepto(recibos, {'P019 PRIMA DOMINICAL'})[0]
     assert (pdom['gravado'], pdom['exento']) == (9.97, 117.31)
+
+
+# --- 1.29.0: claves de la nómina quincenal -------------------------------------------------------------------
+
+JUAREZ = _lineas(  # Q-5, recibo 5827, lote 140 (quincena 23 Toluca, borrador)
+    BASIC=20359.35, GROSS_WITHOUT_HOLIDAY=20359.35, FAE=-1017.97, FAP=1017.97, FA_EMPRESA=-1017.97,
+    HE_EXEMPT=1173.1, HE_TAX=4181.69, H_SENC=669.35, RETRO_SUELDO=0, FEST_EXEMPT=0, FEST_TAX=2677.39,
+    PA=2035.94, PP=2035.94, ISR=-6234.03, INFONAVIT=0, FONACOT=0, PRESTAMO=0, CHILD_SUPPORT=0,
+    IMSS_EMPLOYEE_TOTAL=579.17, NET=25301.59)
+JUAREZ['GROSS_WITHOUT_HOLIDAY']['cfdi_tipo'] = 'perception'
+for _cod, _sat, _grav in (('FEST_TAX', '055', True), ('FEST_EXEMPT', '055', False)):
+    JUAREZ[_cod].update(cfdi_tipo='perception', sat=_sat, gravable=_grav)
+
+
+def test_nomina_del_recibo():
+    assert rc.nomina_del_recibo('S-1', 'weekly') == 'semanal'
+    assert rc.nomina_del_recibo('Q-14', 'bi-weekly') == 'quincenal'
+    assert rc.nomina_del_recibo('C-26', 'bi-weekly') == 'cdmx'
+    assert rc.nomina_del_recibo('', 'weekly') == 'semanal'
+    assert rc.nomina_del_recibo(False, 'bi-weekly') == 'quincenal'
+    assert rc.nomina_del_recibo('', 'monthly') is None
+
+
+def test_catalogo_una_clave_por_regla_en_cada_nomina():
+    """Ninguna regla puede quedar en dos conceptos de la misma nómina: se sumaría dos veces."""
+    for nomina in rc.NOMINAS:
+        vistos = {}
+        for c in _catalogo(nomina):
+            if c['tipo'] in ('informativo', 'ignorar'):
+                continue
+            for cod, _s in rc.parsear_codigos(c['codigos']):
+                assert cod not in vistos, (nomina, cod, vistos.get(cod), c['clave'])
+                vistos[cod] = c['clave']
+    # Sin nómina conocida (mensual) quedan sólo los de todas: ni H_SENC, ni P015, ni el fondo del trabajador.
+    sin = {c['clave'] for c in _catalogo('')}
+    assert {'P001', 'P028', 'D001', 'D005'} <= sin and not {'P015', 'P017', 'P021', 'D006', 'D008'} & sin
+
+
+def test_cdmx_fondo_del_trabajador_d008_y_despensa():
+    """NOI de la quincena 23 CDMX: FONDO DE AHORRO TRABAJADOR es D008 y los vales, P014 DESPENSA."""
+    lineas = _lineas(BASIC=10000.0, FAP=500.0, FAE=-500.0, FA_EMPRESA=-500.0, NO_TAX_MEAL_VOUCHER=1000.0,
+                     NET=10500.0)
+    p = _por_clave(rc.conceptos_de_recibo(lineas, _catalogo('cdmx')))
+    assert (p['D008']['nombre'], p['D008']['importe']) == ('FONDO DE AHORRO TRABAJADOR', 500.0)
+    assert 'D006' not in p
+    assert (p['P014']['nombre'], p['P014']['especie']) == ('DESPENSA', True)
+    toluca = _por_clave(rc.conceptos_de_recibo(lineas, _catalogo('quincenal')))
+    assert 'D006' in toluca and 'D008' not in toluca
+    assert _por_clave(rc.conceptos_de_recibo(lineas, _catalogo('semanal')))['P014']['nombre'] == 'VALES DE DESPENSA'
+
+
+def test_quincena23_juarez_con_claves_de_noi():
+    """Reporte de NOI de la quincena 23 Toluca (correo de RH del 27-nov-2026), Q-5 MANUEL ANTONIO JUAREZ MATIAS."""
+    r = rc.conceptos_de_recibo(JUAREZ, _catalogo('quincenal'))
+    p = _por_clave(r)
+    assert [x['clave'] for x in r] == ['P001', 'P003', 'P006', 'P015', 'P016', 'P021', 'P028',
+                                       'D001', 'D002', 'D005', 'D006']
+    assert (p['P015']['nombre'], p['P015']['sat'], p['P015']['importe']) == ('PREMIOS DE ASISTENCIA', '049', 2035.94)
+    assert (p['P021']['nombre'], p['P021']['sat'], p['P021']['importe']) == ('OTRAS PERCEPCIONES', '038', 669.35)
+    assert (p['P028']['nombre'], p['P028']['sat']) == ('DIA FESTIVO LABORADO', '055')
+    # NOI: P001 20,359.39, P003 5,354.80, P028 2,677.40, D001 6,233.96 (redondeos de centavos ya conocidos).
+    assert p['P001']['importe'] == pytest.approx(20359.39, abs=0.05)
+    assert p['P003']['importe'] == pytest.approx(5354.80, abs=0.02)
+    assert p['P028']['importe'] == pytest.approx(2677.40, abs=0.02)
+    assert (p['P016']['importe'], p['D002']['importe'], p['D005']['importe']) == (2035.94, 579.17, 1017.97)
+    assert rc.totales_de_recibo(r, JUAREZ['NET']['total'])['diferencia'] == 0
+
+
+def test_el_mismo_recibo_con_el_catalogo_semanal():
+    """H_SENC sale P017 en la semanal y P021 en la quincenal; nunca las dos."""
+    sem = _por_clave(rc.conceptos_de_recibo(JUAREZ, _catalogo('semanal')))
+    qna = _por_clave(rc.conceptos_de_recibo(JUAREZ, _catalogo('quincenal')))
+    assert 'P017' in sem and 'P021' not in sem
+    assert 'P021' in qna and 'P017' not in qna
+
+
+def test_periodo_con_las_dos_nominas_no_junta_la_p015():
+    """Semanal (P015 LOGRO DE OBJETIVOS) y quincenal (P015 PREMIOS DE ASISTENCIA) en un mismo reporte."""
+    recibos = []
+    for i, (clave, lineas, nomina) in enumerate([('S-1', GENARO, 'semanal'), ('Q-5', JUAREZ, 'quincenal')]):
+        ren = rc.conceptos_de_recibo(lineas, _catalogo(nomina))
+        recibos.append({'empleado': {'id': i, 'clave': clave, 'nombre': clave}, 'renglones': ren,
+                        'totales': rc.totales_de_recibo(ren, lineas['NET']['total'])})
+    res = rc.resumen(recibos)
+    p015 = {f['nombre']: f['importe'] for f in res['percepciones'] if f['clave'] == 'P015'}
+    assert p015 == {'LOGRO DE OBJETIVOS': 620.56, 'PREMIOS DE ASISTENCIA': 2035.94}
+    otras = {f['clave']: f['importe'] for f in res['percepciones'] if f['nombre'] == 'OTRAS PERCEPCIONES'}
+    assert otras == {'P017': 1745.31, 'P021': 669.35}
+    assert rc.llave_concepto('P015', 'PREMIOS DE ASISTENCIA') in {f['llave'] for f in res['percepciones']}
