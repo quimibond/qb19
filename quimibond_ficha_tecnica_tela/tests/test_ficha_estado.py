@@ -70,3 +70,19 @@ class TestFichaEstado(TiempoFichaCase):
         self.acabado.action_ft_volver_borrador()
         self.assertEqual(self.acabado.estado, 'borrador')
         self.assertTrue(self.acabado.active)
+
+    def test_07_ya_fabrica_con_otra_lista(self):
+        """2.33.0: una lista activa fuera del flujo (A-/B-, armada a mano) oculta «Activar» y se muestra en la ficha."""
+        self.bom.code = 'A-PRUEBA'
+        self.bom_m.action_archive()
+        self.assertTrue(self.bom.active and self.bom.operation_ids)
+        self.env.invalidate_all()
+        self.assertEqual(self.acabado.ft_fabrica_con_id, self.bom)
+        self.assertEqual(self.acabado.ft_fabrica_con_n, 1)
+        with self.assertRaises(UserError, msg="Encendería una segunda lista"):
+            self.acabado.action_ft_activar()
+        self.assertEqual(self.acabado.estado, 'revision')
+        self.assertTrue(self.bom.active, "La lista A- no se toca")
+        self.bom.action_archive()
+        self.env.invalidate_all()
+        self.assertFalse(self.acabado.ft_fabrica_con_id, "Archivada, vuelve «Activar»")

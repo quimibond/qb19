@@ -46,11 +46,11 @@
                             class="btn-primary" invisible="estado not in ('revision', 'activa') or not ft_corregible"
                             help="Copia de la ficha a las dos listas los tiempos, la capacidad de los jets y la conversión a metros; luego vuelve a revisar."/>
                     <button name="action_ft_activar" type="object" string="Activar"
-                            class="btn-primary" invisible="estado != 'revision' or ft_pendientes_n"
+                            class="btn-primary" invisible="estado != 'revision' or ft_pendientes_n or ft_fabrica_con_n"
                             confirm="Se copian los datos de la ficha a las listas y se activan las dos: Odoo fabrica con ellas. ¿Continuar?"
                             help="Sin pendientes: pone las listas al día con la ficha y las activa."/>
                     <button name="action_ft_activar" type="object" string="Activar"
-                            invisible="estado != 'revision' or not ft_pendientes_n"
+                            invisible="estado != 'revision' or not ft_pendientes_n or ft_fabrica_con_n"
                             help="Primero se corrigen los pendientes; si queda alguno, dice cuál."/>
                     <button name="action_ft_generar_listas" type="object" string="Generar listas"
                             invisible="estado != 'revision'"
@@ -98,6 +98,12 @@
                     </div>
                     <widget name="web_ribbon" title="Obsoleta" bg_color="text-bg-danger" invisible="estado != 'obsoleta'"/>
                     <widget name="web_ribbon" title="Archivada" bg_color="text-bg-danger" invisible="active or estado == 'obsoleta'"/>
+                    <!-- 2.33.0: la tela ya fabrica con otra lista (A-/B-): sin «Activar» mientras esa lista esté activa. -->
+                    <div class="alert alert-info mb-2" role="status" invisible="not ft_fabrica_con_n">
+                        Fabrica con: <field name="ft_fabrica_con_id" readonly="1" nolabel="1" class="d-inline"/>
+                        <span invisible="ft_fabrica_con_n &lt; 2"> (son <field name="ft_fabrica_con_n" readonly="1" nolabel="1" class="d-inline"/> listas)</span>.
+                        Mientras esté activa, la ficha no se activa; si las listas de la ficha la van a sustituir, archívela y vuelve el botón «Activar».
+                    </div>
                     <div class="alert alert-info mb-2" role="status" invisible="estado != 'borrador' or not ft_faltantes">
                         Para enviarla a revisión falta: <field name="ft_faltantes" readonly="1" nolabel="1" class="d-inline"/>
                     </div>

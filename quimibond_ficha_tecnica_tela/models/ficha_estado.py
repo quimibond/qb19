@@ -65,6 +65,14 @@ class FichaTecnicaAcabadoEstado(models.Model):
     ft_lista_m_sub_ids = fields.Many2many('mrp.bom.byproduct', string='Subproductos en metros',
                                           compute='_compute_ft_listas')
     ft_ordenes_n = fields.Integer(string='Órdenes de fabricación de la tela', compute='_compute_ft_listas')
+    # 2.33.0 (Jose, 30-nov-2026): si la tela ya fabrica con otra lista activa que no es del flujo (las A-/B- que arma
+    # Ingeniería a mano), «Activar» se oculta: encendería una segunda lista o le pasaría los datos de la ficha encima.
+    ft_fabrica_con_ids = fields.Many2many('mrp.bom', string='Listas con las que fabrica', compute='_compute_ft_listas')
+    ft_fabrica_con_id = fields.Many2one('mrp.bom', string='Fabrica con', compute='_compute_ft_listas',
+                                        help='Lista activa, fuera del flujo de la ficha, con la que Odoo fabrica esta '
+                                             'tela. Mientras esté activa, la ficha no se activa; al archivarla vuelve '
+                                             'el botón «Activar».')
+    ft_fabrica_con_n = fields.Integer(string='Núm. de listas con las que fabrica', compute='_compute_ft_listas')
 
     def _ft_expandir_estados(self, estados, domain):
         """El kanban muestra las cuatro columnas aunque alguna esté vacía."""
@@ -123,6 +131,25 @@ class FichaTecnicaAcabadoEstado(models.Model):
             ficha.ft_lista_m_sub_ids = m.byproduct_ids
             productos = (ficha.product_proceso_id | ficha.product_acabado_id).ids
             ficha.ft_ordenes_n = Production.search_count([('product_id', 'in', productos)]) if productos else 0
+            otras = ficha._ft_listas_fuera_del_flujo()
+            ficha.ft_fabrica_con_ids = otras
+            ficha.ft_fabrica_con_id = otras[:1]
+            ficha.ft_fabrica_con_n = len(otras)
+
+    def _ft_listas_fuera_del_flujo(self):
+        """Listas activas con operaciones de la tela (en kg o en metros) que no son del flujo: las que Ingeniería arma a
+        mano (A-/B-). Las viejas de un renglón sin operaciones no cuentan: la del flujo se pone primero al activarla."""
+        self.ensure_one()
+        from .ruta_familia import CODIGO_KG, CODIGO_M  # local: orden de carga
+        productos = self.product_proceso_id | self.product_acabado_id
+        if not productos:
+            return self.env['mrp.bom']
+        boms = self.env['mrp.bom'].search([
+            ('type', '=', 'normal'), ('code', 'not in', [CODIGO_KG, CODIGO_M]),
+            '|', ('product_id', 'in', productos.ids),
+            '&', ('product_id', '=', False), ('product_tmpl_id', 'in', productos.product_tmpl_id.ids)],
+            order='sequence, id')
+        return boms.filtered(lambda b: b.operation_ids and 'no usar' not in (b.code or '').lower())
 
     # ------------------------------------------------------------------
     # Pasos
@@ -160,6 +187,11 @@ class FichaTecnicaAcabadoEstado(models.Model):
         for ficha in self:
             if ficha.estado != 'revision':
                 raise UserError(_('%s no está en revisión.') % ficha.articulo)
+            otras = ficha._ft_listas_fuera_del_flujo()
+            if otras:
+                raise UserError(_('%s ya fabrica con %s. Mientras esa lista esté activa la ficha no se activa: '
+                                  'archívela primero si las listas de la ficha la van a sustituir.')
+                                % (ficha.articulo, ', '.join(otras.mapped('display_name'))))
             listas = ficha.ft_lista_kg_id | ficha.ft_lista_m_id
             if listas:
                 listas.action_ft_datos_ficha()
