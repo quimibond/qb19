@@ -10,8 +10,8 @@ from odoo import api, fields, models, _
 from odoo.exceptions import UserError
 
 from .mrp_rollo_bitacora import (
-    CALIDAD_CORTA, CALIDADES_EN_METROS, CLASIFICACIONES, COLORES, LIBRAS_POR_KG, PARAM_INSPECCION_IMPRIME, PARAM_PRELIM_ALTO,
-    PARAM_PRELIM_ANCHO, SUFIJO_CODIGO, YARDAS_POR_METRO)
+    CALIDAD_CORTA, CALIDADES_EN_METROS, CLASIFICACIONES, COLORES, LIBRAS_POR_KG, PARAM_INSPECCION_IMPRIME, SUFIJO_CODIGO,
+    YARDAS_POR_METRO)
 
 # Calidad → (parámetro de la ubicación, nombre por defecto, unidad en que sale). 3.15.0 (José, 2026-11-08; diseño §2, §8
 # paso 13 y §16): PQ, FE y Segunda son la tela en metros (14, 15 y 16); solo el desperdicio es subproducto en kg (17).
@@ -295,10 +295,10 @@ class MrpRolloFinal(models.Model):
         return {'codigo': codigo, 'color': COLORES.get(codigo_tela[9:11].upper(), codigo_tela[9:11]), 'ancho': ancho}
 
     def _zpl_etiqueta(self):
-        """Etiqueta final con los datos del rollo final, con el diseño de «Etiqueta producto terminado PQ y FE» (3.17.0):
-        PQ con peso neto y bruto; FE, Segunda y Desperdicio con kilos y libras y las siglas de los defectos (el código del
-        producto lleva «..», «.» o «*»). Código de barras: metros-peso neto-lote-rollo; las defectivas, un segundo con el
-        rollo y las siglas. Acomodo y tamaño (76 x 102 mm) en `mrp.rollo.bitacora._zpl_final_acomodo`."""
+        """Etiqueta final con los datos del rollo final (3.25.0, 10 x 7.6 cm): PQ con peso neto y bruto; FE, Segunda y
+        Desperdicio con kilos y libras (el código del producto lleva «..», «.» o «*»). Un solo código de barras:
+        metros-peso neto-lote-rollo. Sin color, ancho ni segundo código con los defectos: la clasificación y las siglas de
+        los defectos quedan en el inventario del rollo. Acomodo en `mrp.rollo.bitacora._zpl_final_acomodo`."""
         self.ensure_one()
         datos = self._datos_etiqueta()
         # 3.12.0: la etiqueta final lleva lo definitivo: lo que Empaque confirmó o cambió; sin clasificar, lo de Inspección.
@@ -306,36 +306,31 @@ class MrpRolloFinal(models.Model):
         clasif = self.clasificacion_registro or self.clasificacion
         metros, kg_neto = self.metros_registro, self.kg_registro
         kg_bruto = self.kg_bruto_final if (clasificado and self.kg_neto_final > 0) else self.kg_bruto
-        siglas_defectos = self.siglas_defectos_final if clasificado else self.siglas_defectos
         pnc = clasif != 'PQ'
         fecha = fields.Datetime.context_timestamp(self, self.fecha or fields.Datetime.now())
         of = self.name.rsplit('-', 1)[0]
         rollo = '%03d' % self.secuencia
         etiqueta = {
             'codigo': '%s%s' % (datos['codigo'], SUFIJO_CODIGO.get(clasif, '')),
-            'color': datos['color'],
-            'ancho': '%.1f' % datos['ancho'],
             'metros': '%.2f' % metros,
             'yardas': '%.2f' % (metros * YARDAS_POR_METRO),
             'izq': ('KILOS', '%.2f' % kg_neto) if pnc else ('PESO NETO', '%.2f' % kg_neto),
             'der': ('LIBRAS', '%.2f' % (kg_neto * LIBRAS_POR_KG)) if pnc else ('PESO BRUTO', '%.2f' % kg_bruto),
             'lote': of,
             'rollo': rollo,
-            'codigos': ['%.2f-%.2f-%s-%s' % (metros, kg_neto, of, rollo)],
+            'codigo_barras': '%.2f-%.2f-%s-%s' % (metros, kg_neto, of, rollo),
             'fecha': fecha.strftime('%d/%m/%y  %I:%M %p'),
             'siglas': self.siglas_operador or '',
         }
-        if pnc:
-            etiqueta['codigos'].append(('%s %s' % (rollo, siglas_defectos or '')).strip())
         return self.env['mrp.rollo.bitacora']._zpl_final_acomodo(clasif, etiqueta)
 
     def _zpl_etiqueta_preliminar(self):
-        """Etiqueta preliminar de Inspección (68 x 38 mm, 3.4.0): artículo, orden de trabajo, fecha, revisadora, kg,
+        """Etiqueta preliminar de Inspección (10 x 7.6 cm): artículo, orden de trabajo, fecha, revisadora, kg,
         metros, la calidad en un recuadro y el código de barras del lote (que ya lleva el número de rollo)."""
         self.ensure_one()
         fecha = fields.Datetime.context_timestamp(self, self.fecha or fields.Datetime.now())
-        return self.env['mrp.rollo.bitacora']._zpl_preliminar_acomodo(PARAM_PRELIM_ANCHO, PARAM_PRELIM_ALTO, [
-            'ARTÍCULO: %s' % self._datos_etiqueta()['codigo'],
+        return self.env['mrp.rollo.bitacora']._zpl_preliminar_acomodo([
+            'ARTICULO: %s' % self._datos_etiqueta()['codigo'],
             'ORDEN: %s' % (self.production_id.name or ''),
             'FECHA: %s' % fecha.strftime('%d/%m/%Y %H:%M'),
             'CENTRO: %s' % (self.workcenter_id.name or ''),
@@ -343,8 +338,7 @@ class MrpRolloFinal(models.Model):
 
     @api.model
     def _accion_al_confirmar(self):
-        """Qué etiqueta sale al confirmar un rollo en la revisadora: la preliminar de 68 x 38 mm (por defecto) o la final
-        de 76 x 102 mm (parámetro `inspeccion_imprime` = `final`). La otra se imprime con su botón o desde Imprimir."""
+        """Qué etiqueta sale al confirmar un rollo en la revisadora: la preliminar (por defecto) o la final (parámetro `inspeccion_imprime` = `final`). La otra se imprime con su botón o desde Imprimir."""
         return self.env['ir.config_parameter'].sudo().get_param(PARAM_INSPECCION_IMPRIME, 'preliminar')
 
     def action_imprimir_etiqueta(self):

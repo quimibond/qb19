@@ -91,7 +91,7 @@ class TestInspeccion(TransactionCase):
         zpl = self.rollo.zpl_etiqueta_preliminar
         self.assertIn('^BCN', zpl)
         self.assertIn('^FD%s^FS' % self.rollo._code128_zpl('INSPTEST-0001')[0], zpl)
-        self.assertIn('^XA^PW544^LL304', zpl)  # 68 x 38 mm (3.4.0)
+        self.assertIn('^XA^PW800^LL608', zpl)  # 10 x 7.6 cm (3.25.0)
         self.assertIn('^FDPQ^FS', zpl)
         self.assertIn('M: 123.45', zpl)
         self.assertIn('KG: 50.00', zpl)  # Kgs = neto de Rama
