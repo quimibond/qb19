@@ -35,9 +35,11 @@
                     <!-- 2.19.0: la ficha sigue la ruta en kg hasta la Clasificación final: tejido → acabado en
                          proceso (kg) → tela acabada (m). Botones a las listas de materiales de los dos productos. -->
                     <div class="oe_button_box" name="button_box">
-                        <button name="action_ft_ver_bom" type="object" class="oe_stat_button" icon="fa-flask"
-                                string="Lista de la ruta" invisible="not bom_id"
-                                help="La lista en metros del flujo en kg (con operaciones, aunque siga archivada mientras Ingeniería la revisa). De ella salen el crudo, las operaciones y la tintorería de esta ficha."/>
+                        <!-- 2.32.0: «Producto» regresa a la tela; «Lista de la ruta» se quitó (es una de las listas en
+                             metros y se abre desde «Listas en metros»). -->
+                        <button name="action_ft_ver_producto" type="object" class="oe_stat_button" icon="fa-cube"
+                                string="Producto" invisible="not product_acabado_id"
+                                help="La tela acabada, con su pestaña «Ficha técnica»: estado, pendientes y a dónde ir."/>
                         <button name="action_ft_boms_proceso" type="object" class="oe_stat_button" icon="fa-balance-scale"
                                 invisible="not product_proceso_id">
                             <field name="bom_proceso_count" widget="statinfo" string="Listas en kg"/>
@@ -100,6 +102,13 @@
                                         <field name="peso_acabado_tol_minus"/>
                                         <field name="peso_acabado_tol_unit_id" options="{'no_create': True}" placeholder="Unidad"/>
                                     </div>
+                                    <!-- 2.30.0: el mismo dato como rango; al escribirlo calcula nominal y tolerancias. -->
+                                    <label for="peso_acabado_min" string="Rango (mín. a máx.)" class="text-muted"/>
+                                    <div class="o_row">
+                                        <field name="peso_acabado_min"/>
+                                        <span class="text-muted">a</span>
+                                        <field name="peso_acabado_max"/>
+                                    </div>
                                     <label for="ancho_acabado" string="Ancho de venta (especificación)"/>
                                     <div class="o_row">
                                         <field name="ancho_acabado"/>
@@ -109,6 +118,13 @@
                                         <field name="ancho_acabado_tol_minus"/>
                                         <field name="ancho_acabado_tol_unit_id" options="{'no_create': True}" placeholder="Unidad"/>
                                     </div>
+                                    <!-- 2.30.0: el mismo dato como rango; al escribirlo calcula nominal y tolerancias. -->
+                                    <label for="ancho_acabado_min" string="Rango (mín. a máx.)" class="text-muted"/>
+                                    <div class="o_row">
+                                        <field name="ancho_acabado_min"/>
+                                        <span class="text-muted">a</span>
+                                        <field name="ancho_acabado_max"/>
+                                    </div>
                                     <label for="espesor_acabado" string="Espesor"/>
                                     <div class="o_row">
                                         <field name="espesor_acabado"/>
@@ -117,6 +133,13 @@
                                         <span class="text-muted">/ −</span>
                                         <field name="espesor_acabado_tol_minus"/>
                                         <field name="espesor_acabado_tol_unit_id" options="{'no_create': True}" placeholder="Unidad"/>
+                                    </div>
+                                    <!-- 2.30.0: el mismo dato como rango; al escribirlo calcula nominal y tolerancias. -->
+                                    <label for="espesor_acabado_min" string="Rango (mín. a máx.)" class="text-muted"/>
+                                    <div class="o_row">
+                                        <field name="espesor_acabado_min"/>
+                                        <span class="text-muted">a</span>
+                                        <field name="espesor_acabado_max"/>
                                     </div>
                                 </group>
                                 <group string="Encogimiento y elongación">
@@ -129,6 +152,13 @@
                                         <field name="encogimiento_largo_tol_minus"/>
                                         <field name="encogimiento_largo_tol_unit_id" options="{'no_create': True}" placeholder="Unidad"/>
                                     </div>
+                                    <!-- 2.30.0: el mismo dato como rango; al escribirlo calcula nominal y tolerancias. -->
+                                    <label for="encogimiento_largo_min" string="Rango (mín. a máx.)" class="text-muted"/>
+                                    <div class="o_row">
+                                        <field name="encogimiento_largo_min"/>
+                                        <span class="text-muted">a</span>
+                                        <field name="encogimiento_largo_max"/>
+                                    </div>
                                     <label for="encogimiento_ancho" string="Encogimiento a lo ancho"/>
                                     <div class="o_row">
                                         <field name="encogimiento_ancho"/>
@@ -137,6 +167,13 @@
                                         <span class="text-muted">/ −</span>
                                         <field name="encogimiento_ancho_tol_minus"/>
                                         <field name="encogimiento_ancho_tol_unit_id" options="{'no_create': True}" placeholder="Unidad"/>
+                                    </div>
+                                    <!-- 2.30.0: el mismo dato como rango; al escribirlo calcula nominal y tolerancias. -->
+                                    <label for="encogimiento_ancho_min" string="Rango (mín. a máx.)" class="text-muted"/>
+                                    <div class="o_row">
+                                        <field name="encogimiento_ancho_min"/>
+                                        <span class="text-muted">a</span>
+                                        <field name="encogimiento_ancho_max"/>
                                     </div>
                                     <label for="elongacion_largo_acabado" string="Elongación a lo largo"/>
                                     <div class="o_row">
@@ -147,6 +184,13 @@
                                         <field name="elongacion_largo_acabado_tol_minus"/>
                                         <field name="elongacion_largo_acabado_tol_unit_id" options="{'no_create': True}" placeholder="Unidad"/>
                                     </div>
+                                    <!-- 2.30.0: el mismo dato como rango; al escribirlo calcula nominal y tolerancias. -->
+                                    <label for="elongacion_largo_acabado_min" string="Rango (mín. a máx.)" class="text-muted"/>
+                                    <div class="o_row">
+                                        <field name="elongacion_largo_acabado_min"/>
+                                        <span class="text-muted">a</span>
+                                        <field name="elongacion_largo_acabado_max"/>
+                                    </div>
                                     <label for="elongacion_ancho_acabado" string="Elongación a lo ancho"/>
                                     <div class="o_row">
                                         <field name="elongacion_ancho_acabado"/>
@@ -155,6 +199,13 @@
                                         <span class="text-muted">/ −</span>
                                         <field name="elongacion_ancho_acabado_tol_minus"/>
                                         <field name="elongacion_ancho_acabado_tol_unit_id" options="{'no_create': True}" placeholder="Unidad"/>
+                                    </div>
+                                    <!-- 2.30.0: el mismo dato como rango; al escribirlo calcula nominal y tolerancias. -->
+                                    <label for="elongacion_ancho_acabado_min" string="Rango (mín. a máx.)" class="text-muted"/>
+                                    <div class="o_row">
+                                        <field name="elongacion_ancho_acabado_min"/>
+                                        <span class="text-muted">a</span>
+                                        <field name="elongacion_ancho_acabado_max"/>
                                     </div>
                                     <field name="encogimiento_largo_dentro_norma"/>
                                     <field name="encogimiento_ancho_dentro_norma"/>
@@ -200,7 +251,7 @@
                                         no cambia sola: úselo o quédese con el de la ficha.
                                         <button name="action_ft_usar_rendimiento_medido" type="object" string="Usar el medido"
                                                 class="btn btn-sm btn-primary ms-2"/>
-                                        <button name="action_ft_rendimiento_revisado" type="object" string="Marcar revisado"
+                                        <button name="action_ft_rendimiento_revisado" type="object" string="Dejar el de la ficha"
                                                 class="btn btn-sm btn-secondary ms-2"/>
                                     </div>
                                     <div colspan="2" class="alert alert-danger" role="alert" invisible="rendimiento_medido_estado != 'fuera'">
@@ -324,6 +375,8 @@
                                     <field name="spec_nominal" readonly="kind != 'num'"/>
                                     <field name="spec_tol_minus" readonly="kind != 'num' or spec_limit != 'tol'"/>
                                     <field name="spec_tol_plus" readonly="kind != 'num' or spec_limit != 'tol'"/>
+                                    <field name="spec_min" optional="show" readonly="kind != 'num' or spec_limit != 'range'"/>
+                                    <field name="spec_max" optional="show" readonly="kind != 'num' or spec_limit != 'range'"/>
                                     <field name="spec_tol_pct" optional="show" readonly="kind != 'num' or spec_limit != 'tol'"/>
                                     <field name="spec_text" optional="show" readonly="kind != 'text'"/>
                                     <field name="spec_bool" optional="hide" readonly="kind != 'bool'"/>
