@@ -514,7 +514,7 @@ class TestPresupuestoAnual(TransactionCase):
         self.assertAlmostEqual(ind.price_input, 2.0, places=4)
         self.assertEqual(ind.price_origen, 'historico')
         self.assertIn("03/2016", ind.support_qty)
-        self.assertIn(self.client.name, ind.support_qty)
+        self.assertEqual(ind.partner_id, self.client, "El soporte ya no repite el cliente: va en su columna.")
         self.assertIn("Promedio facturado en 03/2016", ind.support_price)
         self.assertTrue(ind.support_ok)
         self.assertEqual((budget.base_date_from, budget.base_date_to), (date(2016, 1, 1), date(2016, 12, 31)))
@@ -769,6 +769,8 @@ class TestPresupuestoAnual(TransactionCase):
         budget.invalidate_recordset()
         self.assertFalse(budget.approval_exceptions_text)
         ind.price_currency_id = budget.currency_id  # sin tipo de cambio del mes contaría 0
+        if budget.state == 'borrador':  # editar un renglón lo regresa a borrador
+            budget.with_user(self.manager).action_send_to_review()
         budget.with_user(self.manager).action_approve()
         self.assertEqual(budget.state, 'aprobado')
 

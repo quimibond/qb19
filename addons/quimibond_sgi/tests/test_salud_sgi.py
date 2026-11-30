@@ -494,7 +494,7 @@ class TestSaludSgi(TransactionCase):
             Cron.cron_health_weekly_mail()
         self.assertEqual(self.Measure.search_count([
             ('indicator_id', 'in', [i.id for i in self.ind.values()]),
-            ('period_date', '=', self.prev_monday)]), 10)
+            ('period_date', '=', self.prev_monday)]), len(XMLIDS))
 
     def test_16_datos_y_cron(self):
         cron = self.env.ref(CRON_XMLID)

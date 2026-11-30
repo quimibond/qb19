@@ -220,7 +220,12 @@ class SgiActivityRoleRelative(models.Model):
             jobs = self.family_id.sudo().job_ids
             return Employee.search([('job_id', 'in', jobs.ids)]) if jobs else Employee, ''
         relative = self.relative_role
-        record = record.sudo() if record else None
+        # Un registro sin guardar (pantalla abierta) ya trae sus valores: se
+        # lee tal cual; sudo() solo para los guardados.
+        if record and all(record._ids):
+            record = record.sudo()
+        elif not record:
+            record = None
         if record is not None and record._name == 'sgi.process.activity':
             record = None   # la actividad no es un registro que se pide
         if relative == 'dueno_proceso':

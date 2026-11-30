@@ -188,6 +188,9 @@ class TestSalesProject(TransactionCase):
         self.assertIn("Precio objetivo", lines[0].support_price)
         self.assertEqual(lines.qb_project_id, self._sales_project(dev), "Ligados a su proyecto comercial.")
         self.assertFalse(budget.line_ids.filtered(lambda l: l.dev_project_id == sin_consumo))
+        # 3.34.0: la propuesta declara sin venta los meses en que el mercado no vendió; sin esas
+        # declaraciones, el potencial no llena el mes.
+        budget.no_sale_ids.unlink()
         self.assertIn(10, budget._qb_empty_months().get('industrial', []), "El potencial no llena meses")
         # Liberado: suma con el consumo completo, sin porcentaje.
         budget.line_ids.unlink()

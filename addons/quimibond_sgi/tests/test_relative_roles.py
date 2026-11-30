@@ -5,6 +5,7 @@ pide (J-010). Datos propios, nada de producción."""
 from odoo.exceptions import UserError, ValidationError
 from odoo.tests import TransactionCase, tagged, new_test_user
 
+from ..models.sgi_relative_roles import SGI_REQUESTER_FIELDS
 from .common_exec import sgi_exec_start_open
 from .common_escalations import sgi_escalations_on
 
@@ -88,6 +89,14 @@ class TestRelativeRoles(TransactionCase):
         request = self.env['approval.request'].new({
             'name': 'Pide QR', 'request_owner_id': self.u_asker.id})
         role = self._relative('solicitante')
+        # Paso por paso, para saber dónde se pierde quien pide si falla.
+        company = self.env['sgi.config']._sgi_company()
+        self.assertEqual(request.request_owner_id, self.u_asker, "new() conserva quien pide")
+        self.assertEqual(request.sudo().request_owner_id, self.u_asker, "sudo() conserva quien pide")
+        self.assertEqual(role._sgi_company_employee(self.u_asker), self.asker,
+                         "Empleado de la empresa del SGI (%s): el de la prueba es de %s, usuario compartido %s"
+                         % (company.name, self.asker.company_id.name, self.u_asker.share))
+        self.assertEqual(role._sgi_record_people(request, SGI_REQUESTER_FIELDS)[0], self.asker)
         self.assertEqual(role._sgi_resolve_employees(request)[0], self.asker)
         role = self._relative('jefe_del_solicitante')
         self.assertEqual(role._sgi_resolve_employees(request)[0], self.owner,
