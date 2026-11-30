@@ -419,6 +419,11 @@ class QbOrderProposal(models.TransientModel):
         Rule = self.env['qb.order.rule']
         seen = {(g['partner'].id, self._qb_ref_key(g['ref']), g['week'], g['product'].id)
                 for g in groups.values() if g['ref']}
+        # 3.37.1: la misma tela en otro código (metros contra kilos) sigue en el pronóstico: su pedido
+        # no se baja a cero (la propuesta de esa semana dice «no entra» por el pedido que ya existe).
+        fabrics = {(g['partner'].id, self._qb_ref_key(g['ref']), g['week'],
+                    (g['product'].qb_articulo_id or g['product']).id)
+                   for g in groups.values() if g['ref']}
         company = self.env.company
         for partner in rules.partner_id:
             partner_rules = rules.filtered(lambda r: r.partner_id == partner)
@@ -435,7 +440,8 @@ class QbOrderProposal(models.TransientModel):
                 order = sol.order_id
                 ref = order.client_order_ref
                 key = (partner.id, self._qb_ref_key(ref), order.qb_forecast_week, sol.product_id.id)
-                if not ref or key in seen:
+                fabric = key[:3] + ((sol.product_id.qb_articulo_id or sol.product_id).id,)
+                if not ref or key in seen or fabric in fabrics:
                     continue
                 seen.add(key)
                 shipping = order.partner_shipping_id

@@ -18,6 +18,7 @@ from odoo.tools.safe_eval import safe_eval
 
 from ..models.sgi_calendar import sgi_today
 from .common_documents import sgi_hide_real_documents, sgi_new_company
+from .common_raises import SgiRollbackRaisesMixin
 from .common_users import sgi_set_mast
 
 # Misma clave que models/sgi_floor_kiosk.py (se escribe aquí para que este
@@ -28,7 +29,7 @@ HR_GAPS_KEY = 'rh_empleados_incompletos'
 LONG_TEXT = 'Se cayó una bobina del montacargas junto al pasillo 3'
 
 
-class _PlantaCase(TransactionCase):
+class _PlantaCase(SgiRollbackRaisesMixin, TransactionCase):
 
     @classmethod
     def setUpClass(cls):
@@ -401,6 +402,11 @@ class TestRhFaltantes(_PlantaCase):
         self.assertEqual(self.worker.sudo().pin, '1357', "No toca un PIN que ya existe.")
         self.assertEqual(self.no_pin.with_user(rh).sgi_missing_data, 'puesto, correo')
         # Mis pendientes: «Ir» abre la lista de RH filtrada por el departamento.
+        # Los avisos de los demás departamentos de la base (demo o copia de
+        # producción) se juntarían con este en un solo renglón: fuera.
+        self.env['mail.activity'].sudo().search([
+            ('user_id', '=', rh.id), ('sgi_cron_key', '=', HR_GAPS_KEY),
+            ('id', '!=', notice.id)]).unlink()
         Pending = self.env['sgi.my.pending'].with_user(rh)
         rows = Pending.browse(Pending.action_open_mine()['domain'][0][2])
         row = rows.filtered(lambda r: r.kind == 'aviso' and r.res_id == notice.id)

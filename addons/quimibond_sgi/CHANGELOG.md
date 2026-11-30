@@ -14,6 +14,31 @@ Secciones posibles dentro de una entrada: Agregado, Cambiado, Corregido,
 Retirado, Seguridad, Migración, Datos de producción.
 
 
+## 19.0.57.202.8 — 2026-11-30
+
+Fallas del build de dev (`iu9ip3`, 30-nov, ya con el #1165) y de la corrida completa de pruebas en el
+shell del build `b3px58` (30-nov).
+
+### Corregido
+
+- **Ficha técnica y especificaciones**: emitirlas desde Ventas tronaba con «AccessError» al dejar la nota en el proyecto del desarrollo (Ventas no escribe en el proyecto). La nota se deja con sudo y a nombre de quien emite.
+- **«Ir a hacerlo»** (`sgi_menu_allowed`): Odoo 19 cuenta como visible un menú con acción permitida aunque su carpeta tenga grupos que el usuario no tiene; ahora también se revisan las carpetas activas y lo dice en vez de abrir.
+- **Hoja de checklist**: un `default_*` del contexto con el firmante, la plantilla o el día se rechaza antes del alta con el mensaje del candado (antes Odoo 19 respondía con un error de permisos sin decir por qué).
+- **Portal de NC**: las rutas `/my/nc/<id>` llevan `website=True` (con Sitio web instalado, sin él no abren).
+- **MIID**: el título «Datos del sistema sin sección» va en una sola línea.
+- **Mis pendientes**: un acuse ya no muestra «Hecho» además de «Leído y entendido» y «Leer el documento».
+
+### Pruebas
+
+- `test_dev_start.test_03`: la segunda requisición lleva un aprobador antes de confirmarse (Aprobaciones lo exige).
+- `test_dropbox_section`: los menús archivados en 57.167.0 («Procedimientos anteriores», «Formatos y documentos anteriores», «Rutina por rutina») ya no se buscan en el menú visible.
+- `common_raises.SgiRollbackRaisesMixin`: `assertRaisesRegex` con savepoint, como el `assertRaises` de Odoo (el de unittest dejaba escrito lo que el candado rechazó). Lo usan las pruebas de NC con evidencia y de SGI en planta.
+- Al día con el código: la siembra del MIID (`09_terminos`), el texto del diagnóstico de reportes sin clave, los nueve indicadores de salud (SG-05 ya no existe), los menús de Documentos e Indicadores que ve el dueño de proceso y la pantalla que no va con su medición (Usuarios cuelga de Contactos desde 57.115.0: la prueba usa Idiomas).
+- Seguimiento de cambios: antes de escribir con otro usuario se cierra el seguimiento pendiente del alta (si no, lo firma quien se anotó primero).
+- Pagos de complementos (S2-01): el diario de banco lleva cuenta de recibos pendientes (sin ella Odoo 18+ no genera asiento).
+- Aviso semanal de RH: se quitan los avisos de los demás departamentos de la base antes de buscar el renglón.
+- `test_relative_roles` (03, 04 y 06): en Odoo 19, `new()` deja el valor por omisión de quien pide o reporta (el usuario de la sesión) aunque se le pase otro; la solicitud y el incidente sin guardar se arman con la sesión de quien pide. La 03 revisa paso por paso dónde se pierde.
+
 ## 19.0.57.202.7 — 2026-11-27
 
 Fallas del build de dev (`qq9qm4`, 26-nov).

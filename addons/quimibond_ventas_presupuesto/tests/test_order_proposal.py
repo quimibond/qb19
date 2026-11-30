@@ -113,7 +113,8 @@ class TestOrderProposal(TransactionCase):
         self.assertIn('15486', terms.message_ids[:1].body)
         self.assertIn('15862', terms.message_ids[:1].body)
         proposal = self._propose()
-        vencida = proposal.line_ids.filtered(lambda l: l.product_id == other)
+        # 3.16.6: el pedido de la OC vieja (15486) se propone en cero aparte.
+        vencida = proposal.line_ids.filtered(lambda l: l.product_id == other and l.customer_po != '15486')
         self.assertEqual(vencida.action, 'no_entra')
         self.assertIn("venció", vencida.reason)
 

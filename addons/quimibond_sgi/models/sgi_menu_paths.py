@@ -144,6 +144,14 @@ def sgi_menu_allowed(env, menu):
     menu = menu.sudo().with_context(active_test=False)
     env = env(su=False)
     visible = env['ir.ui.menu']._visible_menu_ids()
+    # Odoo 19 marca visible un menú con acción permitida aunque su carpeta
+    # tenga grupos que el usuario no tiene (el menú no le aparece): se revisan
+    # también las carpetas activas.
+    parent = menu.parent_id
+    while parent:
+        if parent.active and parent.id not in visible:
+            return False
+        parent = parent.parent_id
     if menu.active:
         return menu.id in visible
     if menu.parent_id and menu.parent_id.id not in visible:

@@ -115,7 +115,9 @@ class QbSalesProject(models.Model):
                     or project.descripcion or "Sin producto")
             project.name = "%s — %s" % (project.partner_id.name, what) if project.partner_id else what
 
-    @api.constrains('product_id', 'descripcion')
+    # 'state' tiene valor por omisión: así la regla corre también al crear sin producto ni descripción
+    # (Odoo solo revisa al crear los campos que llevan valor).
+    @api.constrains('product_id', 'descripcion', 'state')
     def _check_what(self):
         for project in self:
             if not project.product_id and not (project.descripcion or '').strip():

@@ -312,6 +312,10 @@ class TestIndicadoresSinDato(TransactionCase):
         ind = self._configurable('ZS02-14', direction='higher_better')
         self._partner()
         human = self._measure(ind, self.this_month, value=0.0, numerator=0.0)
+        # El seguimiento pendiente del alta se firma antes: si no, el primero
+        # en anotarse (el superusuario) firma también la nota de la persona.
+        self.env.flush_all()
+        self.env.cr.precommit.run()
         human.with_user(self.mast).write({'note': "Revisado con Logística"})
         system = self._measure(ind, self.last_month, state='sin_dato',
                                note="Registro vacío: nota vieja del cálculo")
@@ -335,7 +339,7 @@ class TestIndicadoresSinDato(TransactionCase):
         self.assertIn("no tienen valor capturado", result['params']['message'])
         self.assertEqual(full.state, 'validado')
         self.assertEqual(empty.state, 'capturado')
-        self.assertTrue(rows.filtered(lambda r: r.res_id == empty.id).exists(),
+        self.assertTrue(rows.exists().filtered(lambda r: r.res_id == empty.id),
                         "La que no se validó se queda en la lista.")
 
     # ---- Migración --------------------------------------------------------

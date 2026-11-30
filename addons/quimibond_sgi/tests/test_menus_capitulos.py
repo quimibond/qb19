@@ -181,7 +181,13 @@ class TestMenusCapitulos(TransactionCase):
         mast_only = ('menu_sgi_config', 'menu_sgi_config_doc_types', 'menu_sgi_transition',
                      'menu_sgi_config_env_aspect_transfer', 'menu_sgi_my_procedure_publish')
         self._assert_sees(self.plain, yes=everyone, no=catalogs + reading + mast_only)
-        self._assert_sees(self.owner, yes=everyone + catalogs, no=reading + mast_only)
+        # El dueño de proceso ve también Documentos e Indicadores (los dos
+        # menús llevan su grupo): sus documentos y sus mediciones.
+        owner_reads = ('menu_sgi_documental', 'menu_sgi_documents', 'menu_sgi_master_list',
+                       'menu_sgi_external_docs', 'menu_sgi_admin_indicators', 'menu_sgi_indicators',
+                       'menu_sgi_measures', 'menu_sgi_measures_split', 'menu_sgi_measure_reviews')
+        self._assert_sees(self.owner, yes=everyone + catalogs + owner_reads,
+                          no=tuple(x for x in reading if x not in owner_reads) + mast_only)
         for user in (self.director, self.auditor):
             self._assert_sees(user, yes=everyone + catalogs + reading, no=mast_only)
         self._assert_sees(self.mast, yes=everyone + catalogs + reading + mast_only,

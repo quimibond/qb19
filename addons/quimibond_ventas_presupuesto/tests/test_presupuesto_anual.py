@@ -412,7 +412,7 @@ class TestPresupuestoAnual(TransactionCase):
             'quimibond_ventas_presupuesto.action_report_forecast', wizard.ids)
         self.assertIn('Pronóstico de ventas vigente', html.decode())
         self.assertIn('/web/content/', wizard.action_xlsx()['url'])
-        self.assertEqual(wizard.action_print()['type'], 'ir.actions.report')
+        self.assertEqual(wizard.with_context(discard_logo_check=True).action_print()['type'], 'ir.actions.report')
 
     def test_19_pasar_precios_a_la_moneda_de_la_lista(self):
         """3.6.1: precio en pesos de una lista en dólares → dólares con el tipo de cambio del
@@ -513,8 +513,8 @@ class TestPresupuestoAnual(TransactionCase):
         self.assertAlmostEqual(ind.qty_budget, 100.0, places=2)
         self.assertAlmostEqual(ind.price_input, 2.0, places=4)
         self.assertEqual(ind.price_origen, 'historico')
-        self.assertIn("marzo 2016", ind.support_qty)
-        self.assertIn(self.client.name, ind.support_qty)
+        self.assertIn("03/2016", ind.support_qty)
+        self.assertEqual(ind.partner_id, self.client, "El soporte ya no repite el cliente: va en su columna.")
         self.assertIn("Promedio facturado en 03/2016", ind.support_price)
         self.assertTrue(ind.support_ok)
         self.assertEqual((budget.base_date_from, budget.base_date_to), (date(2016, 1, 1), date(2016, 12, 31)))
@@ -757,7 +757,10 @@ class TestPresupuestoAnual(TransactionCase):
         manual.support_note = "Pedido abierto PO-77"
         self.assertTrue(ind.support_ok and manual.support_ok)
         # Dólares sin fuente del tipo de cambio.
+        # Otra moneda que la del presupuesto (la compañía de la base de build ya es en dólares).
         usd = self.env.ref('base.USD')
+        if budget.currency_id == usd:
+            usd = self.env.ref('base.EUR')
         usd.active = True
         ind.write({'price_currency_id': usd.id})
         budget.invalidate_recordset()
@@ -766,6 +769,8 @@ class TestPresupuestoAnual(TransactionCase):
         budget.invalidate_recordset()
         self.assertFalse(budget.approval_exceptions_text)
         ind.price_currency_id = budget.currency_id  # sin tipo de cambio del mes contaría 0
+        if budget.state == 'borrador':  # editar un renglón lo regresa a borrador
+            budget.with_user(self.manager).action_send_to_review()
         budget.with_user(self.manager).action_approve()
         self.assertEqual(budget.state, 'aprobado')
 

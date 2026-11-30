@@ -476,7 +476,7 @@ class TestSaludSgi(TransactionCase):
         self.assertEqual(set(sent), set(mine_only.ids))
         measures = self.Measure.search([('indicator_id', 'in', [i.id for i in self.ind.values()]),
                                         ('period_date', '=', self.prev_monday)])
-        self.assertEqual(len(measures), 10, "Mide la semana pasada de los diez.")
+        self.assertEqual(len(measures), len(XMLIDS), "Mide la semana pasada de todos (SG-05 ya no existe).")
         mails = self.env['mail.mail'].sudo().search([('subject', 'ilike', 'salud del sistema')])
 
         def addresses(mail):
@@ -494,7 +494,7 @@ class TestSaludSgi(TransactionCase):
             Cron.cron_health_weekly_mail()
         self.assertEqual(self.Measure.search_count([
             ('indicator_id', 'in', [i.id for i in self.ind.values()]),
-            ('period_date', '=', self.prev_monday)]), 10)
+            ('period_date', '=', self.prev_monday)]), len(XMLIDS))
 
     def test_16_datos_y_cron(self):
         cron = self.env.ref(CRON_XMLID)

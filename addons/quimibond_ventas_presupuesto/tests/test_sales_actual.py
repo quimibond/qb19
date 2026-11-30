@@ -153,4 +153,4 @@ class TestSalesActual(TransactionCase):
         action = wizard.action_send()
         self.assertEqual(action['res_model'], 'mail.compose.message')
         self.assertEqual(len(action['context']['default_attachment_ids']), 1)
-        self.assertEqual(wizard.action_print()['type'], 'ir.actions.report')
+        self.assertEqual(wizard.with_context(discard_logo_check=True).action_print()['type'], 'ir.actions.report')
