@@ -73,7 +73,9 @@ class TestPriceCheck(TransactionCase):
 
     def test_02_sin_regla_y_reemplaza_la_anterior(self):
         self._compare([['a', 'ZZCLIENTE PRECIOS', 'ZK045Q22JNT160', 0.66, None, None, None]])
-        self.env['product.pricelist.item'].search([('product_id', '=', self.tela_m.id)]).unlink()
+        # Sin regla ni en metros ni en kilos (con la de kilos se compara kilo ÷ rendimiento, test_03).
+        self.env['product.pricelist.item'].search(
+            [('product_id', 'in', (self.tela_m | self.tela_kg).ids)]).unlink()
         checks = self._compare([['a', 'ZZCLIENTE PRECIOS', 'ZK045Q22JNT160', 0.66, None, None, None]])
         self.assertEqual(len(self.env['qb.price.check'].search([])), 1, "Cada comparación reemplaza la anterior.")
         self.assertEqual(checks[('ZK045Q22JNT160', 'm')].state, 'sin_regla')

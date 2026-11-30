@@ -521,8 +521,9 @@ class TestMiidSiembraRev02(TransactionCase):
         res = Section._sgi_seed_update(('sgi_miid_section_09_terminos',),
                                        {'sgi_miid_section_05_alcance': old_note}, 'ZM')
         self.assertTrue(res['sgi_miid_section_09_terminos'].startswith('actualizada'))
-        self.assertIn('Regla general', emerg.body)
-        self.assertIn('archivo histórico', emerg.body)
+        # El texto vigente de la siembra (data/sgi_miid_sections.xml).
+        self.assertIn('versión oficial', emerg.body)
+        self.assertNotIn('Texto ZM viejo', emerg.body)
         self.assertEqual(alcance.to_confirm_note, 'Nota ZM corregida a mano',
                          "La nota corregida a mano no se pisa.")
         self.assertIn('editada a mano', res['sgi_miid_section_05_alcance'])

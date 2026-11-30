@@ -476,7 +476,7 @@ class TestSaludSgi(TransactionCase):
         self.assertEqual(set(sent), set(mine_only.ids))
         measures = self.Measure.search([('indicator_id', 'in', [i.id for i in self.ind.values()]),
                                         ('period_date', '=', self.prev_monday)])
-        self.assertEqual(len(measures), 10, "Mide la semana pasada de los diez.")
+        self.assertEqual(len(measures), len(XMLIDS), "Mide la semana pasada de todos (SG-05 ya no existe).")
         mails = self.env['mail.mail'].sudo().search([('subject', 'ilike', 'salud del sistema')])
 
         def addresses(mail):

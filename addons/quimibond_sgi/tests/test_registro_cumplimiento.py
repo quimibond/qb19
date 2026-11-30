@@ -77,7 +77,8 @@ class TestRegistroCumplimiento(TransactionCase):
                          "Correr de nuevo no duplica.")
 
     def test_02_periodos_sin_vencimiento_capturado(self):
-        Activity = self.env['sgi.process.activity']
+        # Solo se prueban los periodos: sin puestos (como las demás pruebas).
+        Activity = self.env['sgi.process.activity'].with_context(sgi_skip_role_check=True)
         quarterly = Activity.create({'process_id': self.process.id, 'name': 'Revisión trimestral ZRC',
                                      'measure_method': 'manual', 'measure_cadence': 'trimestral'})
         start, end, due = quarterly._sgi_exec_period(date(2046, 5, 20))
@@ -151,13 +152,15 @@ class TestRegistroCumplimiento(TransactionCase):
         self.assertTrue(execution.done_auto)
 
     def test_06_pantalla_que_no_va_con_su_medicion(self):
+        # Idiomas: no cuelga de contactos (los usuarios sí, por partner_id, y
+        # desde 57.115.0 esa pantalla alimenta la evidencia y no avisa).
         action = self.env['ir.actions.act_window'].create({
-            'name': 'Usuarios ZRC', 'res_model': 'res.users'})
+            'name': 'Idiomas ZRC', 'res_model': 'res.lang'})
         self.auto.odoo_action_id = action
         codes = self.auto.spec_gap_ids.mapped('code')
         self.assertIn('menu_model_mismatch', codes)
         gap = self.auto.spec_gap_ids.filtered(lambda g: g.code == 'menu_model_mismatch')
-        self.assertIn('res.users', gap.message)
+        self.assertIn('res.lang', gap.message)
         self.assertIn('res.partner', gap.message)
         partners = self.env['ir.actions.act_window'].create({
             'name': 'Contactos ZRC', 'res_model': 'res.partner'})

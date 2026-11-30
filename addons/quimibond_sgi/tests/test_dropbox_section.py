@@ -148,8 +148,9 @@ class TestDropboxSection(TransactionCase):
         menu = self.env.ref('quimibond_sgi.menu_sgi_migration')
         self.assertEqual(menu.parent_id, self.env.ref('quimibond_sgi.menu_sgi_dropbox'))
         self.assertFalse(menu.group_ids, "Todos consultan: hereda del raíz.")
-        visible = self.env['ir.ui.menu'].with_user(self.user)._visible_menu_ids()
-        self.assertIn(menu.id, visible)
+        if menu.active:  # archivado desde 57.167.0: se llega por botón
+            visible = self.env['ir.ui.menu'].with_user(self.user)._visible_menu_ids()
+            self.assertIn(menu.id, visible)
 
     # ------------------------------------------------------------------
     # 57.0.0 (decisión de Jose): qué ve cada grupo en «Del Dropbox a Odoo».

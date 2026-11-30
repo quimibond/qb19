@@ -401,8 +401,8 @@
     </template>
 
     <template id="report_miid_orphans">
-        <h2 t-att-style="miid_mode != 'screen' and 'font-size:15px; margin-top:10px;' or None">Datos del sistema
-            sin sección</h2>
+        <h2 t-att-style="miid_mode != 'screen' and 'font-size:15px; margin-top:10px;' or None"
+            >Datos del sistema sin sección</h2>
         <p class="text-muted">Bloques de datos que ninguna sección activa lleva (en «Textos», campo «Datos del
             sistema que lleva»).</p>
         <t t-foreach="miid['orphans']" t-as="orphan">

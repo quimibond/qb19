@@ -125,7 +125,7 @@ class TestImpresos(_Case):
         Diag = self.env['sgi.diagnostic']
         no_key = [line for line in Diag._sgi_unmapped_report_lines() if line['level'] == 'ok']
         self.assertEqual(len(no_key), 1)
-        self.assertIn('sin clave del SGI', no_key[0]['text'])
+        self.assertIn('no tiene clave del SGI', no_key[0]['text'])
         lines = Diag._sgi_with_operating(list(no_key), "Difusión documental operando.")
         self.assertEqual([l['text'] for l in lines][0], "Difusión documental operando.")
         self.assertEqual(len(lines), 2)

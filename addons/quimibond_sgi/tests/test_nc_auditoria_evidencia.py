@@ -19,10 +19,11 @@ from odoo import fields
 from odoo.exceptions import UserError
 from odoo.tests import TransactionCase, new_test_user, tagged
 
+from .common_raises import SgiRollbackRaisesMixin
 from .common_users import assert_locked, sgi_set_mast
 
 
-class _NcEvidenciaCase(TransactionCase):
+class _NcEvidenciaCase(SgiRollbackRaisesMixin, TransactionCase):
 
     @classmethod
     def setUpClass(cls):

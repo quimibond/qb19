@@ -45,7 +45,7 @@
                             Importes en <span t-out="ccy.name"/> (cantidad en la base del precio × precio × tipo
                             de cambio del mes). Las cantidades se leen por unidad y no se suman entre unidades.
                             <t t-if="doc.cutoff_date"> Cumplimiento al <span t-out="doc.cutoff_date"
-                               t-options="{'widget': 'date'}"/>: <b t-out="'%.1f %%' % doc.fulfillment_pct"/>
+                               t-options="{'widget': 'date'}"/>: <b t-out="'{:.1f} %'.format(doc.fulfillment_pct)"/>
                                (<span t-out="doc.fulfillment_by_mercado_text"/>).</t>
                         </p>
 

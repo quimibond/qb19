@@ -31,7 +31,7 @@ class SgiSupplierNcPortal(CustomerPortal):
         except (AccessError, MissingError):
             return None
 
-    @http.route(['/my/nc/<int:alert_id>'], type='http', auth='public', website=False, sitemap=False)
+    @http.route(['/my/nc/<int:alert_id>'], type='http', auth='public', website=True, sitemap=False)
     def portal_nc(self, alert_id, access_token=None, **kw):
         alert = self._sgi_nc(alert_id, access_token)
         if alert is None or not alert.sgi_folio:
@@ -42,7 +42,7 @@ class SgiSupplierNcPortal(CustomerPortal):
         })
 
     @http.route(['/my/nc/<int:alert_id>/answer'], type='http', auth='public', methods=['POST'],
-                website=False, csrf=True)
+                website=True, csrf=True)
     def portal_nc_answer(self, alert_id, access_token=None, cause=None, action=None, **kw):
         alert = self._sgi_nc(alert_id, access_token)
         if alert is None or not alert.sgi_folio:

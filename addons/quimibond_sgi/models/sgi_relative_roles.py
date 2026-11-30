@@ -90,7 +90,9 @@ class SgiActivityRoleRelative(models.Model):
     @api.model
     def _sgi_company_employee(self, users):
         """Empleado de la empresa del SGI de cada usuario (o sin empresa)."""
-        users = users.filtered(lambda u: u.id != SUPERUSER_ID and not u.share)
+        # ``._origin``: en un registro ``new`` (pantalla sin guardar) el usuario
+        # llega como NewId y no es igual al ``user_id`` del empleado guardado.
+        users = users._origin.filtered(lambda u: u.id != SUPERUSER_ID and not u.share)
         if not users:
             return self.env['hr.employee']
         company = self.env['sgi.config']._sgi_company()
@@ -98,7 +100,7 @@ class SgiActivityRoleRelative(models.Model):
             [('user_id', 'in', users.ids), ('company_id', 'in', (company.id, False))])
         found = self.env['hr.employee']
         for user in users:
-            found |= employees.filtered(lambda e, u=user: e.user_id == u)[:1]
+            found |= employees.filtered(lambda e, u=user: e.user_id.id == u.id)[:1]
         return found
 
     @api.model
@@ -114,7 +116,7 @@ class SgiActivityRoleRelative(models.Model):
             if not value:
                 continue
             if field.comodel_name == 'hr.employee':
-                return value.sudo(), name
+                return value._origin.sudo(), name
             if field.comodel_name == 'res.users':
                 return self._sgi_company_employee(value), name
         return Employee, False
@@ -171,7 +173,7 @@ class SgiActivityRoleRelative(models.Model):
             field = record_fields.get(name)
             if not field or field.type != 'many2one' or not record[name]:
                 continue
-            value = record[name].sudo()
+            value = record[name]._origin.sudo()
             if field.comodel_name == 'sgi.area':
                 department = value.department_id
             elif field.comodel_name == 'hr.department':

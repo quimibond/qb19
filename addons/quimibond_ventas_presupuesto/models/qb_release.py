@@ -552,7 +552,9 @@ class QbRelease(models.Model):
             existing = Line.search([
                 ('company_id', '=', release.company_id.id), ('partner_id', '=', partner.id),
                 ('ship_to_id', '=', ship_to.id or False), ('plant', '=', plant),
-                '|', ('product_id', 'in', products.ids), ('articulo_id', 'in', articulos.ids),
+                # El código del artículo cuenta aunque su propio artículo no esté calculado todavía.
+                '|', '|', ('product_id', 'in', products.ids), ('product_id', 'in', articulos.ids),
+                ('articulo_id', 'in', articulos.ids),
                 ('week', '>=', lower)])
             asked = dict(demand)
             demand, rule_notes = release._qb_apply_rules(demand, info, existing, current, terms)

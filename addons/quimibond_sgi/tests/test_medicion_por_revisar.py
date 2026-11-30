@@ -53,12 +53,14 @@ class TestMedicionPorRevisar(TransactionCase):
         self.assertNotIn('weak_attribution', self._codes())
 
     def test_03_menu_con_accion_de_servidor(self):
-        users_model = self.env['ir.model']._get('res.users')
+        # Idiomas: no cuelga de contactos (los usuarios sí, por partner_id, y
+        # desde 57.115.0 esa pantalla alimenta la evidencia y no avisa).
+        lang_model = self.env['ir.model']._get('res.lang')
         server = self.env['ir.actions.server'].create({
-            'name': 'Usuarios ZMR', 'model_id': users_model.id, 'state': 'code',
+            'name': 'Idiomas ZMR', 'model_id': lang_model.id, 'state': 'code',
             'code': 'action = {}'})
         menu = self.env['ir.ui.menu'].create({
-            'name': 'Usuarios ZMR', 'action': 'ir.actions.server,%d' % server.id})
+            'name': 'Idiomas ZMR', 'action': 'ir.actions.server,%d' % server.id})
         self.act.odoo_menu_id = menu
         self.assertFalse(self.act.odoo_action_id)
         self.assertIn('menu_model_mismatch', self._codes())
