@@ -20,3 +20,4 @@ from . import test_estado_sat
 from . import test_rep
 from . import test_compras
 from . import test_rep_avisos
+from . import test_fecha_contable

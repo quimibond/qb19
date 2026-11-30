@@ -350,10 +350,26 @@ class SatCfdiCompra(models.Model):
                 how = _('Sin orden de compra: regla del proveedor')
             self._apply_bill_rules(move)
         move.write({'sat_auto_bill': True, 'sat_origen': how[:250]})
+        self._set_bill_accounting_date(move)
         move.invoice_line_ids._sat_remember_account()
         self._attach_pdf_to_move(move)
         move._sat_semaforo_update()
         return move
+
+    def _set_bill_accounting_date(self, move):
+        """Fecha contable = fecha de factura (emisión del CFDI) si su mes está
+        abierto. Odoo pone el día en que se crea (o el último día del mes de la
+        factura si ya pasó); si el mes está bloqueado, deja la de Odoo (primer
+        día abierto) y lo dice en el historial. Regla de Dirección, 30-nov-2026:
+        la factura va al mes de su fecha."""
+        if move.state != 'draft' or not move.invoice_date or move.date == move.invoice_date:
+            return
+        if move._get_violated_lock_dates(move.invoice_date, move._affect_tax_report()):
+            move.message_post(body=_(
+                'El mes de la factura (%(inv)s) está cerrado: la fecha contable queda en %(date)s, '
+                'el primer periodo abierto.') % {'inv': move.invoice_date, 'date': move.date})
+            return
+        move.date = move.invoice_date
 
     @api.model
     def _cron_seed_bill_rules(self):

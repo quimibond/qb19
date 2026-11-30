@@ -204,6 +204,7 @@ class TestSatCompras(SatCommon):
         self.assertEqual(cfdi.move_id, move)
         self.assertEqual(move.sat_semaforo, 'verde', move.sat_semaforo_motivo)
         self.assertIn(order.name, move.sat_origen)
+        self.assertEqual(move.date, move.invoice_date)   # fecha contable = emisión del CFDI
 
     def test_partial_delivery_line_by_line(self):
         order = self._purchase(20)
