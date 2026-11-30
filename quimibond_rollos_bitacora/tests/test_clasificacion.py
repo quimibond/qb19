@@ -69,8 +69,10 @@ class TestClasificacionFinal(TransactionCase):
             self.assertIn(texto, zpl)
         self.assertIn('521.00-33.40-CLASTEST-001', zpl)
         self.assertNotIn('CLAVE', zpl, 'La etiqueta ya no lleva clave del producto')
-        for texto in ('COLOR', 'ANCHO CM', 'HECHO EN', 'ENTRETELAS'):  # 3.25.0: sin color, ancho ni texto al pie
+        for texto in ('COLOR', 'ANCHO CM'):  # 3.25.0: sin color ni ancho
             self.assertNotIn(texto, zpl)
+        for texto in ('NUESTRAS ENTRETELAS NUNCA VAN SOLAS', 'HECHO EN MEXICO  MADE IN MEXICO'):  # se conservan
+            self.assertIn(texto, zpl)
         self.assertNotRegex(zpl, '[^\x00-\x7f]')
         self.assertEqual(zpl.count('^BCN'), 1)
 
