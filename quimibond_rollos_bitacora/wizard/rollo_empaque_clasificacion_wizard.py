@@ -62,6 +62,10 @@ class RolloEmpaqueClasificacionWizard(models.TransientModel):
                                      'compara contra esa y no contra la de Inspección.')
     alertas = fields.Text('Alertas', compute='_compute_alertas')
     pendientes = fields.Integer('Rollos por clasificar', compute='_compute_pendientes')
+    es_correccion = fields.Boolean('Es corrección', compute='_compute_correccion',
+                                   help='3.32.1: el rollo ya está clasificado y con etiqueta final impresa.')
+    puede_corregir = fields.Boolean('Puede corregir', compute='_compute_correccion')
+    motivo_correccion = fields.Char('Motivo de la corrección')
 
     @api.model
     def _default_workcenter(self):
@@ -159,6 +163,13 @@ class RolloEmpaqueClasificacionWizard(models.TransientModel):
                                 n=wiz.kg_neto, i=rollo.kg_neto, l=limite))
             wiz.alertas = '\n'.join(avisos) or False
 
+    @api.depends('rollo_id', 'rollo_id.estado')
+    def _compute_correccion(self):
+        manager = self.env.user.has_group('mrp.group_mrp_manager')
+        for wiz in self:
+            wiz.es_correccion = bool(wiz.rollo_id) and wiz.rollo_id.estado == 'clasificado'
+            wiz.puede_corregir = manager
+
     @api.depends('production_id', 'rollo_id')
     def _compute_pendientes(self):
         for wiz in self:
@@ -179,6 +190,15 @@ class RolloEmpaqueClasificacionWizard(models.TransientModel):
             raise UserError(_('Escanea la etiqueta preliminar del rollo.'))
         if rollo.estado == 'registrado':
             raise UserError(_('El rollo %s ya está registrado en inventario.', rollo.name))
+        if rollo.estado == 'clasificado':
+            # 3.32.1: con la etiqueta final impresa, el operador no vuelve a clasificar el rollo; solo un responsable de
+            # Manufactura lo corrige, con motivo (queda en la nota de la orden).
+            if not self.puede_corregir:
+                raise UserError(_('El rollo %s ya está clasificado en Empaque y su etiqueta final ya se imprimió: no se '
+                                  'vuelve a clasificar. Si hay un error, pide la corrección a un responsable de '
+                                  'Manufactura; si solo falta la etiqueta, reimprímela desde el rollo.', rollo.name))
+            if not (self.motivo_correccion or '').strip():
+                raise UserError(_('El rollo %s ya estaba clasificado: captura el motivo de la corrección.', rollo.name))
         if rollo in orden._rollos_pq_por_revisar():
             raise UserError(_('El rollo %s está pendiente de liberar por laboratorio: no se clasifica hasta que lo '
                               'libere.', rollo.name))
@@ -239,7 +259,16 @@ class RolloEmpaqueClasificacionWizard(models.TransientModel):
             'tara_final': self.tara_kg if self.pesar else 0.0,
             'kg_neto_final': self.kg_neto if self.pesar else 0.0,
         }
+        correccion = rollo.estado == 'clasificado'
+        if correccion:
+            antes = _('%(c)s, %(m).2f m', c=dict(CLASIFICACIONES).get(rollo.clasificacion_final), m=rollo.metros_final)
         rollo.write(valores)
+        if correccion:
+            self.production_id.message_post(body=_(
+                'CORRECCIÓN de un rollo ya clasificado: %(r)s, %(a)s → %(d)s, %(m).2f m. Corrigió %(o)s. Motivo: %(mo)s. '
+                'La etiqueta anterior ya no vale.', r=rollo.name, a=antes,
+                d=dict(CLASIFICACIONES).get(rollo.clasificacion_final), m=rollo.metros_final, o=operador,
+                mo=self.motivo_correccion))
         rollo.zpl_etiqueta = rollo._zpl_etiqueta()
         if self.pesar:
             self.production_id._historial_pesaje(self.workcenter_id, rollo.name, self.kg_bruto, self.tara_kg,
