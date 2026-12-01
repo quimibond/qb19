@@ -12,7 +12,7 @@ class MrpDesperdicioBolsa(models.Model):
 
     production_id = fields.Many2one('mrp.production', 'Orden (kg)', required=True, ondelete='cascade', index=True)
     numero = fields.Integer('Bolsa', required=True, readonly=True)
-    name = fields.Char('Bolsa', compute='_compute_name')
+    name = fields.Char('Nombre de la bolsa', compute='_compute_name')
     kg = fields.Float('Kg', digits=(12, 3), required=True, readonly=True)
     lote_id = fields.Many2one('stock.lot', 'Lote', readonly=True)
     operador = fields.Char('Operador', readonly=True)

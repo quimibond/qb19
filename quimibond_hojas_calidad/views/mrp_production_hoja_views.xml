@@ -5,7 +5,8 @@
         <field name="name">mrp.production.hoja.rama.list</field>
         <field name="model">mrp.production</field>
         <field name="arch" type="xml">
-            <list string="Registro Rama: órdenes en kg" create="0" edit="0" delete="0" no_open="1">
+            <list string="Registro Rama: órdenes en kg" create="0" edit="0" delete="0"
+                  action="action_abrir_libro_rama" type="object">
                 <field name="name"/>
                 <field name="product_id"/>
                 <field name="numero_bano" optional="show"/>
@@ -21,7 +22,8 @@
         <field name="name">mrp.production.hoja.revision.list</field>
         <field name="model">mrp.production</field>
         <field name="arch" type="xml">
-            <list string="Revisión tela acabada: órdenes en metros" create="0" edit="0" delete="0" no_open="1">
+            <list string="Revisión tela acabada: órdenes en metros" create="0" edit="0" delete="0"
+                  action="action_abrir_libro_revision" type="object">
                 <field name="name"/>
                 <field name="product_id"/>
                 <field name="product_qty" string="Metros" optional="show"/>
