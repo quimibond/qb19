@@ -90,7 +90,7 @@ class _PlantaCase(SgiRollbackRaisesMixin, TransactionCase):
         return template._sgi_generate(sgi_today(self.env))
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestPinComun(_PlantaCase):
 
     def test_01_un_solo_validador(self):
@@ -111,7 +111,7 @@ class TestPinComun(_PlantaCase):
             Pin._sgi_check_pin(self.worker, '1357')
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestKiosco(_PlantaCase):
 
     def test_02_mosaico_del_departamento_sin_pin(self):
@@ -320,7 +320,7 @@ class TestKiosco(_PlantaCase):
         self.assertEqual(ack.employee_id, self.worker)
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestChecklistBackend(_PlantaCase):
 
     def test_11_marcar_el_resto_como_bien_y_un_toque(self):
@@ -371,7 +371,7 @@ class TestChecklistBackend(_PlantaCase):
             empty._sgi_checklist_precheck()
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestRhFaltantes(_PlantaCase):
 
     def _notices(self, department):
@@ -425,7 +425,7 @@ class TestRhFaltantes(_PlantaCase):
         self.assertFalse(self._notices(self.dept).filtered('active'))
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestVistasDePiso(_PlantaCase):
 
     ACTIONS = {

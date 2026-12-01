@@ -14,7 +14,7 @@ from .common_calendar import sgi_test_calendar
 from .common_documents import sgi_hide_real_documents
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestBusinessLine(TransactionCase):
 
     @classmethod
@@ -177,7 +177,7 @@ class TestBusinessLine(TransactionCase):
         self.assertEqual(groups, [(self.dept_embarques, self.industrial, 3)])
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestIndicatorSplit(TransactionCase):
 
     @classmethod

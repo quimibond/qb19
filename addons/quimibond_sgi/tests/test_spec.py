@@ -12,7 +12,7 @@ from ..models.sgi_calendar import sgi_add_business_days
 from .common_calendar import sgi_test_calendar
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestSpec(TransactionCase):
 
     @classmethod

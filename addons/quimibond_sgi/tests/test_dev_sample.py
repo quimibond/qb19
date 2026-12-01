@@ -14,7 +14,7 @@ from ..models.sgi_dev_sample import (
     PARAM_PICKING_TYPE_TENIDO, PARAM_PLANNING_JOB, PARAM_PQ_M)
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestDevSample(TransactionCase):
 
     @classmethod

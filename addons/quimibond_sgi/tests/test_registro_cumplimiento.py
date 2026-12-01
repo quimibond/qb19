@@ -16,7 +16,7 @@ from ..models.sgi_calendar import sgi_today
 from .common_escalations import sgi_escalations_on
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestRegistroCumplimiento(TransactionCase):
 
     @classmethod

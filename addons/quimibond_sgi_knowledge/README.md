@@ -124,7 +124,7 @@ las opciones por omisión de las decisiones 1 a 6 y de N1 a N6
   importables); 16 documentos ligados a 17 actividades.
 - **Pruebas:** `test_kb_seed`, `test_kb_import`, `test_kb_hashes`,
   `test_kb_publish`, `test_kb_ligas`, `test_kb_usted`. Corren en el build de
-  la rama con `--test-tags /quimibond_sgi_knowledge,/quimibond_sgi`.
+  la rama con `--test-tags /quimibond_sgi_knowledge,qb_sgi` (las del SGI, a mano).
 - **Por verificar en el build** (sección 9 del plan): el formato de la ruta
   `/knowledge/article/<id>`, que abrir un manual en el editor no reescriba el
   cuerpo, que `index_content` de los PDF esté lleno y el lector de PDF de

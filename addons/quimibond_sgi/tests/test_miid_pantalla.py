@@ -15,7 +15,7 @@ from odoo.tools.misc import file_open
 
 from .test_miid import _Case
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestMiidPantalla(_Case):
 
     def _item(self, section, **vals):
@@ -107,7 +107,7 @@ class TestMiidPantalla(_Case):
         self.assertIn(('sgi_code', '=', 'MIID'), revisions['domain'])
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestMiidSiembraRenglones(_Case):
     """La siembra trae el formato y los renglones; la migración los pone en
     una base existente sin pisar lo editado y sin duplicar."""
@@ -135,7 +135,7 @@ class TestMiidSiembraRenglones(_Case):
                         'SGI → Administración', '<table', '<ul'):
             self.assertNotIn(written, seed, "Las rutas son menús y las tablas, renglones: %s" % written)
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestMiidCampos(_Case):
     """57.162.0: alcance, no aplicabilidades, reglas y roles por tipo de
     documento son datos de su registro; el manual los lee y entran a la
@@ -197,7 +197,7 @@ class TestMiidCampos(_Case):
                             "Quién firma entra a la huella del P-G01.")
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestMiidPendientesParaAprobar(_Case):
     """57.164.0: lo que impide aprobar se ve como listas que se resuelven en
     la misma pantalla (confirmar la sección, ver qué le falta al proceso o

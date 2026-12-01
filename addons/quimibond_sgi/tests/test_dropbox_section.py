@@ -12,7 +12,7 @@ from .common_documents import sgi_hide_real_documents
 from .common_users import sgi_test_user
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestDropboxSection(TransactionCase):
 
     @classmethod

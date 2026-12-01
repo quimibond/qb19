@@ -7,7 +7,7 @@ from odoo.exceptions import ValidationError
 from .common_documents import sgi_hide_real_documents
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestDocChange(TransactionCase):
 
     @classmethod
@@ -70,7 +70,7 @@ class TestDocChange(TransactionCase):
                          "El documento apunta al cambio que lo dejó así (P-3).")
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestComplaintToNc(TransactionCase):
 
     def test_01_generate_nc_links_both(self):
@@ -90,7 +90,7 @@ class TestComplaintToNc(TransactionCase):
         self.assertEqual(alert.partner_id, partner)
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestDocChangeRevisionSuggestion(TransactionCase):
     @classmethod
     def setUpClass(cls):

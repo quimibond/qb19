@@ -6,7 +6,7 @@ from lxml import etree
 from odoo.tests import TransactionCase, tagged
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestMyProcedureUi(TransactionCase):
 
     def test_01_pantalla_con_botones(self):

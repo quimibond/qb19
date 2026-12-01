@@ -4,7 +4,7 @@ from odoo.tests import TransactionCase, tagged
 from .common_users import sgi_set_mast
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestCustomerReturnNc(TransactionCase):
 
     def test_01_customer_return_creates_nc(self):
@@ -62,7 +62,7 @@ class TestCustomerReturnNc(TransactionCase):
         self.assertEqual(ret.sgi_return_alert_id, alert)
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestOperationalSignals(TransactionCase):
 
     @classmethod
@@ -107,7 +107,7 @@ class TestOperationalSignals(TransactionCase):
         self.assertFalse(acts, "Con menos de 3 correctivas no se escala.")
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestQualityMenuRelocation(TransactionCase):
 
     def test_01_quality_menus_hang_from_quality_app(self):

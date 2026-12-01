@@ -12,7 +12,7 @@ from odoo.tests import TransactionCase, tagged
 from ..models.sgi_indicator_detail import SNAPSHOT_NOTE, sgi_no_data_reason
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestSinDatoMotivo(TransactionCase):
 
     def test_01_causas(self):

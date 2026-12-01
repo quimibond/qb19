@@ -13,7 +13,7 @@ from odoo.tests import TransactionCase, new_test_user, tagged
 from odoo.tools.misc import file_open
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestSiembrasYFunciones(TransactionCase):
 
     @classmethod

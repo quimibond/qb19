@@ -7,7 +7,7 @@ from odoo.tests import TransactionCase, tagged
 from ..models.sgi_dev_shipment import PARAM_OUT_PICKING_TYPE
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestDevCoa(TransactionCase):
 
     @classmethod

@@ -11,7 +11,7 @@ from ..models.sgi_calendar import sgi_add_business_days
 from .common_accounts import sgi_test_payable
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestIndicadores2(TransactionCase):
 
     @classmethod

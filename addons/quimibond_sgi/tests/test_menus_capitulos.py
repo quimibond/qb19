@@ -74,7 +74,7 @@ def _ref(env, xmlid):
     return env.ref('quimibond_sgi.' + xmlid)
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestMenusCapitulos(TransactionCase):
 
     @classmethod

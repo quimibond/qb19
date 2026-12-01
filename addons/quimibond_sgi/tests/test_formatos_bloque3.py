@@ -70,7 +70,7 @@ class _Bloque3Common(TransactionCase):
         return doc
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestBloque3Duplicados(_Bloque3Common):
 
     @classmethod
@@ -145,7 +145,7 @@ class TestBloque3Duplicados(_Bloque3Common):
             self.assertRegex(spec['menu'], r'^\w+\.\w+$')
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestBloque3DatosMalos(_Bloque3Common):
 
     @classmethod
@@ -218,7 +218,7 @@ class TestBloque3DatosMalos(_Bloque3Common):
         self.assertEqual(self.Doc._sgi_b3_register_odoo_forms((spec,), company=self.company), {},
                          "Idempotente: la clave ya existe.")
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestBloque3Responsable(_Bloque3Common):
 
     @classmethod
@@ -272,7 +272,7 @@ class TestBloque3Responsable(_Bloque3Common):
         again = self.Doc._sgi_owner_from_process(company=self.company, ids=self.mine.ids)
         self.assertEqual(again['changed'], {}, "Idempotente.")
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestBloque3ClaveD02(_Bloque3Common):
 
     @classmethod

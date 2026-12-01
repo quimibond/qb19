@@ -9,7 +9,7 @@ from odoo.tests import TransactionCase, new_test_user, tagged
 from ..models import sgi_dev_buttons
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestDevButtons(TransactionCase):
 
     @classmethod

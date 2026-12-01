@@ -11,7 +11,7 @@ from odoo.tests import TransactionCase, new_test_user, tagged
 from .common_exec import sgi_exec_start_open
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestLigasNavegacion(TransactionCase):
 
     @classmethod
@@ -106,7 +106,7 @@ class TestLigasNavegacion(TransactionCase):
         self.assertEqual(self.env['quality.alert'].search(action['domain']), alert)
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestCorreoDiarioPendientes(TransactionCase):
     """57.150.0 (fase 2): correo diario con lo atrasado y por vencer."""
 

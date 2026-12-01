@@ -5,7 +5,7 @@ la familia y la tortuga (10.3; en producción eran 223)."""
 from odoo.tests import TransactionCase, tagged, new_test_user
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestCleanupB10(TransactionCase):
 
     @classmethod

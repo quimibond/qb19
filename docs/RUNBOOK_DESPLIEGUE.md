@@ -270,12 +270,17 @@ Enterprise): lo que se valida al cargarlo solo se ve en Odoo.sh.
 
 - `python3 tools/check_odoo_views.py --base-ref origin/main` y
   `python3 tools/check_addons.py --base-ref origin/main` en cero.
-- Pruebas en el **build de desarrollo** de la rama, solo con `--test-tags`
-  (el suite completo se detiene en las pruebas de nómina):
+- Pruebas en el **shell del build de desarrollo** de la rama. Desde 57.202.10
+  las ~1,440 pruebas del SGI llevan la etiqueta `qb_sgi` y no la `standard`:
+  **el build automático ya no las corre** (le quitaba unos 7 minutos a cada
+  build) y se lanzan a mano cuando se toca el SGI:
 
 ```bash
-odoo-bin -u quimibond_sgi --test-tags /quimibond_sgi,/quimibond_sgi_revisado,/quimibond_sgi_knowledge,/quimibond_sgi_studio --stop-after-init --no-http
+ODOO_TEST_MAX_FAILED_TESTS=100000 odoo-bin -u quimibond_sgi --test-tags qb_sgi,/quimibond_sgi_revisado,/quimibond_sgi_knowledge,/quimibond_sgi_studio,/quimibond_sgi_plm --stop-after-init --http-interface=127.0.0.1 --http-port=8099 2>&1 | tee ~/sgi.log
 ```
+
+  `qb_sgi` (sin `/`) es la etiqueta; `/quimibond_sgi` ya no trae ninguna
+  prueba. `--http-port` en lugar de `--no-http`, para que corran los tours.
 
   Guarda el log. `main` es la copia de producción (staging) y **no corre las
   pruebas del SGI**: no sustituye este paso.

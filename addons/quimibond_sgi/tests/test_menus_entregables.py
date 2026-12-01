@@ -7,7 +7,7 @@ from odoo.tests import TransactionCase, tagged
 
 from ..models.sgi_cleanup import SGI_REMOVED_XMLIDS
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestMenusEntregables(TransactionCase):
 
     def test_01_menus_con_su_accion(self):

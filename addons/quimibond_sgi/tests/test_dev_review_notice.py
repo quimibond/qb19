@@ -6,7 +6,7 @@ from odoo.tests import TransactionCase, new_test_user, tagged
 from ..models.sgi_dev_review_notice import JOB_FALLBACK, NOTICE_KIND
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestDevReviewNotice(TransactionCase):
 
     @classmethod

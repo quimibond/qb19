@@ -71,7 +71,7 @@ def _offending(pattern):
     return hits
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestUsted(BaseCase):
 
     def test_01_sin_tuteo(self):

@@ -9,7 +9,7 @@ from odoo.tests import TransactionCase, new_test_user, tagged
 from .common_documents import sgi_hide_real_documents, sgi_new_company
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestEntrega1b(TransactionCase):
 
     @classmethod

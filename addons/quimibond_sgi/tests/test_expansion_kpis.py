@@ -12,7 +12,7 @@ from .common_accounts import sgi_test_payable, sgi_test_sales_accounts
 from .common_documents import sgi_new_company
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestExpansionKpis(TransactionCase):
 
     @classmethod

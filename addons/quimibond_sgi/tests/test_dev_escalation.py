@@ -10,7 +10,7 @@ from ..models.sgi_dev_process import PARAM_ESCALATION_DAYS
 from .common_escalations import sgi_escalations_on
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestDevEscalation(TransactionCase):
 
     @classmethod

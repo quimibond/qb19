@@ -7,7 +7,7 @@ from ..models.sgi_dev_fabric_sheet import TEJIDO_PARAMS
 from ..models.sgi_dev_process_sheet import PARAM_VALIDATOR_JOB_FICHA
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestDevFabricSheet(TransactionCase):
 
     @classmethod

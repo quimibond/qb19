@@ -10,7 +10,7 @@ from ..models.sgi_cleanup import SGI_MENU_ENTRIES, SGI_REMOVED_XMLIDS
 from .common_documents import sgi_hide_real_documents
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestCleanup45(TransactionCase):
 
     @classmethod

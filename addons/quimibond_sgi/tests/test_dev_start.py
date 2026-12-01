@@ -6,7 +6,7 @@ from odoo.tests import TransactionCase, tagged
 from ..models.sgi_dev_start import PARAM_NOTIFY_JOBS, PARAM_NOTIFY_USERS
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestDevStart(TransactionCase):
 
     @classmethod

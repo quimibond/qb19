@@ -10,7 +10,7 @@ from odoo.tools import mute_logger
 from .common_documents import sgi_hide_real_documents
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestOla2Policy(TransactionCase):
     """H13: política integral como cabeza de la cascada."""
 
@@ -59,7 +59,7 @@ class TestOla2Policy(TransactionCase):
         self.assertEqual(ind.process_id, proc)
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestOla2Health(TransactionCase):
     """H13: salud por proceso por agregación + cascada de color."""
 
@@ -135,7 +135,7 @@ class TestOla2Health(TransactionCase):
         self.assertEqual(policy.health, 'rojo')
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestOla2DocFamily(TransactionCase):
     """H21: familia documental por FK real, no por regex."""
 
@@ -210,7 +210,7 @@ class TestOla2DocFamily(TransactionCase):
         self.assertFalse(parent_r1.sgi_family_document_ids)
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestOla2ExternalEscalation(TransactionCase):
     """H22: el escalamiento de NC externas/cliente es configurable (ya no fijo)."""
 

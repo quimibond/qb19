@@ -6,7 +6,7 @@ from odoo.tests import TransactionCase, tagged
 from ..models.sgi_dev_process_sheet import PARAM_VALIDATOR_JOB_TEJIDO
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestDevProcessSheet(TransactionCase):
 
     @classmethod

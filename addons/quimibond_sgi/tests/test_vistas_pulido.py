@@ -20,7 +20,7 @@ def _arch(env, model, view_type, view_ref=None):
     return etree.fromstring(views['views'][view_type]['arch'])
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestNcFichaYLista(TransactionCase):
     """57.40.0 (V-A01, V-A02): una sola ficha de NC y su lista propia."""
 
@@ -97,7 +97,7 @@ class TestNcFichaYLista(TransactionCase):
         self.assertFalse(Alert.search([('sgi_deadline_overdue', '=', True), ('id', '=', late.id)]))
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestCerradoYDecisiones(TransactionCase):
     """57.41.0 (V-A03): solo lectura en cerrado; (V-A05, D-009): decisiones del
     Jefe MAST y del dueño del proceso, revisadas en el servidor."""
@@ -206,7 +206,7 @@ class TestCerradoYDecisiones(TransactionCase):
         self.assertEqual(cplan.state, 'obsoleto')
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestFichasCoherentes(TransactionCase):
     """57.42.0 (V-M04, V-M06, V-M07, V-M15): misma lista de acciones, botones
     con el mismo nombre y el nombre como título."""
@@ -248,7 +248,7 @@ class TestFichasCoherentes(TransactionCase):
         self.assertTrue(arch.xpath("//sheet//field[@name='measure_state'][@widget='badge']"))
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestPisoYVencimientos(TransactionCase):
     """57.43.0 (bloque 2): tableta de checklist, medición capturar → validar,
     «Mis indicadores», metrología, vencimientos y filtros."""
@@ -326,7 +326,7 @@ class TestPisoYVencimientos(TransactionCase):
                 self.assertIn(key[len('search_default_'):], names, "%s: %s" % (xmlid, key))
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestDocumentosEImpresos(TransactionCase):
     """57.44.0 (bloque 3): alta de documento, pie de formato en los reportes
     que lo perdieron, NC imprimible solo con folio y datos vacíos."""

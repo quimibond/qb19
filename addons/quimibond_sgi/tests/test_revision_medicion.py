@@ -8,7 +8,7 @@ from odoo.tests import TransactionCase, new_test_user, tagged
 from ..models.sgi_calendar import sgi_today
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestRevisionMedicion(TransactionCase):
 
     @classmethod

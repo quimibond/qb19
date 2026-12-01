@@ -8,7 +8,7 @@ from odoo.tests import TransactionCase, tagged
 from ..models.sgi_sst_links import SGI_SST_ACTIVITY_LINKS
 from .common_documents import sgi_hide_real_documents
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestSstLinks(TransactionCase):
 
     @classmethod

@@ -6,7 +6,7 @@ from odoo.exceptions import ValidationError
 from .common_documents import sgi_hide_real_documents
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestDocsAndAcks(TransactionCase):
 
     @classmethod

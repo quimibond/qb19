@@ -20,7 +20,7 @@ def _blank_pdf():
     return out.getvalue()
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestSecurityEntrega1(TransactionCase):
 
     @classmethod

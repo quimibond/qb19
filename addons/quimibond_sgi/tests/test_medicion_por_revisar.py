@@ -7,7 +7,7 @@ from odoo import fields
 from odoo.tests import TransactionCase, tagged
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestMedicionPorRevisar(TransactionCase):
 
     @classmethod

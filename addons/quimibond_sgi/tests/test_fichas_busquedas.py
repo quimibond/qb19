@@ -9,7 +9,7 @@ from odoo.tests import TransactionCase, tagged
 from .common_users import sgi_test_user
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestFichasBusquedas(TransactionCase):
 
     # D-014: modelos con menú que no tenían búsqueda propia.

@@ -5,7 +5,7 @@ from odoo import fields
 from odoo.tests import TransactionCase, tagged
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestSupplierOtdByDay(TransactionCase):
     """Reproduce el caso encontrado en producción: recepciones del MISMO día
     contaban como tarde por comparar datetime al segundo, tirando el OTD a
@@ -66,7 +66,7 @@ class TestSupplierOtdByDay(TransactionCase):
         self.assertEqual(ev.otd_pct, 100.0)
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestDiagnostic(TransactionCase):
 
     def test_01_diagnostic_builds_report(self):

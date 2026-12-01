@@ -67,7 +67,7 @@ class _Case(TransactionCase):
         self.assertIn(text, str(caught.exception))
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestClausulasTercerNivel(_Case):
 
     def _new(self):
@@ -109,7 +109,7 @@ class TestClausulasTercerNivel(_Case):
         self.assertLess(codes.index('8.1.4'), codes.index('8.2'))
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestNcClasificacion(_Case):
 
     @classmethod
@@ -174,7 +174,7 @@ class TestNcClasificacion(_Case):
         self.assertEqual(other.stage_id, self.stage_follow)
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestRevisionPorLaDireccion(_Case):
 
     def _review(self, **vals):

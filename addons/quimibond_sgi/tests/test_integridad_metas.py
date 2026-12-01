@@ -12,7 +12,7 @@ from odoo.tests import TransactionCase, tagged
 
 from .common_users import sgi_set_mast
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestIntegridadMetas(TransactionCase):
 
     @classmethod

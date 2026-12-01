@@ -6,7 +6,7 @@ from unittest.mock import patch
 from odoo.tests import TransactionCase, new_test_user, tagged
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestWeeklyOverdueMail(TransactionCase):
 
     @classmethod
@@ -67,7 +67,7 @@ class TestWeeklyOverdueMail(TransactionCase):
         self.assertFalse(hasattr(self.env['sgi.cron'], 'cron_weekly_digest'))
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestArchiveUnusedCatalogs(TransactionCase):
 
     def test_01_archives_only_unused(self):
