@@ -21,6 +21,23 @@ propios, sin borrar datos»).
   `_sgi_monthly_close_steps`), cobertura semanal del pronóstico vigente y revaluación
   del S2 (crons `sgi_cron_forecast_coverage` y `sgi_cron_budget_revaluation`).
 
+## Embarques por mes calendario (19.0.3.39.0, 2026-12-01)
+
+FXI CD Juárez recibe un embarque por mes, no cada cuatro semanas. En **Condiciones de entrega → Agrupar
+embarques** hay dos opciones: «Cada N semanas» (lo de antes: bloques fijos desde el primer embarque) y **«Por mes
+calendario»**: al aplicar el release, todas las semanas de entrega del cliente que caen en un mes (por el lunes de
+la fecha del cliente) se suman en un embarque **N semanas antes del primer lunes del mes** («Semanas antes del
+inicio del mes», 2 por omisión) y el total del mes se redondea hacia arriba al rollo del producto. La línea del
+embarque lleva como fecha de entrega la primera fecha del cliente de ese mes, así que el pronóstico la cuenta en ese
+mes. Caso real (release 21482, IWD038Q46JNT163): mayo 2027, del 3 al 31, pide 9,580 yd y sale la semana del 19 de
+abril con 10,000 yd (rollos de 1,000). Si el embarque cae en las semanas congeladas, va a la primera semana
+después de ellas (`release/reglas.py`, `_agrupar_por_mes`).
+
+**Mover la semana a mano.** Al cambiar la semana de una línea del pronóstico vigente, la fecha de entrega del
+cliente se recorre los mismos días (en pantalla y al guardar); si se capturan las dos, mandan las capturadas. Una
+captura que deja la fecha de entrega antes del lunes de la semana de embarque no se guarda. El release, los pedidos
+y la carga del forecast de Excel no pasan por esa validación.
+
 ## Planta y parte del catálogo en el pronóstico (19.0.3.38.0, 2026-11-30)
 
 Jose capturaba a mano dos datos que el sistema ya tenía. **Planta:** al aplicar un release, la línea recibe la

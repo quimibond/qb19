@@ -13,7 +13,9 @@
                 <field name="pickup_day_ids" widget="many2many_tags"/>
                 <field name="lead_days"/>
                 <field name="frozen_weeks"/>
-                <field name="group_weeks"/>
+                <field name="group_mode" optional="show"/>
+                <field name="group_weeks" optional="show"/>
+                <field name="month_lead_weeks" optional="hide"/>
                 <field name="roll_qty"/>
                 <field name="roll_uom"/>
                 <field name="closed_qty"/>
@@ -49,8 +51,10 @@
                         </group>
                         <group string="Al aplicar el release">
                             <field name="frozen_weeks"/>
-                            <field name="group_weeks"/>
-                            <field name="group_start" invisible="group_weeks &lt;= 1"/>
+                            <field name="group_mode"/>
+                            <field name="group_weeks" invisible="group_mode != 'semanas'"/>
+                            <field name="group_start" invisible="group_mode != 'semanas' or group_weeks &lt;= 1"/>
+                            <field name="month_lead_weeks" invisible="group_mode != 'mes'"/>
                             <field name="closed_qty"/>
                         </group>
                         <group string="Presentación (todos sus productos)">

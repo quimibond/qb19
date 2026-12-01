@@ -686,6 +686,10 @@ class QbRelease(models.Model):
         self.ensure_one()
         frozen = max(terms.frozen_weeks or 0, 0)
         group = terms.group_weeks if (terms.group_weeks or 0) > 1 else 0
+        # 3.39.0 (Jose, 1-dic): FXI Juárez embarca por mes calendario, N semanas antes del primer lunes del mes.
+        por_mes = max(terms.month_lead_weeks or 0, 0) if terms.group_mode == 'mes' else None
+        if por_mes is not None:
+            group = 0
         by_product = defaultdict(dict)
         for (product, week), qty in demand.items():
             by_product[product][week] = qty
@@ -698,7 +702,7 @@ class QbRelease(models.Model):
             ordered = self._qb_week_orders(articulo, current, product)
             frozen_weeks = {current + timedelta(weeks=i) for i in range(frozen)}
             fijas = {w: q for w, q in ordered.items() if w not in frozen_weeks}
-            if not (frozen or group or roll or fijas):
+            if not (frozen or group or roll or fijas or por_mes is not None):
                 result.update({(product, week): qty for week, qty in asks.items()})
                 continue
             programado = defaultdict(float)
@@ -718,14 +722,21 @@ class QbRelease(models.Model):
                     return None
                 return product.qb_convertir(reglas.redondear_arriba(in_roll, roll), roll_uom, 'venta')
 
+            entregas = {}
             weeks, week_notes = reglas.aplicar_reglas(
                 asks, dict(programado), current, congeladas=frozen, agrupar=group,
                 inicio_bloques=_monday(terms.group_start) if terms.group_start else None,
-                redondear=round_up if roll else None, con_pedido=set(frozen_ordered), fijas=fijas)
+                redondear=round_up if roll else None, con_pedido=set(frozen_ordered), fijas=fijas,
+                por_mes=por_mes, entregas=entregas,
+                fecha_cliente={w: info[(product, w)].get('delivery_date') for w in asks})
             sample = next(iter(info[(product, w)] for w in asks))
             for week, qty in weeks.items():
                 result[(product, week)] = qty
                 info.setdefault((product, week), {k: v for k, v in sample.items() if k != 'delivery_date'})
+                if week in entregas:
+                    # El embarque del mes lleva la primera fecha del cliente de ese mes: el pronóstico lo cuenta
+                    # en ese mes, no en el del embarque.
+                    info[(product, week)] = dict(info[(product, week)], delivery_date=entregas[week])
                 if week in week_notes:
                     notes[(product, week)] = week_notes[week]
         return result, notes

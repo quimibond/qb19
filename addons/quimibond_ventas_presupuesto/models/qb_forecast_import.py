@@ -175,7 +175,7 @@ class QbForecastImport(models.TransientModel):
                     'qty_origen', 'uom_origen', 'origen', 'delivery_date', 'customer_part', 'customer_po',
                     'tag') and line[k] != v}
                 if changes:
-                    line.write(changes)
+                    line.with_context(qb_forecast_import=True).write(changes)
                     updated += 1
             else:
                 to_create.append(vals)
