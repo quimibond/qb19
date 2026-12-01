@@ -28,7 +28,8 @@ PARAM_TOLERANCIA_PESO_PCT = 'quimibond_rollos_bitacora.tolerancia_peso_pct'
 
 class RolloInspeccionEstacionWizard(models.TransientModel):
     _name = 'rollo.inspeccion.estacion.wizard'
-    _inherit = ['scale.wizard.mixin']
+    _inherit = ['scale.wizard.mixin', 'rollo.acceso.mixin']
+    clave_acceso = 'inspeccion'
     _description = 'Inspección: rollo final'
 
     production_id = fields.Many2one('mrp.production', 'Orden (kg)', required=True, readonly=True)
@@ -277,7 +278,7 @@ class RolloInspeccionEstacionWizard(models.TransientModel):
         if faltan <= TOLERANCIA_KG:
             raise UserError(_('El rollo pesa %(n).2f kg y el rollo de Rama %(r).2f kg: no hay diferencia que quitar como '
                               'tramo.', n=self.kg_neto, r=self.kg_rama))
-        self.env['hr.employee']._qb_operador_requerido(self.empleado_numero)
+        self.env['hr.employee']._qb_operador_requerido(self.empleado_numero, 'inspeccion')
         rendimiento = self._rendimiento_acabado()
         valores = {
             'estacion_id': self.id,
@@ -374,7 +375,7 @@ class RolloInspeccionEstacionWizard(models.TransientModel):
             # 3.3.1 (Dirección, 2026-11-05): sin defecto no queda evidencia de por qué bajó la calidad (ISO 9001).
             raise UserError(_('Captura al menos un defecto: un rollo de %s necesita la causa.',
                               dict(CLASIFICACIONES).get(self.clasificacion)))
-        emp = self.env['hr.employee']._qb_operador_requerido(self.empleado_numero)
+        emp = self.env['hr.employee']._qb_operador_requerido(self.empleado_numero, 'inspeccion')
         if emp and not emp.siglas:
             raise UserError(_('El operador %s no tiene siglas: captúralas en el empleado (van en la etiqueta).',
                               emp.name))

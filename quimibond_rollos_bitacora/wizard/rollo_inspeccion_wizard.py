@@ -13,6 +13,8 @@ class RolloInspeccionWizard(models.TransientModel):
     (usa el kg neto de Rama) y no lleva control de calidad. Al guardar imprime la etiqueta preliminar.
     """
     _name = 'rollo.inspeccion.wizard'
+    _inherit = ['rollo.acceso.mixin']
+    clave_acceso = 'inspeccion'
     _description = 'Inspección de rollo'
 
     production_id = fields.Many2one('mrp.production', 'Orden (kg)', required=True, readonly=True)
@@ -83,6 +85,7 @@ class RolloInspeccionWizard(models.TransientModel):
 
     def action_confirmar(self):
         self.ensure_one()
+        self.env['mrp.rollo.acceso']._verificar('inspeccion', self.env['hr.employee']._qb_operador(self.empleado_numero))
         rollo = self.rollo_id
         if not rollo:
             raise UserError(_('Escanea el código de barras de la etiqueta de Rama del rollo.'))

@@ -142,21 +142,50 @@ class TestHojasCalidad(TransactionCase):
             'producto_id': self.prod_otro.id, 'tipo': 'rama', 'plantilla_id': self.blanco_rama.id})
         self.assertEqual(nueva.articulo, 'XX999')
 
-    def test_10_revision_solo_ordenes_abiertas_y_no_liberadas(self):
+    def test_10_revision_mientras_la_orden_en_metros_siga_abierta(self):
         wiz = self.env['mrp.hoja.revision.wizard'].create({'production_id': self.orden_m.id})
         self.assertIn(self.orden_m, wiz.production_domain_ids)
         self.assertNotIn(self.orden_kg, wiz.production_domain_ids)
-        # liberada: ya no se revisa
+        # 3.2.0: liberada (aun parcial) sigue en la lista mientras no se cierre la orden en metros
         self.orden_m.liberada_lab = True
         wiz = self.env['mrp.hoja.revision.wizard'].create({'production_id': self.orden_m.id})
-        self.assertNotIn(self.orden_m, wiz.production_domain_ids)
-        with self.assertRaisesRegex(UserError, 'ya no está abierta o laboratorio ya la liberó'):
-            wiz.action_abrir()
-        # cerrada: tampoco
-        self.orden_m.liberada_lab = False
+        self.assertIn(self.orden_m, wiz.production_domain_ids)
+        # cerrada: ya no
         self.orden_m.state = 'done'
         wiz = self.env['mrp.hoja.revision.wizard'].create({'production_id': self.orden_m.id})
         self.assertNotIn(self.orden_m, wiz.production_domain_ids)
+        with self.assertRaisesRegex(UserError, 'ya no está abierta'):
+            wiz.action_abrir()
+
+    def test_12_listas_de_ordenes_abren_el_libro(self):
+        """3.2.0: Registro Rama y Revisión muestran la lista de órdenes abiertas; el botón de la fila abre el libro."""
+        self.wo_rama.state = 'progress'
+        accion = self.env['mrp.production'].action_lista_registro_rama()
+        self.assertEqual(accion['res_model'], 'mrp.production')
+        self.assertIn(self.orden_kg.id, accion['domain'][0][2])
+        accion = self.env['mrp.production'].action_lista_revision_tela()
+        self.assertIn(self.orden_m.id, accion['domain'][0][2])
+        self.assertNotIn(self.orden_kg.id, accion['domain'][0][2])
+        self.assertEqual(self.orden_m.action_abrir_libro_revision()['tag'], 'action_open_spreadsheet')
+        self.orden_m.state = 'done'
+        with self.assertRaisesRegex(UserError, 'ya no está en la lista'):
+            self.orden_m.action_abrir_libro_revision()
+
+    def test_13_rama_se_oculta_al_cerrar_la_orden_en_metros(self):
+        """3.2.0: la orden en kg sigue en Registro Rama aunque ya cerró, mientras su orden en metros esté abierta."""
+        self.wo_rama.state = 'done'
+        self.orden_kg.state = 'done'
+        self.assertEqual(self.orden_kg.sudo()._hoja_orden_m_abierta(), False, 'Sin orden en metros ligada, cerrada = fuera')
+        self.assertNotIn(self.orden_kg, self.env['mrp.production'].sudo()._ordenes_rama())
+
+    def test_14_las_listas_de_calidad_no_sustituyen_la_lista_general_de_ordenes(self):
+        """3.2.2: con prioridad por defecto, Odoo tomaba la lista de Calidad como lista general de Órdenes de fabricación
+        (la fila abría el libro en vez de la orden). Deben tener prioridad alta y solo usarse por id."""
+        vistas = self.env.ref('quimibond_hojas_calidad.mrp_production_hoja_rama_list') | \
+            self.env.ref('quimibond_hojas_calidad.mrp_production_hoja_revision_list')
+        self.assertTrue(all(v.priority > 16 for v in vistas))
+        por_omision = self.env['mrp.production'].get_view(view_type='list')
+        self.assertNotIn(por_omision['id'], vistas.ids)
 
     def test_11_menus_de_calidad(self):
         for xmlid in ('menu_registro_rama', 'menu_revision_tela_acabada', 'menu_liberar_empaque'):

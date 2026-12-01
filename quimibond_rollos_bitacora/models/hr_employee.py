@@ -75,11 +75,14 @@ class HrEmployee(models.Model):
                  n=len(candidatos), t=texto, r=' (%s)' % ', '.join(sorted(referencias)) if referencias else '')
 
     @api.model
-    def _qb_operador_requerido(self, numero):
+    def _qb_operador_requerido(self, numero, acceso=None):
         """3.5.3 (ronda 7 de pruebas en main, 2026-11-05): el empleado del número tecleado, o error. Rama y el desperdicio
         de Rama registraban «EMPLEADO NO ENCONTRADO» con un número que no existe; Inspección ya lo rechazaba. Solo se
         exige donde existe el número de trabajador (la base de Quimibond), como en Inspección."""
         emp = self._qb_operador(numero)
+        if acceso:
+            # 3.26.0: lista de empleados con acceso a este botón (Configuración); vacía = sin restricción.
+            self.env['mrp.rollo.acceso']._verificar(acceso, emp)
         if not emp and CAMPO_NUMERO in self._fields:
             aviso = self._qb_aviso_numero_repetido(numero)
             if aviso:

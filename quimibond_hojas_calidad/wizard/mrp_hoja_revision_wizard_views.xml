@@ -8,6 +8,9 @@
                 <sheet>
                     <group>
                         <field name="production_domain_ids" invisible="1"/>
+                        <field name="restringido" invisible="1"/>
+                        <field name="empleado_numero" required="restringido" invisible="not restringido"/>
+                        <field name="empleado_nombre" invisible="not restringido or not empleado_numero"/>
                         <field name="production_id" default_focus="1"
                                options="{'no_create': True, 'no_open': True}"
                                domain="[('id', 'in', production_domain_ids)]"/>

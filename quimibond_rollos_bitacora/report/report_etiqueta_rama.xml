@@ -77,6 +77,19 @@
         <field name="report_name">quimibond_rollos_bitacora.report_etiqueta_desperdicio_orillas</field>
     </record>
 
+    <record id="action_report_etiqueta_bolsa_orillas" model="ir.actions.report">
+        <field name="name">Etiqueta de la bolsa de orillas de Rama</field>
+        <field name="model">mrp.desperdicio.bolsa</field>
+        <field name="report_type">qweb-text</field>
+        <field name="report_name">quimibond_rollos_bitacora.report_etiqueta_bolsa_orillas</field>
+    </record>
+
+    <template id="report_etiqueta_bolsa_orillas">
+        <t t-foreach="docs" t-as="o">
+            <t t-out="o._zpl_etiqueta()"/>
+        </t>
+    </template>
+
     <template id="report_etiqueta_desperdicio_orillas">
         <t t-foreach="docs" t-as="o">
             <t t-out="o._zpl_etiqueta_desperdicio_rama('orillas')"/>

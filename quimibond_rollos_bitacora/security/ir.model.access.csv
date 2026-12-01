@@ -16,10 +16,13 @@ access_mrp_rollo_final_user,mrp.rollo.final user,model_mrp_rollo_final,mrp.group
 access_mrp_rollo_final_manager,mrp.rollo.final manager,model_mrp_rollo_final,mrp.group_mrp_manager,1,1,1,1
 access_rollo_inspeccion_estacion_wizard_user,rollo.inspeccion.estacion.wizard user,model_rollo_inspeccion_estacion_wizard,mrp.group_mrp_user,1,1,1,1
 access_rollo_empaque_clasificacion_wizard_user,rollo.empaque.clasificacion.wizard user,model_rollo_empaque_clasificacion_wizard,mrp.group_mrp_user,1,1,1,1
-access_rollo_empaque_desperdicio_wizard_user,rollo.empaque.desperdicio.wizard user,model_rollo_empaque_desperdicio_wizard,mrp.group_mrp_user,1,1,1,1
 access_rollo_liberacion_lab_wizard_user,rollo.liberacion.lab.wizard user,model_rollo_liberacion_lab_wizard,mrp.group_mrp_user,1,1,1,1
 access_rollo_liberacion_lab_linea_user,rollo.liberacion.lab.linea user,model_rollo_liberacion_lab_linea,mrp.group_mrp_user,1,1,1,1
 access_mrp_rollo_tramo_user,mrp.rollo.tramo user,model_mrp_rollo_tramo,mrp.group_mrp_user,1,1,1,0
 access_mrp_rollo_tramo_manager,mrp.rollo.tramo manager,model_mrp_rollo_tramo,mrp.group_mrp_manager,1,1,1,1
+access_mrp_rollo_acceso_user,mrp.rollo.acceso user,model_mrp_rollo_acceso,mrp.group_mrp_user,1,0,0,0
+access_mrp_rollo_acceso_manager,mrp.rollo.acceso manager,model_mrp_rollo_acceso,mrp.group_mrp_manager,1,1,0,0
+access_mrp_desperdicio_bolsa_user,mrp.desperdicio.bolsa user,model_mrp_desperdicio_bolsa,mrp.group_mrp_user,1,0,0,0
+access_mrp_desperdicio_bolsa_manager,mrp.desperdicio.bolsa manager,model_mrp_desperdicio_bolsa,mrp.group_mrp_manager,1,1,1,1
 access_rollo_tramo_wizard_user,rollo.tramo.wizard user,model_rollo_tramo_wizard,mrp.group_mrp_user,1,1,1,1
 access_rollo_tramos_juntar_wizard_user,rollo.tramos.juntar.wizard user,model_rollo_tramos_juntar_wizard,mrp.group_mrp_user,1,1,1,1

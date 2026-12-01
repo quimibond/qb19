@@ -19,7 +19,8 @@ from ..models.mrp_rollo_bitacora import CLASIFICACIONES, CLASIFICACIONES_CAPTURA
 
 class RolloEmpaqueClasificacionWizard(models.TransientModel):
     _name = 'rollo.empaque.clasificacion.wizard'
-    _inherit = ['scale.wizard.mixin']
+    _inherit = ['scale.wizard.mixin', 'rollo.acceso.mixin']
+    clave_acceso = 'clasificacion'
     _description = 'Empaque: Clasificación final de un rollo'
 
     production_id = fields.Many2one('mrp.production', 'Orden (m)', required=True, readonly=True)
@@ -161,7 +162,8 @@ class RolloEmpaqueClasificacionWizard(models.TransientModel):
     @api.depends('production_id', 'rollo_id')
     def _compute_pendientes(self):
         for wiz in self:
-            wiz.pendientes = len(wiz.production_id.rollo_final_m_ids.filtered(lambda r: r.estado == 'inspeccionado'))
+            wiz.pendientes = len(wiz.production_id.rollo_final_m_ids.filtered(lambda r: r.estado == 'inspeccionado')
+                                 - wiz.production_id._rollos_pq_por_revisar())
 
     # ------------------------------------------------------------------ registro
     def _validar(self):
@@ -177,6 +179,9 @@ class RolloEmpaqueClasificacionWizard(models.TransientModel):
             raise UserError(_('Escanea la etiqueta preliminar del rollo.'))
         if rollo.estado == 'registrado':
             raise UserError(_('El rollo %s ya está registrado en inventario.', rollo.name))
+        if rollo in orden._rollos_pq_por_revisar():
+            raise UserError(_('El rollo %s está pendiente de liberar por laboratorio: no se clasifica hasta que lo '
+                              'libere.', rollo.name))
         if self.pesar:
             if self.tara_faltante:
                 raise UserError(_(
@@ -207,7 +212,7 @@ class RolloEmpaqueClasificacionWizard(models.TransientModel):
         if self.cambia and not (self.motivo_ajuste or '').strip():
             raise UserError(_('Captura el motivo del cambio: la calidad o los metros no son los de Inspección '
                               '(%(c)s, %(m).2f m).', c=dict(CLASIFICACIONES).get(rollo.clasificacion), m=rollo.metros))
-        return self.env['hr.employee']._qb_operador_requerido(self.empleado_numero)
+        return self.env['hr.employee']._qb_operador_requerido(self.empleado_numero, 'clasificacion')
 
     def action_confirmar(self):
         self.ensure_one()

@@ -10,6 +10,8 @@ class TestClasificacionFinal(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        # 3.30.0: estas pruebas miden el flujo anterior (cada rollo a 14/15/16/17); el ingreso a Liberación tiene las suyas.
+        cls.env['ir.config_parameter'].sudo().set_param('quimibond_rollos_bitacora.ingreso_liberacion', '0')
         cls.kg = cls.env.ref('uom.product_uom_kgm')
         cls.metro = cls.env.ref('uom.product_uom_meter')
         cls.prod_a = cls._producto('IWJ038Q22JNT160', cls.kg)
@@ -64,11 +66,16 @@ class TestClasificacionFinal(TransactionCase):
         self.assertIn('WJ038Q22JNT160', zpl)
         self.assertNotIn('WJ038Q22JNT160..', zpl)
         # 3.17.0: diseño «Etiqueta producto terminado PQ»: peso neto y bruto, lote y rollo, un código de barras.
-        for texto in ('PESO NETO', '33.40', 'PESO BRUTO', '34.00', 'LOTE: CLASTEST', 'ROLLO: 001', 'COLOR', 'ANCHO CM',
-                      'METROS', 'YARDAS', '521.00', 'FECHA DE FABRICACIÓN'):
+        for texto in ('PESO NETO', '33.40', 'PESO BRUTO', '34.00', 'LOTE: CLASTEST', 'ROLLO: 001',
+                      'METROS', 'YARDAS', '521.00', 'FECHA DE FABRICACION'):
             self.assertIn(texto, zpl)
         self.assertIn('521.00-33.40-CLASTEST-001', zpl)
         self.assertNotIn('CLAVE', zpl, 'La etiqueta ya no lleva clave del producto')
+        for texto in ('COLOR', 'ANCHO CM'):  # 3.25.0: sin color ni ancho
+            self.assertNotIn(texto, zpl)
+        for texto in ('NUESTRAS ENTRETELAS NUNCA VAN SOLAS', 'HECHO EN MEXICO  MADE IN MEXICO'):  # se conservan
+            self.assertIn(texto, zpl)
+        self.assertNotRegex(zpl, '[^\x00-\x7f]')
         self.assertEqual(zpl.count('^BCN'), 1)
 
     def test_04_etiqueta_pnc_con_defectos(self):
@@ -78,24 +85,24 @@ class TestClasificacionFinal(TransactionCase):
             self.assertIn(texto, zpl)
         self.assertNotIn('PESO NETO', zpl)
         self.assertIn('521.00-33.40-CLASTEST-001', zpl)
-        self.assertIn('001 AD AGU', zpl, 'Segundo código de barras: rollo y siglas de los defectos')
-        self.assertEqual(zpl.count('^BCN'), 2)
+        self.assertNotIn('001 AD AGU', zpl, '3.25.0: sin segundo código de barras con las siglas')
+        self.assertEqual(zpl.count('^BCN'), 1)
         self.assertIn('WJ038Q22JNT160.', self._final('SEGUNDA'))
         self.assertIn('WJ038Q22JNT160*', self._final('DESP'))
 
-    def test_08_etiqueta_final_cabe_en_76x102(self):
-        """3.3.7 (Sistemas 2026-11-05): 76 mm de ancho x 102 mm de alto = 608 x 816 puntos a 203 dpi. Todo lo
+    def test_08_etiqueta_final_cabe_en_10x7_6(self):
+        """3.3.7 (Sistemas 2026-11-05): 10 x 7.6 cm = 800 x 608 puntos (3.25.0) a 203 dpi. Todo lo
         impreso queda dentro de la etiqueta y los códigos con datos de largo real llevan módulo de 2 puntos."""
         import re
         for clasif, defectos in (('PQ', ()), ('FE', ('AD', 'AGU'))):
             zpl = self._final(clasif, defectos)
-            self.assertTrue(zpl.startswith('^XA^PW608^LL816'))
+            self.assertTrue(zpl.startswith('^XA^PW800^LL608'))
             posiciones = [(int(x), int(y)) for x, y in re.findall(r'\^FO(\d+),(\d+)', zpl)]
-            self.assertTrue(all(0 <= x < 608 and 0 <= y < 816 for x, y in posiciones))
+            self.assertTrue(all(0 <= x < 800 and 0 <= y < 608 for x, y in posiciones))
             ultimo = re.findall(r'\^FO\d+,(\d+)\^BCN,(\d+)', zpl)[-1]
-            self.assertLessEqual(int(ultimo[0]) + int(ultimo[1]) + 30, 816)  # barras + texto legible
+            self.assertLessEqual(int(ultimo[0]) + int(ultimo[1]) + 30, 608)  # barras + texto legible
         # Dato real: metros de 4 cifras, kg, orden en metros (M + 5 dígitos) y rollo de 2 cifras.
-        codigo = self.rollo._zpl_codigo_barras('1234.50;49.100;M00123;12', 12, 608, 0)
+        codigo = self.rollo._zpl_codigo_barras('1234.50;49.100;M00123;12', 12, 800, 0)
         self.assertTrue(codigo.startswith('^BY2,'))
         self.assertIn('^FD>;1234>6.50;49.100;M00123;12^FS', codigo)
         # Subconjuntos: inicio y final en C con 4+ dígitos; corrida impar deja el primero en B; '>' se escapa.

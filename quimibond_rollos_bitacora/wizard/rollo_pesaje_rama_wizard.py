@@ -13,7 +13,8 @@ class RolloPesajeRamaWizard(models.TransientModel):
     el movimiento de la MO y la etiqueta pequeña con solo el código de barras.
     """
     _name = 'rollo.pesaje.rama.wizard'
-    _inherit = ['scale.wizard.mixin']
+    _inherit = ['scale.wizard.mixin', 'rollo.acceso.mixin']
+    clave_acceso = 'rama_pesaje'
     _description = 'Pesaje de rollo en Rama'
 
     production_id = fields.Many2one('mrp.production', 'Orden (kg)', required=True, readonly=True)
@@ -92,7 +93,7 @@ class RolloPesajeRamaWizard(models.TransientModel):
             raise UserError(_('La orden %s ya está cerrada o cancelada: no se pesan rollos.', produccion.name))
         if self.kg_bruto <= 0:
             raise UserError(_('Captura el peso bruto del rollo.'))
-        self.env['hr.employee']._qb_operador_requerido(self.empleado_numero)  # 3.5.3
+        self.env['hr.employee']._qb_operador_requerido(self.empleado_numero, 'rama_pesaje')  # 3.5.3
         if self.tara_faltante:
             raise UserError(_(
                 'No hay tara de Rama para el artículo %s. Captúrala en Manufactura → Configuración → Taras '

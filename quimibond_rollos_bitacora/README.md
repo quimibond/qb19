@@ -474,6 +474,58 @@ que **Odoo asigna el número de baño**:
 - La etiqueta final imprime el número de baño como «Lote de producción» y en el código de barras
   (metros;kg;baño;rollo). La orden se busca por número de baño.
 
+## Empaque ya no pesa desperdicio (3.29.0, junta del piloto 26-nov-2026)
+
+- Se retiraron el botón **PESAR DESPERDICIO** de la operación CLASIFICACION y su ventana (`rollo.empaque.desperdicio.wizard`).
+  El desperdicio ya sale de Rama (tejido y orillas) y de Inspección (Juntar Tramos). Lo que ya se hubiera pesado en Empaque en
+  una orden anterior se conserva (`desperdicio_empaque_kg`) y se sigue sumando al cerrar.
+- `quimibond_ficha_tecnica_tela` 2.30.0: la lista en metros que genera la ficha lleva solo el subproducto de Segunda
+  (`SALDO DE TELA TEJIDO`), sin `SALDO TEJIDO D`. Las listas ya existentes no se tocan: quitarles el subproducto a mano.
+
+## Juntar Tramos en varios rollos (3.28.0, junta del piloto 26-nov-2026)
+
+- Los tramos de un baño no se juntan por fuerza en un solo rollo: en **JUNTAR TRAMOS** se eligen los tramos de ESTE rollo
+  (por defecto vienen todos los pendientes; se quitan los que van en otro), se captura su calidad (**FE, Segunda o
+  Desperdicio**), peso, metros y defectos, y se registra con su número de rollo y etiqueta. Al terminar, el botón se vuelve
+  a pulsar para los tramos que quedan. Ejemplo: 5 tramos → 3 en un rollo FE, 1 Segunda, 1 Desperdicio.
+- **Tara opcional:** la casilla «Lleva tara» (activa por defecto) se desmarca para rollos sin tubo ni empaque; entonces el
+  neto es el bruto y no se exige tara capturada.
+- **Desperdicio** se registra con el artículo `DESPERDICIO TEJIDO` (parámetro `quimibond_rollos_bitacora.producto_desperdicio`;
+  si no existe, el saldo de las fichas), en kg y puede ir sin metros; pide defectos como FE y Segunda. En la orden en kg
+  comparte movimiento con el desperdicio pesado en Rama (se conservan sus líneas).
+
+## Desperdicio Orillas en varias bolsas (3.27.0, junta del piloto 26-nov-2026)
+
+- «Pesar desperdicio (Rama)» → Desperdicio Orillas se puede pesar **varias veces por baño**: cada bolsa es un registro
+  `mrp.desperdicio.bolsa` (B01, B02…) con su peso, operador, captura manual, su **lote propio** (`<baño>-<mm-aaaa>-B01`) y
+  su etiqueta con código de barras. Al confirmar sale la etiqueta de esa bolsa; las reimpresiones están en la pestaña Rollos
+  de la orden (botón por bolsa). El Desperdicio Tejido sigue pesándose una sola vez.
+- `desperdicio_orillas_kg` de la orden es la suma de las bolsas; el movimiento del subproducto lleva una línea por bolsa y
+  todas pasan a la 17 al cerrar. La migración 3.27.0 convierte el desperdicio de orillas ya pesado en la bolsa B01.
+
+## Empleados por botón (3.26.0, junta del piloto 26-nov-2026)
+
+- Manufactura → Configuración → **Empleados por botón**: Rama (registro y etiquetado de rollos), desperdicios de Rama,
+  Inspección (registro y etiquetado), Juntar Tramos y Clasificación (clasificar y etiquetar). Calidad → Laboratorio tela
+  acabada → **Empleados por botón**: Registro Rama, Revisión tela acabada y Liberar para Empaque.
+- Modelo `mrp.rollo.acceso` (un registro por botón, datos `noupdate`). **Lista vacía = sin restricción** (como antes); con
+  lista, solo esos empleados: el asistente busca el número como siempre (`hr.employee._qb_operador_requerido(numero, clave)`)
+  y rechaza a quien no esté.
+- Registro Rama y Revisión tela acabada (`quimibond_hojas_calidad` 3.1.0) piden número de empleado solo cuando su botón tiene lista.
+- Quitar tramo se valida con el botón de Inspección; el legado `rollo.inspeccion.wizard` también.
+
+## Etiquetas de 10 x 7.6 cm (3.25.0, junta del piloto 26-nov-2026)
+
+- **Todas las etiquetas** (Rama, preliminar de Inspección, desperdicios y finales PQ, FE, Segunda y Desperdicio) miden
+  10 x 7.6 cm = 800 x 608 puntos a 203 dpi. Parámetros únicos `quimibond_rollos_bitacora.etiqueta_ancho/alto`
+  (Ajustes → Tamaño de las etiquetas); la migración 3.25.0 borra los seis parámetros anteriores por tipo.
+- **Impresión:** el ZPL sale sin acentos ni caracteres fuera de ASCII (`ARTICULO`, no `ARTÍCULO`) y todas empiezan con
+  `^XA^PW..^LL..^CI28^LH0,0`. Las de desperdicio, que no llevaban acentos, sí imprimían; las de Rama e Inspección no.
+  Si siguen sin salir, revisar en la IoT Box la impresora asignada a cada reporte de etiqueta.
+- **Final:** banda con el código del producto, metros y yardas, peso neto y bruto (PQ) o kilos y libras (FE, Segunda,
+  Desperdicio), lote, rollo, **un solo** código de barras, fecha de fabricación y siglas. Ya no lleva color, ancho
+  ni el segundo código con siglas de defectos; **conserva** al pie «Nuestras entretelas nunca van solas» y «Hecho en México».
+
 ## Etiquetas preliminares de 68 x 38 mm (3.4.0, Dirección 2026-11-05)
 
 Hay dos etiquetas preliminares, una de Rama y otra de Inspección, de **68 mm de ancho x 38 mm de alto**
@@ -591,3 +643,49 @@ mediciones de Rama.
   el subproducto llega a su destino (Almacén 17) y no se cancela.
 - Etiqueta preliminar: tamaño (812x609 puntos) y posición de los campos son provisionales; «Operador» imprime
   número y nombre del empleado (no las siglas del archivo de operadores); «Calidad» repite la clasificación.
+
+## Ingreso de rollos a Liberación (3.30.0, junta del piloto 26-nov-2026)
+
+- Todos los rollos terminados (PQ, FE, Segunda y Desperdicio) entran a la ubicación **Toluca/Stock/Liberación**; ya no se
+  generan los traspasos automáticos 10 → 14/15/16/17. Almacén los mueve a mano a su ubicación final.
+- La ubicación debe existir (parámetro `quimibond_rollos_bitacora.ubicacion_liberacion`, nombre `Liberación`); si falta,
+  el sistema avisa cuál crear.
+- El lote de cada rollo guarda su **clasificación** y las **siglas de defectos** (solo FE, Segunda y Desperdicio), visibles
+  en el formulario, la lista y la búsqueda de lotes.
+- El desperdicio de orillas de Rama sigue yendo a la ubicación 17.
+- Interruptor: Ajustes → "Ingreso a Liberación" (`quimibond_rollos_bitacora.ingreso_liberacion`, por defecto activo).
+  Apagado se regresa al flujo anterior.
+- Migración: llena clasificación y siglas en los lotes de rollos ya existentes.
+
+## Liberación parcial y cierre parcial de la orden en metros (3.31.0, junta del piloto 26-nov-2026)
+
+- **Liberar para Empaque rollo por rollo:** cada renglón tiene la casilla «Liberar»; solo los marcados se liberan
+  (`liberado_lab`). La orden queda «liberada» cuando ya no le falta ningún rollo PQ por revisar; mientras tanto el chatter
+  anota la liberación parcial.
+- **Empaque** solo clasifica los rollos liberados (y los que no son PQ); un rollo PQ sin liberar se rechaza.
+- **Cerrar la orden en metros con rollos por liberar:** entran al inventario los rollos liberados y clasificados; los PQ
+  que faltan pasan a una **orden en metros parcial** (pendiente nativo, `-002`) con sus metros y kg, y solo ellos
+  aparecen en Calidad para liberar y en la orden parcial para clasificar. Sin ningún rollo liberado no se puede cerrar.
+- Migración: los rollos de órdenes ya liberadas quedan como liberados.
+- `quimibond_hojas_calidad` 3.2.0: Registro Rama y Revisión tela acabada son listas de órdenes abiertas con botón «ABRIR LIBRO».
+
+## 3.31.1 (corrección del build de qbtesting, 1-dic-2026)
+
+- Etiquetas repetidas: `mrp.rollo.acceso.name` pasa a «Nombre del botón» y `mrp.desperdicio.bolsa.name` a «Nombre de la bolsa»
+  (Odoo.sh avisaba «Two fields … have the same label»).
+- `quimibond_hojas_calidad` 3.2.1: las listas de órdenes de Registro Rama y Revisión usaban `no_open`, que Odoo 19 no acepta
+  en `<list>` (el registro no cargaba); ahora la fila abre el libro con `action` + `type="object"`.
+
+## 3.31.2 (acceso por botón al entrar, 1-dic-2026)
+
+Prueba del piloto: con «Rama: registro y etiquetado de rollos» restringido a un empleado, otro número (50) abría el
+formulario completo y el error salía hasta «REGISTRAR E IMPRIMIR ETIQUETA».
+
+- Nuevo mixin `rollo.acceso.mixin` (`models/mrp_rollo_acceso.py`): `onchange` de `empleado_numero` que consulta la lista del
+  botón (`clave_acceso`). Si el número no está en la lista o no existe, avisa «… no tiene acceso al botón «…»» y limpia el
+  campo; el formulario no se abre. Sin lista no se restringe a nadie.
+- Lo heredan los asistentes de los 8 botones: pesaje y desperdicio de Rama, inspección (estación y `rollo.inspeccion.wizard`),
+  juntar tramos, clasificación de Empaque y liberación de Calidad. `quimibond_hojas_calidad` 3.2.3 lo aplica a Registro Rama
+  y Revisión (`calidad_rama`, `calidad_revision`).
+- La validación al registrar se conserva (`_qb_operador_requerido`).
+- Prueba `test_acceso.test_03`.
