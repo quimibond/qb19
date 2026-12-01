@@ -102,7 +102,18 @@ class HrPayslip(models.Model):
             'sbc': round(sbc, 2),
             'clave_ent_fed': self._qb_nomina_clave_ent_fed(),
             'num_empleado': self._qb_nomina_num_empleado(),
+            # FechaPago del complemento: el módulo pone la fecha en que se
+            # timbra; NOI pone la fecha de pago nominal (viernes en la
+            # semanal, date_to en la quincenal), la misma que decide el mes
+            # del ISR y de las retenciones.
+            'fecha_pago': self._qb_nomina_fecha_pago_cfdi(),
         }
+
+    def _qb_nomina_fecha_pago_cfdi(self):
+        """``FechaPago`` (AAAA-MM-DD) del complemento de nómina."""
+        self.ensure_one()
+        fecha = self._qb_nomina_fecha_pago()
+        return fecha.isoformat() if fecha else False
 
     def _qb_nomina_clave_ent_fed(self):
         """``ClaveEntFed`` del Receptor: entidad federativa donde el empleado
@@ -167,6 +178,7 @@ class HrPayslip(models.Model):
         'salario_base_cot_apor': 'sbc',
         'clave_ent_fed': 'clave_ent_fed',
         'num_empleado': 'num_empleado',
+        'fecha_pago': 'fecha_pago',
     }
 
     @api.model

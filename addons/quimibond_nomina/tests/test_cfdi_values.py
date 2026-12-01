@@ -152,6 +152,16 @@ class TestCfdiValues(TransactionCase):
         slip._qb_nomina_patch_cfdi_values(cv, slip._qb_nomina_cfdi_values())
         self.assertEqual(cv, {'salario_diario_integrado': '889.43', 'salario_base_cot_apor': '889.43'})
 
+    def test_fecha_pago_es_la_nominal_no_la_del_timbrado(self):
+        """FechaPago del complemento = fecha de pago nominal del recibo
+        (``_qb_nomina_fecha_pago``), no el día en que se timbra."""
+        slip = self._recibo({'INT_DAY_WAGE_BASE': 411.32, 'INT_DAY_WAGE': 411.32})
+        esperada = slip._qb_nomina_fecha_pago().isoformat()
+        cv = {'nomina': {'fecha_pago': '2026-12-01', 'tipo_nomina': 'O'}}
+        slip._qb_nomina_patch_cfdi_values(cv, slip._qb_nomina_cfdi_values())
+        self.assertEqual(cv['nomina']['fecha_pago'], esperada)
+        self.assertEqual(cv['nomina']['tipo_nomina'], 'O')
+
     @mute_logger(LOG)
     def test_parche_no_inventa_llaves(self):
         slip = self._recibo({'INT_DAY_WAGE_BASE': 889.43, 'INT_DAY_WAGE': 889.43})

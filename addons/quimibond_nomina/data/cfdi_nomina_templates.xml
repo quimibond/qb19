@@ -2,7 +2,7 @@
 <odoo>
 
     <!-- Atributos del complemento de nómina que el módulo de Odoo saca mal o
-         deja vacíos (registro patronal, SDI, SBC, ClaveEntFed, NumEmpleado). Los valores los pone hr.payslip._qb_nomina_cfdi_values
+         deja vacíos (registro patronal, SDI, SBC, ClaveEntFed, NumEmpleado, FechaPago). Los valores los pone hr.payslip._qb_nomina_cfdi_values
          en cfdi_values['qb_nomina'] (valores planos: _clean_cfdi_values
          destruye los recordsets antes de renderizar).
 
@@ -22,6 +22,9 @@
          l10n_mx_hr_payroll_account_edi. -->
     <template id="cfdiv40_nomina_quimibond" name="CFDI 4.0 nómina (Quimibond)"
               inherit_id="l10n_mx_hr_payroll_account_edi.cfdiv40_nomina">
+        <xpath expr="//*[local-name()='Nomina']" position="attributes">
+            <attribute name="t-att-FechaPago">qb_nomina.get('fecha_pago') or nomina['fecha_pago']</attribute>
+        </xpath>
         <xpath expr="//*[local-name()='Nomina']//*[local-name()='Emisor']" position="attributes">
             <attribute name="t-att-RegistroPatronal">qb_nomina['registro_patronal']</attribute>
             <attribute name="t-att-Curp">nomina_emisor.get('curp')</attribute>
