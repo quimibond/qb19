@@ -664,3 +664,10 @@ mediciones de Rama.
   aparecen en Calidad para liberar y en la orden parcial para clasificar. Sin ningún rollo liberado no se puede cerrar.
 - Migración: los rollos de órdenes ya liberadas quedan como liberados.
 - `quimibond_hojas_calidad` 3.2.0: Registro Rama y Revisión tela acabada son listas de órdenes abiertas con botón «ABRIR LIBRO».
+
+## 3.31.1 (corrección del build de qbtesting, 1-dic-2026)
+
+- Etiquetas repetidas: `mrp.rollo.acceso.name` pasa a «Nombre del botón» y `mrp.desperdicio.bolsa.name` a «Nombre de la bolsa»
+  (Odoo.sh avisaba «Two fields … have the same label»).
+- `quimibond_hojas_calidad` 3.2.1: las listas de órdenes de Registro Rama y Revisión usaban `no_open`, que Odoo 19 no acepta
+  en `<list>` (el registro no cargaba); ahora la fila abre el libro con `action` + `type="object"`.
