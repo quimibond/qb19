@@ -2102,6 +2102,13 @@ class TestInspeccionEstacion(TransactionCase):
         self.assertEqual(finales.mapped('clasificacion'), ['FE', 'DESP'])
         self.assertEqual(finales[1].tara, 0.0)
         self.assertEqual(len(set(finales.mapped('name'))), 2, 'Cada grupo con su número de rollo')
+        # 3.31.4: el Desperdicio se registra al juntar, como el del botón de Rama: subproducto de la orden en kg, lote del mes.
+        self.assertEqual((finales[1].estado, finales[1].product_id), ('registrado', desp))
+        movimiento = orden_kg.move_finished_ids.filtered(lambda m: m.product_id == desp)
+        self.assertAlmostEqual(sum(movimiento.move_line_ids.mapped('quantity')), 2.0)
+        self.assertEqual(movimiento.move_line_ids.lot_id, finales[1].lot_id)
+        self.assertAlmostEqual(orden_kg.desperdicio_tramos_kg, 2.0)
+        self.assertIn('PRODUCTO: DESPERDICIO TEJIDO', finales[1]._zpl_etiqueta())
         self.assertFalse(orden_kg.tramos_pendientes_count)
         with self.assertRaisesRegex(UserError, 'No hay tramos'):
             Wizard.create(dict(base, kg_bruto=1.0, clasificacion='FE')).action_confirmar()
@@ -2113,6 +2120,29 @@ class TestInspeccionEstacion(TransactionCase):
             skip_backorder=True, skip_sanity_check=True, skip_immediate=True).button_validate()
         self.assertEqual(orden_kg.state, 'done')
         self.assertAlmostEqual(self._cantidad(desp, self.ubic['DESP']), 2.0)
+
+    def test_83e_el_desperdicio_de_tramos_suma_al_de_rama_y_se_anula(self):
+        """3.31.4: el desperdicio de JUNTAR TRAMOS va al mismo subproducto y lote del mes que el pesado en Rama (se suman); al
+        anular el rollo vuelve a quedar solo lo de Rama y el tramo queda pendiente."""
+        desp = self.env['product.product'].search([('default_code', '=', 'DESPERDICIO TEJIDO')], limit=1) \
+            or self._producto('DESPERDICIO TEJIDO', self.kg)
+        orden_m, orden_kg, wo, rollos = self._bano((50.0,))
+        self._registrar_con_tramo(orden_kg, wo, rollos[0], 47.0 + 1.5, 560.0, 10.0)
+        self._juntar_tramos(orden_kg, wo, 2.0, calidad='DESP', con_tara=False, metros=0.0,
+                            defecto_ids=[Command.set(self.defecto.ids)])
+        rollo = orden_kg.rollo_final_kg_ids.filtered('es_tramos')
+        movimiento = orden_kg.move_finished_ids.filtered(lambda m: m.product_id == desp)
+        self.assertEqual((rollo.estado, rollo.product_id), ('registrado', desp))
+        self.assertAlmostEqual(sum(movimiento.move_line_ids.mapped('quantity')), 2.0)
+        self.assertTrue(movimiento.picked)
+        # No pasa a la orden en metros ni a Empaque: ya es subproducto de la orden en kg.
+        self.assertFalse(orden_kg.rollo_final_kg_ids.filtered(lambda r: r.estado in ('inspeccionado', 'clasificado')
+                                                              and r.es_tramos))
+        rollo.action_anular()
+        self.assertFalse(orden_kg.rollo_final_kg_ids.filtered('es_tramos'))
+        self.assertEqual(orden_kg.tramos_pendientes_count, 1)
+        self.assertAlmostEqual(sum(movimiento.move_line_ids.mapped('quantity')), 0.0)
+        self.assertAlmostEqual(orden_kg.desperdicio_tramos_kg, 0.0)
 
     def test_83c_los_rollos_entran_a_liberacion_con_clasificacion_y_defectos(self):
         """3.30.0 (junta del piloto): todos los rollos entran a Toluca/Stock/Liberación sin transferencias 10 → calidad; el

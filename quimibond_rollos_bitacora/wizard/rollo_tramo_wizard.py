@@ -284,13 +284,18 @@ class RolloTramosJuntarWizard(models.TransientModel):
         secuencia = Final._siguiente_secuencia(orden_m, orden_kg)
         ahora = fields.Datetime.now()
         operador = ' - '.join(filter(None, [self.empleado_numero, emp.name or False]))
-        rollo = Final.create({
+        # 3.31.4: el Desperdicio se registra como el del botón de Rama: kg al subproducto DESPERDICIO TEJIDO de la orden en kg.
+        subproducto = {}
+        if self.clasificacion == 'DESP':
+            producto, lote = orden_kg._tramos_registrar_desperdicio(self.kg_neto)
+            subproducto = {'estado': 'registrado', 'product_id': producto.id, 'lot_id': lote.id or False,
+                           'location_dest_id': Final._ubicacion_almacen('DESP').id}
+        rollo = Final.create(dict(subproducto, **{
             'name': Final._nombre_lote(orden_m, secuencia, orden_kg),
             'secuencia': secuencia,
             'production_id': orden_kg.id,
             'production_m_id': orden_m.id or False,
             'es_tramos': True,
-            'product_id': Final._producto_saldo('DESP').id if self.clasificacion == 'DESP' else False,
             'kg_bruto': self.kg_bruto,
             'tara': self.tara_kg,
             'kg_neto': self.kg_neto,
@@ -304,7 +309,7 @@ class RolloTramosJuntarWizard(models.TransientModel):
             'operador': operador,
             'siglas_operador': emp.siglas or False,
             'fecha': ahora,
-        })
+        }))
         self.tramo_ids.write({'rollo_final_id': rollo.id})
         rollo.zpl_etiqueta = rollo._zpl_etiqueta()
         rollo.zpl_etiqueta_preliminar = rollo._zpl_etiqueta_preliminar()
