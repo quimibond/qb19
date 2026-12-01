@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 import unicodedata
 
+from markupsafe import Markup
+
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError
 
@@ -196,6 +198,12 @@ class MrpRolloBitacora(models.Model):
         texto = unicodedata.normalize('NFKD', texto or '')
         texto = ''.join(c for c in texto if not unicodedata.combining(c)).encode('ascii', 'ignore').decode('ascii')
         return texto.replace('^', ' ').replace('~', ' ')
+
+    @api.model
+    def _zpl_markup(self, zpl):
+        """3.32.2: el ZPL va a la impresora tal cual. ``t-out`` escapa el texto como HTML y el «>:» del Code 128 salía como
+        «&gt;:»; con ``Markup`` el reporte de texto no lo toca."""
+        return Markup(zpl or '')
 
     @api.model
     def _zpl_medidas(self):

@@ -9,7 +9,7 @@
 
     <template id="report_etiqueta_rama">
         <t t-foreach="docs" t-as="o">
-            <t t-out="o.zpl_etiqueta_rama"/>
+            <t t-out="o.env['mrp.rollo.bitacora']._zpl_markup(o.zpl_etiqueta_rama)"/>
         </t>
     </template>
 
@@ -22,7 +22,7 @@
 
     <template id="report_etiqueta_preliminar">
         <t t-foreach="docs" t-as="o">
-            <t t-out="o.zpl_etiqueta_preliminar"/>
+            <t t-out="o.env['mrp.rollo.bitacora']._zpl_markup(o.zpl_etiqueta_preliminar)"/>
         </t>
     </template>
 
@@ -37,7 +37,7 @@
 
     <template id="report_etiqueta_rollo_final">
         <t t-foreach="docs" t-as="o">
-            <t t-out="o.zpl_etiqueta"/>
+            <t t-out="o.env['mrp.rollo.bitacora']._zpl_markup(o.zpl_etiqueta)"/>
         </t>
     </template>
 
@@ -52,7 +52,7 @@
 
     <template id="report_etiqueta_rollo_preliminar">
         <t t-foreach="docs" t-as="o">
-            <t t-out="o.zpl_etiqueta_preliminar or o._zpl_etiqueta_preliminar()"/>
+            <t t-out="o.env['mrp.rollo.bitacora']._zpl_markup(o.zpl_etiqueta_preliminar or o._zpl_etiqueta_preliminar())"/>
         </t>
     </template>
 
@@ -86,25 +86,25 @@
 
     <template id="report_etiqueta_bolsa_orillas">
         <t t-foreach="docs" t-as="o">
-            <t t-out="o._zpl_etiqueta()"/>
+            <t t-out="o.env['mrp.rollo.bitacora']._zpl_markup(o._zpl_etiqueta())"/>
         </t>
     </template>
 
     <template id="report_etiqueta_desperdicio_orillas">
         <t t-foreach="docs" t-as="o">
-            <t t-out="o._zpl_etiqueta_desperdicio_rama('orillas')"/>
+            <t t-out="o.env['mrp.rollo.bitacora']._zpl_markup(o._zpl_etiqueta_desperdicio_rama('orillas'))"/>
         </t>
     </template>
 
     <template id="report_etiqueta_desperdicio_rama">
         <t t-foreach="docs" t-as="o">
-            <t t-out="o._zpl_etiqueta_desperdicio_rama()"/>
+            <t t-out="o.env['mrp.rollo.bitacora']._zpl_markup(o._zpl_etiqueta_desperdicio_rama())"/>
         </t>
     </template>
 
     <template id="report_etiqueta_desperdicio_empaque">
         <t t-foreach="docs" t-as="o">
-            <t t-out="o._zpl_etiqueta_desperdicio_empaque()"/>
+            <t t-out="o.env['mrp.rollo.bitacora']._zpl_markup(o._zpl_etiqueta_desperdicio_empaque())"/>
         </t>
     </template>
 </odoo>
