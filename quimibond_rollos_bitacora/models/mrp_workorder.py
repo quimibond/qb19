@@ -18,6 +18,10 @@ class MrpWorkorder(models.Model):
         help='Con la Clasificación final en Empaque activa, la orden en metros tiene rollos que le pasó un baño y '
              'todavía no se registran: Empaque los clasifica y pesa el desperdicio desde esta operación.')
 
+    clasificacion_disponible = fields.Boolean(
+        'Empaque tiene rollos que clasificar', related='production_id.clasificacion_disponible',
+        help='3.32.0: con liberación parcial, CLASIFICAR se muestra mientras haya un rollo que Empaque pueda clasificar.')
+
     liberacion_pendiente = fields.Boolean(
         'Pendiente de liberación de laboratorio', related='production_id.liberacion_lab_pendiente',
         help='3.20.0: la orden en metros tiene rollos PQ por revisar y laboratorio todavía no la libera para Empaque.')

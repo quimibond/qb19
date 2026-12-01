@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Quimibond - Taras y Bitácora de Rollos (Tela Acabada)',
-    'version': '19.0.3.31.4',
+    'version': '19.0.3.32.0',
     'category': 'Manufacturing',
     'summary': 'Tabla de taras por producto y operación, bitácora de rollos y pesaje en Rama de la MO en kg',
     'description': """
@@ -88,6 +88,7 @@ Diseño técnico v5.4, §8, §9, §12.1 y §13.
         'views/mrp_rollo_final_views.xml',
         'views/mrp_production_views.xml',
         'views/mrp_workorder_views.xml',
+        'views/liberacion_views.xml',
         'views/res_config_settings_views.xml',
         'views/stock_lot_views.xml',
         'views/hr_employee_views.xml',
