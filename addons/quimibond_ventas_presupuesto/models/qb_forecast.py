@@ -18,6 +18,8 @@ from odoo.exceptions import UserError
 
 from odoo.addons.quimibond_sgi.models.sgi_dev_product import DEV_PRODUCT_STATES
 
+from ..release import forecast_paste
+
 ORIGINS = [
     ('release', "Release del cliente"),
     ('captura', "Captura"),
@@ -259,9 +261,103 @@ class QbForecastLine(models.Model):
             'release_id': self.release_id.id, 'note': note,
         }
 
+    @api.model
+    def _qb_place_domain(self, ship_to, plant):
+        """Dominio de «esta planta del cliente» (3.38.0). Con dirección de entrega manda la dirección y la planta
+        no distingue (el release ya escribe la del perfil; la captura y el Excel la dejan vacía); sin ella, la
+        planta escrita."""
+        if ship_to:
+            return [('ship_to_id', '=', ship_to.id)]
+        return [('ship_to_id', '=', False), ('plant', '=', plant or False)]
+
+    # --- Parte del cliente del catálogo (3.38.0) ------------------------------------
+    @api.model
+    def _qb_resolve_customer_part(self, company, partner, ship_to, text, product, cache=None):
+        """(parte del catálogo, texto) para una línea. Jose, 30-nov: la línea tenía el texto de la parte
+        pero casi nunca la liga al catálogo (15 de 112 del release). Se busca por cliente + parte (sin
+        espacios ni mayúsculas) o, sin parte, por cliente + producto (o su artículo) cuando solo una parte del
+        cliente lo es; primero la de esa dirección de entrega, luego la que vale para todas. Con parte del
+        catálogo, el texto es el del catálogo."""
+        Catalog = self.env['qb.customer.part']
+        if not partner or not (text or product):
+            return Catalog, text or False
+        commercial = partner.commercial_partner_id
+        key = (company.id, commercial.id)
+        if cache is None:
+            cache = {}
+        if key not in cache:
+            cache[key] = Catalog.sudo().search([('company_id', '=', company.id),
+                                                ('partner_id', '=', commercial.id)])
+        candidates = cache[key]
+
+        def tiers(parts):
+            if ship_to:
+                yield parts.filtered(lambda c: c.ship_to_id == ship_to)
+            yield parts.filtered(lambda c: not c.ship_to_id)
+            yield parts
+
+        if text:
+            code = forecast_paste.norm_code(text)
+            hits = candidates.filtered(lambda c: forecast_paste.norm_code(c.customer_part) == code)
+            for tier in tiers(hits):
+                if tier:
+                    return tier[0].sudo(False), tier[0].customer_part
+            return Catalog, text
+        articulo = product.qb_articulo_id or product
+        hits = candidates.filtered(lambda c: c.product_id == product) or candidates.filtered(
+            lambda c: c.product_id and (c.product_id.qb_articulo_id or c.product_id) == articulo)
+        for tier in tiers(hits):
+            tier = tier.filtered(lambda c: c.state == 'confirmado') or tier
+            if len(tier) == 1:
+                return tier.sudo(False), tier.customer_part
+            if tier:
+                break  # Varias partes del cliente son el mismo producto: no se adivina.
+        return Catalog, False
+
+    @api.model
+    def _qb_customer_part_vals(self, vals, cache=None):
+        """Completa ``customer_part_id`` y ``customer_part`` en los valores de una línea nueva."""
+        Catalog = self.env['qb.customer.part']
+        part = Catalog.browse(vals.get('customer_part_id') or [])
+        if part:
+            vals['customer_part'] = part.customer_part
+            return vals
+        partner = self.env['res.partner'].browse(vals.get('partner_id') or [])
+        company = self.env['res.company'].browse(vals.get('company_id') or self.env.company.id)
+        part, text = self._qb_resolve_customer_part(
+            company, partner, self.env['res.partner'].browse(vals.get('ship_to_id') or []),
+            vals.get('customer_part'), self.env['product.product'].browse(vals.get('product_id') or []),
+            cache)
+        if part:
+            vals.update(customer_part_id=part.id, customer_part=text)
+        return vals
+
+    def _qb_link_customer_part(self, cache=None):
+        """Liga (o corrige) la parte del catálogo de líneas ya guardadas. Devuelve las que cambiaron."""
+        cache = {} if cache is None else cache
+        changed = self.browse()
+        for line in self:
+            if line.customer_part_id:
+                part, text = line.customer_part_id, line.customer_part_id.customer_part
+            else:
+                part, text = self._qb_resolve_customer_part(
+                    line.company_id, line.partner_id, line.ship_to_id, line.customer_part, line.product_id,
+                    cache)
+            vals = {}
+            if part != line.customer_part_id:
+                vals['customer_part_id'] = part.id
+            if part and text != line.customer_part:
+                vals['customer_part'] = text
+            if vals:
+                super(QbForecastLine, line).write(vals)
+                changed |= line
+        return changed
+
     @api.model_create_multi
     def create(self, vals_list):
+        cache = {}
         for vals in vals_list:
+            self._qb_customer_part_vals(vals, cache)
             if vals.get('week'):
                 vals['week'] = monday_of(fields.Date.to_date(vals['week']))
         weeks = self.env['qb.forecast.week']._qb_get([vals.get('week') for vals in vals_list])
@@ -315,6 +411,15 @@ class QbForecastLine(models.Model):
         # 3.17.0: un cambio de cantidad que no viene de aplicar un release es un ajuste de Ventas.
         manual = bool({'qty_origen', 'uom_origen'} & set(vals)) and not self.env.context.get('qb_release_apply')
         res = super().write(vals)
+        # 3.38.0: la parte del catálogo sigue a la parte, el producto y el cliente de la línea.
+        if 'customer_part_id' not in vals and {'customer_part', 'product_id', 'partner_id', 'ship_to_id'} & set(vals):
+            unlinked = self.filtered(lambda l: l.customer_part_id and (
+                'customer_part' in vals or 'partner_id' in vals))
+            if unlinked:
+                super(QbForecastLine, unlinked).write({'customer_part_id': False})
+            self._qb_link_customer_part()
+        elif vals.get('customer_part_id'):
+            self._qb_link_customer_part()
         if manual and not self.env.context.get('qb_pedido_sync'):
             # 3.21.0: Ventas corrige una semana que venía de un pedido: ya es suya y el pedido no la pisa.
             from_order = self.filtered(lambda l: l.origen == 'pedido')

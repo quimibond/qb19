@@ -207,6 +207,57 @@ class TestRelease(TransactionCase):
         release.action_apply()
         self.assertEqual(set(self._forecast().mapped('plant')), {'Silao'})
 
+    def test_07b_planta_y_parte_del_catalogo_con_direccion(self):
+        """3.38.0 (Jose, 30-nov): con dirección de entrega y planta en el perfil, la línea recibe las dos
+        (FXI Juárez quedaba sin planta) y se liga a la parte del catálogo; las líneas viejas sin planta se
+        reemplazan, no se duplican."""
+        ship = self.env['res.partner'].create({'name': 'Planta Juárez E1a', 'parent_id': self.customer.id,
+                                               'type': 'delivery'})
+        self.profile.write({'ship_to_id': ship.id, 'plant': 'CLIENTE CD JUAREZ'})
+        Line = self.env['qb.forecast.line']
+        old = Line.create({'company_id': self.env.company.id, 'partner_id': self.customer.id,
+                           'ship_to_id': ship.id, 'product_id': self.product.id, 'week': date(2040, 12, 24),
+                           'qty_origen': 5, 'origen': 'release'})
+        release = self._release()
+        release.action_read()
+        part = self._confirm_part()
+        release.action_mark_reviewed()
+        release.action_apply()
+        lines = self._forecast(ship_to_id=ship.id)
+        self.assertEqual(len(lines), 4, "Una línea por semana, sin duplicar la vieja sin planta")
+        self.assertEqual(set(lines.mapped('plant')), {'CLIENTE CD JUAREZ'})
+        self.assertEqual(lines.customer_part_id, part)
+        self.assertTrue(old.exists(), "La línea vieja se reutiliza")
+        self.assertEqual(old.plant, 'CLIENTE CD JUAREZ')
+        self.assertEqual(old.qty_venta, 200)
+
+    def test_07c_captura_liga_la_parte_del_catalogo(self):
+        """3.38.0: la captura y el Excel ligan la parte por cliente + parte o, sin parte, por cliente + producto
+        si una sola parte del cliente es ese producto."""
+        Catalog = self.env['qb.customer.part']
+        part = Catalog.create({'partner_id': self.customer.id, 'customer_part': '4010670',
+                               'product_id': self.product.id, 'customer_uom': 'MT'})
+        part.action_confirm()
+        Line = self.env['qb.forecast.line']
+        base = {'company_id': self.env.company.id, 'partner_id': self.customer.id,
+                'product_id': self.product.id, 'qty_origen': 10, 'origen': 'captura'}
+        by_text = Line.create(dict(base, week=date(2040, 12, 17), customer_part=' 4010670 '))
+        self.assertEqual(by_text.customer_part_id, part)
+        self.assertEqual(by_text.customer_part, '4010670', "El texto sale del catálogo")
+        by_product = Line.create(dict(base, week=date(2040, 12, 24)))
+        self.assertEqual((by_product.customer_part_id, by_product.customer_part), (part, '4010670'))
+        unknown = Line.create(dict(base, week=date(2040, 12, 31), customer_part='OTRA'))
+        self.assertFalse(unknown.customer_part_id, "Una parte que no está en el catálogo no se liga")
+        unknown.customer_part = '4010670'
+        self.assertEqual(unknown.customer_part_id, part, "Corregir la parte la liga")
+        other = Catalog.create({'partner_id': self.customer.id, 'customer_part': '4010670L',
+                                'product_id': self.product.id, 'customer_uom': 'MT'})
+        other.action_confirm()
+        ambiguous = Line.create(dict(base, week=date(2041, 1, 7)))
+        self.assertFalse(ambiguous.customer_part_id, "Dos partes del mismo producto: no se adivina")
+        ambiguous.customer_part_id = other
+        self.assertEqual(ambiguous.customer_part, '4010670L', "Elegir la parte del catálogo llena el texto")
+
     def test_05_delivery_basis_moves_week(self):
         self.profile.write({'date_basis': 'entrega', 'transit_days': 3})
         release = self._release()
