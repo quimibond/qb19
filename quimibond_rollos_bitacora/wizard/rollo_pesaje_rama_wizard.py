@@ -13,7 +13,8 @@ class RolloPesajeRamaWizard(models.TransientModel):
     el movimiento de la MO y la etiqueta pequeña con solo el código de barras.
     """
     _name = 'rollo.pesaje.rama.wizard'
-    _inherit = ['scale.wizard.mixin']
+    _inherit = ['scale.wizard.mixin', 'rollo.acceso.mixin']
+    clave_acceso = 'rama_pesaje'
     _description = 'Pesaje de rollo en Rama'
 
     production_id = fields.Many2one('mrp.production', 'Orden (kg)', required=True, readonly=True)

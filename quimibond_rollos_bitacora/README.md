@@ -675,3 +675,17 @@ mediciones de Rama.
   (Odoo.sh avisaba «Two fields … have the same label»).
 - `quimibond_hojas_calidad` 3.2.1: las listas de órdenes de Registro Rama y Revisión usaban `no_open`, que Odoo 19 no acepta
   en `<list>` (el registro no cargaba); ahora la fila abre el libro con `action` + `type="object"`.
+
+## 3.31.2 (acceso por botón al entrar, 1-dic-2026)
+
+Prueba del piloto: con «Rama: registro y etiquetado de rollos» restringido a un empleado, otro número (50) abría el
+formulario completo y el error salía hasta «REGISTRAR E IMPRIMIR ETIQUETA».
+
+- Nuevo mixin `rollo.acceso.mixin` (`models/mrp_rollo_acceso.py`): `onchange` de `empleado_numero` que consulta la lista del
+  botón (`clave_acceso`). Si el número no está en la lista o no existe, avisa «… no tiene acceso al botón «…»» y limpia el
+  campo; el formulario no se abre. Sin lista no se restringe a nadie.
+- Lo heredan los asistentes de los 8 botones: pesaje y desperdicio de Rama, inspección (estación y `rollo.inspeccion.wizard`),
+  juntar tramos, clasificación de Empaque y liberación de Calidad. `quimibond_hojas_calidad` 3.2.3 lo aplica a Registro Rama
+  y Revisión (`calidad_rama`, `calidad_revision`).
+- La validación al registrar se conserva (`_qb_operador_requerido`).
+- Prueba `test_acceso.test_03`.

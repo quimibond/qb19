@@ -12,6 +12,8 @@ class RolloLiberacionLabWizard(models.TransientModel):
     """Liberación de la orden en metros para Empaque por laboratorio de control de calidad (3.20.0). Desde 3.21.0
     registra además la calidad final de cada rollo PQ revisado (Junta de Calidad, 2026-11-13)."""
     _name = 'rollo.liberacion.lab.wizard'
+    _inherit = ['rollo.acceso.mixin']
+    clave_acceso = 'calidad_liberar'
     _description = 'Liberación de laboratorio para Empaque'
 
     production_domain_ids = fields.Many2many('mrp.production', compute='_compute_production_domain_ids')

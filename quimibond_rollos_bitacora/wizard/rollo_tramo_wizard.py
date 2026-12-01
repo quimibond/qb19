@@ -121,7 +121,8 @@ class RolloTramoWizard(models.TransientModel):
 
 class RolloTramosJuntarWizard(models.TransientModel):
     _name = 'rollo.tramos.juntar.wizard'
-    _inherit = ['scale.wizard.mixin']
+    _inherit = ['scale.wizard.mixin', 'rollo.acceso.mixin']
+    clave_acceso = 'juntar_tramos'
     _description = 'Inspección: juntar tramos en un rollo de FE, Segunda o Desperdicio'
 
     production_id = fields.Many2one('mrp.production', 'Orden (kg)', required=True, readonly=True)
