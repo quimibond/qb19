@@ -69,6 +69,7 @@ class MrpProduction(models.Model):
     desperdicio_orillas_manual = fields.Boolean('Orillas capturadas manualmente', readonly=True, copy=False)
     desperdicio_orillas_motivo = fields.Char('Motivo de la captura manual de las orillas', readonly=True, copy=False)
     desperdicio_orillas_lote_id = fields.Many2one('stock.lot', 'Lote de las orillas de Rama', readonly=True, copy=False)
+    desperdicio_bolsa_ids = fields.One2many('mrp.desperdicio.bolsa', 'production_id', 'Bolsas de orillas', copy=False)
     desperdicio_rama_total_kg = fields.Float(
         'Desperdicio de Rama (kg)', digits=(12, 3), compute='_compute_desperdicio_rama_total',
         help='Suma de lo pesado como Desperdicio Tejido y como Desperdicio Orillas.')
@@ -566,12 +567,12 @@ class MrpProduction(models.Model):
         self._avisar_componentes_faltantes()
         return super()._post_inventory(cancel_backorder=cancel_backorder)
 
-    def _lote_desperdicio(self, producto):
+    def _lote_desperdicio(self, producto, sufijo=''):
         """Lote del subproducto de desperdicio (3.17.0, Dirección 2026-11-10): el número de la orden y el mes, como
         «J00002-11-2026» (antes solo «11-2026»). Un lote por orden y mes; se crea si todavía no existe."""
         mes = fields.Datetime.context_timestamp(self, fields.Datetime.now()).strftime('%m-%Y')
         orden = self.numero_bano or (self.name or '').rsplit('/', 1)[-1]
-        nombre = '%s-%s' % (orden, mes) if orden else mes
+        nombre = ('%s-%s' % (orden, mes) if orden else mes) + sufijo
         Lote = self.env['stock.lot']
         dominio = [('name', '=', nombre), ('product_id', '=', producto.id), ('company_id', '=', self.company_id.id)]
         return Lote.search(dominio, limit=1) or Lote.create({
@@ -622,7 +623,7 @@ class MrpProduction(models.Model):
         """
         self.ensure_one()
         campos = DESPERDICIO_RAMA[tipo]
-        if self[campos['kg']]:
+        if self[campos['kg']] and tipo != 'orillas':  # 3.27.0: las orillas van en varias bolsas
             raise UserError(_('La orden %(o)s ya tiene pesado el %(d)s (%(kg).3f kg).',
                               o=self.name, d=campos['nombre'], kg=self[campos['kg']]))
         producto = self._desperdicio_rama_producto(tipo)
@@ -644,13 +645,31 @@ class MrpProduction(models.Model):
         if producto.tracking == 'serial':
             raise UserError(_('El subproducto %s no puede tener seguimiento por número de serie.',
                               producto.display_name))
-        lote = self._lote_desperdicio(producto) if producto.tracking == 'lot' else self.env['stock.lot']
+        bolsa = self.env['mrp.desperdicio.bolsa']
+        numero = max(self.desperdicio_bolsa_ids.mapped('numero') or [0]) + 1
+        # 3.27.0: cada bolsa de orillas tiene su lote (<baño>-<mm-aaaa>-B01, ...) y su línea de movimiento.
+        sufijo = '-B%02d' % numero if tipo == 'orillas' else ''
+        lote = self._lote_desperdicio(producto, sufijo) if producto.tracking == 'lot' else self.env['stock.lot']
         # 3.18.0 (Dirección, 2026-11-10): el subproducto entra a la Ubic. 10 como el terminado y al cerrar la orden una
         # transferencia lo pasa a la 17 (`_traspasar_desperdicio_rama`); antes se forzaba su destino a la 17.
-        movimiento.with_context(do_not_unreserve=True).write({'product_uom_qty': kg})
+        total = kg + (self[campos['kg']] if tipo == 'orillas' else 0.0)
+        movimiento.with_context(do_not_unreserve=True).write({'product_uom_qty': total})
         lineas = movimiento.move_line_ids
         valores = {'quantity': kg, 'lot_id': lote.id or False}
-        if lineas:
+        if tipo == 'orillas':
+            # Una línea por bolsa. Sin lote ni línea previa (orden anterior a 3.27.0) la línea vacía se aprovecha.
+            vacia = lineas.filtered(lambda ml: not ml.quantity and not ml.lot_id)[:1]
+            if vacia:
+                vacia.write(valores)
+            else:
+                self.env['stock.move.line'].create(dict(
+                    valores, move_id=movimiento.id, product_id=producto.id,
+                    location_id=movimiento.location_id.id, location_dest_id=movimiento.location_dest_id.id,
+                    production_id=self.id))
+            bolsa = bolsa.create({
+                'production_id': self.id, 'numero': numero, 'kg': kg, 'lote_id': lote.id or False,
+                'operador': operador, 'fecha': fields.Datetime.now(), 'manual': manual})
+        elif lineas:
             lineas[:1].write(valores)
             (lineas - lineas[:1]).unlink()
         else:
@@ -664,12 +683,13 @@ class MrpProduction(models.Model):
             ))
         movimiento.picked = True
         self.write({
-            campos['kg']: kg,
+            campos['kg']: total,
             campos['operador']: operador,
             campos['fecha']: fields.Datetime.now(),
             campos['manual']: manual,
             campos['lote']: lote.id or False,
         })
+        return bolsa
 
     # ------------------------------------------------------------ planeación
     def _ordenes_previas(self):

@@ -265,15 +265,15 @@ class MrpProductionInspeccion(models.Model):
         self.ensure_one()
         return self.desperdicio_empaque_kg or 0.0
 
-    def _zpl_etiqueta_desperdicio(self, producto, lote, kg, fecha):
+    def _zpl_etiqueta_desperdicio(self, producto, lote, kg, fecha, bolsa=False):
         """Etiqueta del desperdicio (3.15.0, José 2026-11-08; la de Rama desde 3.17.0): fecha, producto (código), nombre,
         número de lote, cantidad con su unidad de medida y el código de barras del número de lote. Tamaño: el de todas las
-        etiquetas (10 x 7.6 cm, ajustable en Ajustes)."""
+        etiquetas (10 x 7.6 cm, ajustable en Ajustes). ``bolsa`` (3.27.0): en las orillas de Rama, el nombre de la bolsa."""
         fecha = fields.Datetime.context_timestamp(self, fecha or fields.Datetime.now())
         return self.env['mrp.rollo.bitacora']._zpl_preliminar_acomodo(
             [
                 'PRODUCTO: %s' % (producto.default_code or ''),
-                'NOMBRE: %s' % producto.name,
+                'NOMBRE: %s%s' % (producto.name, ' - BOLSA %s' % bolsa if bolsa else ''),
                 'FECHA: %s' % fecha.strftime('%d/%m/%Y %H:%M'),
                 'LOTE: %s' % lote.name,
             ], ['CANTIDAD: %.2f %s' % (kg, producto.uom_id.name)], lote.name)
@@ -294,6 +294,8 @@ class MrpProductionInspeccion(models.Model):
         ORILLAS)."""
         self.ensure_one()
         campos = DESPERDICIO_RAMA[tipo]
+        if tipo == 'orillas' and self.desperdicio_bolsa_ids:
+            return self.desperdicio_bolsa_ids[-1]._zpl_etiqueta()  # 3.27.0: la última bolsa
         lote = self[campos['lote']]
         if not self[campos['kg']] or not lote:
             raise UserError(_('La orden %(o)s todavía no tiene pesado el %(d)s en Rama.',
@@ -307,8 +309,13 @@ class MrpProductionInspeccion(models.Model):
         return accion
 
     def action_imprimir_etiqueta_desperdicio_orillas(self):
-        """3.23.0: reimprime la etiqueta del Desperdicio Orillas de Rama."""
+        """3.23.0: reimprime la etiqueta del Desperdicio Orillas de Rama; 3.27.0: una por bolsa."""
         self.ensure_one()
+        if self.desperdicio_bolsa_ids:
+            accion = self.env.ref('quimibond_rollos_bitacora.action_report_etiqueta_bolsa_orillas').report_action(
+                self.desperdicio_bolsa_ids)
+            accion.update({'close_on_report_download': True})
+            return accion
         accion = self.env.ref('quimibond_rollos_bitacora.action_report_etiqueta_desperdicio_orillas').report_action(self)
         accion.update({'close_on_report_download': True})
         return accion

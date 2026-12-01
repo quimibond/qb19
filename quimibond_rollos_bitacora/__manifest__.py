@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Quimibond - Taras y Bitácora de Rollos (Tela Acabada)',
-    'version': '19.0.3.26.0',
+    'version': '19.0.3.27.0',
     'category': 'Manufacturing',
     'summary': 'Tabla de taras por producto y operación, bitácora de rollos y pesaje en Rama de la MO en kg',
     'description': """
@@ -57,6 +57,8 @@ Diseño técnico v5.4, §8, §9, §12.1 y §13.
 * 3.25.0 (junta del piloto, 2026-11-26): todas las etiquetas de 10 x 7.6 cm, ZPL sin acentos.
 * 3.26.0: Manufactura → Configuración → «Empleados por botón» y Calidad → Laboratorio → «Empleados por botón»: qué empleados
   usan cada botón de Rama, desperdicio de Rama, Inspección, Juntar Tramos, Clasificación y los de Calidad. Lista vacía = todos.
+* 3.27.0: el Desperdicio Orillas de Rama se pesa en varias bolsas (``mrp.desperdicio.bolsa``): cada una con su peso, su lote
+  (<baño>-<mm-aaaa>-B01...) y su etiqueta; el desperdicio de orillas de la orden es la suma.
 """,
     'author': 'Jose Sacramento Consolti',
     'license': 'LGPL-3',
