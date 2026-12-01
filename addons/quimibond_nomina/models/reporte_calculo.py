@@ -37,6 +37,15 @@ referencia del trabajador (``S-``, ``Q-``, ``C-``, como en NOI) y, sin prefijo,
 de la periodicidad de su contrato. Como la misma clave puede ser dos conceptos,
 la llave de un concepto es clave y nombre (``llave_concepto``).
 
+Ajuste al subsidio (1.29.0): cuando en la última nómina del mes el subsidio
+para el empleo que ya se dio en las anteriores se revierte, Odoo deja la línea
+``SUBSIDY`` en negativo y el ISR que se retiene ya lo incluye (D001 = ISR +
+reversa, igual que NOI). NOI además imprime el par informativo que pide el
+CFDI: P105 ISR AJUSTADO POR SUBSIDIO (otro pago SAT 007) y D103 AJUSTE AL
+SUBSIDIO CAUSADO (deducción SAT 107), por el mismo importe, que se anulan en
+el neto. ``conceptos_de_recibo`` los agrega (``AJUSTE_SUBSIDIO``) y no
+imprime el subsidio aplicado (D111) en negativo.
+
 Este archivo no importa Odoo para poder probarlo con pytest puro
 (``tests_puros/nomina``)."""
 
@@ -47,6 +56,12 @@ PREFIJO_A_NOMINA = {'S': 'semanal', 'Q': 'quincenal', 'C': 'cdmx'}
 # Sin prefijo, la periodicidad del contrato (hr.version.schedule_pay). La quincenal es «bi-weekly».
 PERIODICIDAD_A_NOMINA = {'weekly': 'semanal', 'bi-weekly': 'quincenal', 'semi-monthly': 'quincenal'}
 _ORDEN_TIPO = {t: i for i, t in enumerate(TIPOS)}
+# Reversa del subsidio del mes (SUBSIDY negativo): el par de NOI, igual en las tres nóminas (semana 49 de 2026).
+AJUSTE_SUBSIDIO = {
+    'codigo': 'SUBSIDY',
+    'percepcion': ('P105', 'ISR AJUSTADO POR SUBSIDIO', '007'),
+    'deduccion': ('D103', 'AJUSTE AL SUBSIDIO CAUSADO', '107'),
+}
 CFDI_A_TIPO = {'perception': 'percepcion', 'deduction': 'deduccion', 'other': 'informativo'}
 
 
@@ -155,6 +170,9 @@ def conceptos_de_recibo(lineas, conceptos):
         importe = r2(importe)
         if abs(importe) < 0.005:
             continue
+        if c['tipo'] == 'informativo' and importe < 0:
+            # Subsidio aplicado en negativo = reversa del subsidio del mes: va como el par P105/D103 (abajo).
+            continue
         exento = r2(exento) if c['tipo'] == 'percepcion' else 0.0
         gravado = r2(importe - exento) if c['tipo'] == 'percepcion' else 0.0
         renglones.append({
@@ -193,6 +211,15 @@ def conceptos_de_recibo(lineas, conceptos):
             'especie': False,
             'secuencia': 9999,
         })
+    reversa = r2(-((lineas.get(AJUSTE_SUBSIDIO['codigo']) or {}).get('total') or 0.0))
+    if reversa >= 0.005:
+        for tipo in ('percepcion', 'deduccion'):
+            clave, nombre, sat = AJUSTE_SUBSIDIO[tipo]
+            renglones.append({
+                'llave': llave_concepto(clave, nombre), 'clave': clave, 'nombre': nombre, 'tipo': tipo,
+                'sat': sat, 'importe': reversa, 'gravado': 0.0, 'exento': 0.0, 'especie': False,
+                'secuencia': 9998,
+            })
     renglones.sort(key=lambda r: (_ORDEN_TIPO[r['tipo']],) + clave_orden(r['clave'], r['nombre']))
     return renglones
 

@@ -340,3 +340,22 @@ def test_periodo_con_las_dos_nominas_no_junta_la_p015():
     otras = {f['clave']: f['importe'] for f in res['percepciones'] if f['nombre'] == 'OTRAS PERCEPCIONES'}
     assert otras == {'P017': 1745.31, 'P021': 669.35}
     assert rc.llave_concepto('P015', 'PREMIOS DE ASISTENCIA') in {f['llave'] for f in res['percepciones']}
+
+
+def test_reversa_del_subsidio_como_noi():
+    """Semana 49 (lote 139), S-12 YOVANI LOPEZ LOZANO, recibo 5734: Odoo revierte 123.34 de subsidio (SUBSIDY
+    negativo). NOI: D001 ISR 291.34 y el par P105 ISR AJUSTADO POR SUBSIDIO / D103 AJUSTE AL SUBSIDIO CAUSADO por
+    123.34. Aquí sólo sueldo, ISR y subsidio del recibo (el neto real, 2,461.95, cuadra con NOI)."""
+    lineas = _lineas(BASIC=2898.98, ISR=-168.0, SUBSIDY=-123.34, NET=2607.64)
+    p = _por_clave(rc.conceptos_de_recibo(lineas, _catalogo('semanal')))
+    assert p['D001']['importe'] == 291.34
+    assert (p['P105']['importe'], p['P105']['sat'], p['P105']['gravado'], p['P105']['exento']) == (123.34, '007', 0, 0)
+    assert (p['D103']['importe'], p['D103']['sat'], p['D103']['nombre']) == (123.34, '107', 'AJUSTE AL SUBSIDIO CAUSADO')
+    assert 'D111' not in p
+    t = rc.totales_de_recibo(list(p.values()), 2607.64)
+    assert (t['percepciones'], t['deducciones'], t['diferencia']) == (3022.32, 414.68, 0)
+
+
+def test_subsidio_aplicado_sin_ajuste():
+    p = _por_clave(rc.conceptos_de_recibo(EDDI, _catalogo()))
+    assert 'P105' not in p and 'D103' not in p and p['D111']['importe'] == 123.34
