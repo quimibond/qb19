@@ -2196,6 +2196,15 @@ class TestInspeccionEstacion(TransactionCase):
         wiz.action_confirmar()
         self.assertTrue(r1.liberado_lab)
         self.assertFalse(r2.liberado_lab)
+        # 3.32.0: con liberación parcial, Empaque ve el rollo liberado (CLASIFICAR disponible) y el seguimiento cuenta 1 de 2.
+        self.assertTrue(orden_m.clasificacion_disponible)
+        self.assertEqual((orden_m.liberacion_pq_total, orden_m.liberacion_liberados, orden_m.liberacion_por_liberar,
+                          orden_m.liberacion_estado), (2, 1, 1, 'parcial'))
+        self.assertIn(orden_m, self.env['mrp.production']._ordenes_en_liberacion())
+        accion = self.env['mrp.production'].action_lista_ordenes_liberacion()
+        self.assertIn(orden_m.id, accion['domain'][0][2])
+        registro = self.env['mrp.rollo.final'].search([('liberado_lab', '=', True), ('production_m_id', '=', orden_m.id)])
+        self.assertEqual(registro, r1)
         self.assertFalse(orden_m.liberada_lab, 'Falta un rollo: la orden no queda liberada')
         self.assertTrue(orden_m.liberacion_lab_pendiente)
         with self.assertRaisesRegex(UserError, 'pendiente de liberar'):

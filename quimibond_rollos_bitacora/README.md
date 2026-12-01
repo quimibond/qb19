@@ -717,3 +717,23 @@ botón de Rama.
   tramo pendiente.
 - Vista de JUNTAR TRAMOS: «Lleva tara (tubo o empaque)» ahora tiene etiqueta y está junto a la tara y el peso.
 - Pruebas: `test_83b` (ampliada) y `test_83e`.
+
+## 3.32.0 (liberación parcial en Empaque y seguimiento de liberaciones, 1-dic-2026)
+
+Prueba del piloto: con una liberación parcial, el rollo liberado no aparecía en Empaque para clasificar y no había dónde ver el
+avance ni lo ya liberado.
+
+- **Corrección:** el botón CLASIFICAR de la operación de Clasificación final se ocultaba mientras la orden tuviera algún rollo
+  PQ sin liberar (`liberacion_pendiente`), aunque otros ya estuvieran liberados. Ahora usa `clasificacion_disponible`: se muestra
+  si hay al menos un rollo que Empaque pueda clasificar (de otra calidad que PQ, o PQ ya liberado por laboratorio). La
+  validación en Python (3.31.0) no cambia. La columna «Pend. liberación lab» sigue indicando que falta algo.
+- **Seguimiento** (`mrp.production`): `liberacion_pq_total`, `liberacion_liberados`, `liberacion_por_liberar` y `liberacion_estado`
+  (Sin liberar / Parcial / Liberada). Lista «Órdenes en liberación» (`action_lista_ordenes_liberacion`, vista de prioridad 99 para
+  no sustituir la lista general): órdenes en metros abiertas con rollos PQ, con el botón LIBERAR.
+- **Registro de liberaciones realizadas:** acción «Liberaciones realizadas» sobre `mrp.rollo.final` con `liberado_lab`: fecha, rollo,
+  orden en metros y en kg, calidad de Inspección y de laboratorio, defectos, causa, metros, kg y quién liberó. Filtros (cambió de
+  calidad, hoy, 7 días), agrupación (orden, laboratorista, calidad, día) y exportación nativa. Sin modelo nuevo: sale del propio
+  rollo final.
+- Los menús están en `quimibond_hojas_calidad` 3.2.4: Calidad → Laboratorio tela acabada → «Órdenes en liberación» y «Liberaciones
+  realizadas».
+- Prueba: `test_83d` ampliada.

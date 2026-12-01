@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- 3.32.0 (prueba del piloto, 2026-12-01): seguimiento de la liberación de laboratorio. Prioridad 99: solo las pide la acción
+         de Calidad; no sustituyen las listas generales de Órdenes de fabricación ni de Rollos finales. -->
+    <record id="mrp_production_liberacion_list" model="ir.ui.view">
+        <field name="name">mrp.production.liberacion.list</field>
+        <field name="model">mrp.production</field>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <list string="Órdenes en liberación" create="0" delete="0" edit="0"
+                  decoration-success="liberacion_estado == 'liberada'"
+                  decoration-warning="liberacion_estado == 'parcial'">
+                <field name="liberacion_lab_pendiente" column_invisible="1"/>
+                <field name="name" string="Orden en metros"/>
+                <field name="product_id"/>
+                <field name="liberacion_pq_total" sum="Total"/>
+                <field name="liberacion_liberados" sum="Total"/>
+                <field name="liberacion_por_liberar" sum="Total"/>
+                <field name="liberacion_estado" widget="badge"/>
+                <field name="liberada_lab_operador" string="Liberó (última)" optional="show"/>
+                <field name="liberada_lab_fecha" string="Liberada el" optional="hide"/>
+                <field name="state" widget="badge" optional="hide"/>
+                <button name="action_liberar_empaque" type="object" string="LIBERAR" class="btn-primary"
+                        icon="fa-check" invisible="not liberacion_lab_pendiente"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="action_lista_ordenes_liberacion" model="ir.actions.server">
+        <field name="name">Órdenes en liberación</field>
+        <field name="model_id" ref="mrp.model_mrp_production"/>
+        <field name="state">code</field>
+        <field name="code">action = model.action_lista_ordenes_liberacion()</field>
+    </record>
+
+    <!-- Registro de liberaciones realizadas: un renglón por rollo liberado. -->
+    <record id="mrp_rollo_final_liberaciones_list" model="ir.ui.view">
+        <field name="name">mrp.rollo.final.liberaciones.list</field>
+        <field name="model">mrp.rollo.final</field>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <list string="Liberaciones realizadas" create="0" delete="0" edit="0" default_order="fecha_lab desc, id desc"
+                  decoration-warning="clasificacion_lab and clasificacion_lab != clasificacion">
+                <field name="fecha_lab" string="Liberado el"/>
+                <field name="name" string="Rollo"/>
+                <field name="production_m_id" string="Orden en metros"/>
+                <field name="production_id" string="Orden en kg" optional="show"/>
+                <field name="clasificacion" string="Calidad en Inspección"/>
+                <field name="clasificacion_lab" string="Calidad de laboratorio"/>
+                <field name="defecto_lab_ids" widget="many2many_tags" string="Defectos (laboratorio)"/>
+                <field name="motivo_lab" string="Causa del cambio" optional="show"/>
+                <field name="metros" sum="Total m"/>
+                <field name="kg_neto" sum="Total kg" optional="show"/>
+                <field name="operador_lab" string="Liberó"/>
+                <field name="estado" widget="badge" optional="show"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="mrp_rollo_final_liberaciones_search" model="ir.ui.view">
+        <field name="name">mrp.rollo.final.liberaciones.search</field>
+        <field name="model">mrp.rollo.final</field>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <search string="Liberaciones realizadas">
+                <field name="name" string="Rollo"/>
+                <field name="production_m_id" string="Orden en metros"/>
+                <field name="production_id" string="Orden en kg"/>
+                <field name="operador_lab" string="Liberó"/>
+                <filter name="cambio_calidad" string="Cambió de calidad"
+                        domain="[('clasificacion_lab', '!=', False), ('clasificacion_lab', '!=', 'PQ')]"/>
+                <filter name="sin_cambio" string="Liberados como PQ" domain="[('clasificacion_lab', '=', 'PQ')]"/>
+                <separator/>
+                <filter name="hoy" string="Hoy" domain="[('fecha_lab', '&gt;=', context_today().strftime('%Y-%m-%d 00:00:00'))]"/>
+                <filter name="semana" string="Últimos 7 días"
+                        domain="[('fecha_lab', '&gt;=', (context_today() - datetime.timedelta(days=7)).strftime('%Y-%m-%d 00:00:00'))]"/>
+                <group>
+                    <filter name="g_orden" string="Orden en metros" context="{'group_by': 'production_m_id'}"/>
+                    <filter name="g_liberó" string="Liberó" context="{'group_by': 'operador_lab'}"/>
+                    <filter name="g_calidad" string="Calidad de laboratorio" context="{'group_by': 'clasificacion_lab'}"/>
+                    <filter name="g_dia" string="Día" context="{'group_by': 'fecha_lab:day'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_mrp_rollo_final_liberaciones" model="ir.actions.act_window">
+        <field name="name">Liberaciones realizadas</field>
+        <field name="res_model">mrp.rollo.final</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('liberado_lab', '=', True)]</field>
+        <field name="search_view_id" ref="mrp_rollo_final_liberaciones_search"/>
+        <field name="context">{'create': False, 'edit': False, 'delete': False}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Todavía no hay rollos liberados</p>
+            <p>Cada rollo que laboratorio libera con «Liberar para Empaque» queda aquí con quién lo liberó, cuándo y la calidad final.</p>
+        </field>
+    </record>
+    <record id="action_mrp_rollo_final_liberaciones_list" model="ir.actions.act_window.view">
+        <field name="sequence">1</field>
+        <field name="view_mode">list</field>
+        <field name="view_id" ref="mrp_rollo_final_liberaciones_list"/>
+        <field name="act_window_id" ref="action_mrp_rollo_final_liberaciones"/>
+    </record>
+</odoo>
