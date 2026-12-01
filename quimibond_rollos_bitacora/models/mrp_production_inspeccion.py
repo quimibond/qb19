@@ -359,7 +359,15 @@ class MrpProductionInspeccion(models.Model):
         misma lógica de 3.2.0. Un baño por orden en metros (programación 1.8.0)."""
         for orden_m in self:
             finales = orden_m.rollo_final_m_ids.filtered(lambda r: r.estado in ESTADOS_SIN_REGISTRAR)
-            banos = finales.production_id
+            # 3.31.0 (junta del piloto): los PQ que laboratorio aún no libera no entran al inventario; pasan a una orden en
+            # metros pendiente y la orden registra solo los liberados.
+            por_liberar = finales & orden_m._rollos_pq_por_revisar()
+            finales -= por_liberar
+            if por_liberar and not finales:
+                raise UserError(_(
+                    'Ningún rollo de %(m)s está liberado: laboratorio debe liberar al menos un rollo con «LIBERAR PARA '
+                    'EMPAQUE» (pendientes: %(r)s).', m=orden_m.name, r=', '.join(por_liberar.mapped('name')[:10])))
+            banos = (finales | por_liberar).production_id
             if len(banos) != 1:
                 raise UserError(_(
                     'La orden en metros %(m)s recibe rollos de %(n)s baños (%(b)s). Con Clasificación final en Empaque cada '
@@ -378,7 +386,11 @@ class MrpProductionInspeccion(models.Model):
                                   b=banos.name, m=orden_m.name))
             registrar = banos.with_context(qb_insp_desde_empaque=True)
             if finales.filtered(lambda r: r.clasificacion_registro in CALIDADES_EN_METROS):
-                registrar._insp_registrar_metros()
+                registrar._insp_registrar_metros(finales=finales, por_liberar=por_liberar)
+            elif por_liberar:
+                raise UserError(_(
+                    'Para cerrar %(m)s con rollos por liberar, al menos un rollo liberado debe ser de primera, FE o '
+                    'Segunda.', m=orden_m.name))
             else:
                 registrar._insp_registrar_saldos()
         return True
@@ -665,14 +677,18 @@ class MrpProductionInspeccion(models.Model):
         nueva.message_post(body=mensaje)
         return nueva
 
-    def _insp_registrar_metros(self):
+    def _insp_registrar_metros(self, finales=None, por_liberar=None):
         """Registra en la orden en metros los rollos finales del baño (§4.5). ``self`` es la orden en kg ya cerrada.
 
         3.3.0: si otros baños siguen abasteciendo la misma orden en metros (la programación dividió la orden en kg), este
         baño produce solo sus metros y la orden en metros deja pendiente (backorder nativo) lo planeado de esos baños; el
         último baño la cierra con sus metros reales, sin pendiente (D7)."""
         self.ensure_one()
-        finales = self.rollo_final_kg_ids.filtered(lambda r: r.estado in ESTADOS_SIN_REGISTRAR)
+        if finales is None:
+            finales = self.rollo_final_kg_ids.filtered(lambda r: r.estado in ESTADOS_SIN_REGISTRAR)
+        # Los rollos que llegan de la orden en metros traen su entorno: se pasan al de esta orden (contexto del cierre).
+        finales = self.env['mrp.rollo.final'].browse(finales.ids)
+        por_liberar = self.env['mrp.rollo.final'].browse(por_liberar.ids if por_liberar else [])
         if not finales:
             return
         orden_m = self._insp_orden_metros() or finales.production_m_id.filtered(
@@ -709,6 +725,9 @@ class MrpProductionInspeccion(models.Model):
         #    metros más lo planeado de los otros, que queda de pendiente.
         otros = self._insp_otros_banos(orden_m)
         pendiente_m = 0.0
+        # 3.31.0: lo que laboratorio aún no libera de este baño (sus metros y kg) también queda de pendiente.
+        kg_por_liberar = sum(por_liberar.mapped('kg_neto'))
+        m_por_liberar = sum(por_liberar.mapped('metros_registro'))
         if otros:
             kg_por_m = orden_m._insp_kg_por_metro(raw)
             kg_otros = sum(otros.mapped('product_qty'))
@@ -718,8 +737,9 @@ class MrpProductionInspeccion(models.Model):
             elif kg_este:
                 pendiente_m = kg_otros * total_m / kg_este
             pendiente_m = uom_m.round(pendiente_m)
-            if float_is_zero(pendiente_m, precision_rounding=uom_m.rounding):
-                pendiente_m = uom_m.rounding
+        pendiente_m = uom_m.round(pendiente_m + m_por_liberar)
+        if (otros or por_liberar) and float_is_zero(pendiente_m, precision_rounding=uom_m.rounding):
+            pendiente_m = uom_m.rounding
         cantidad = total_m + pendiente_m
         orden_m.write({'product_qty': cantidad, 'qty_producing': total_m, 'consumption': 'flexible'})
 
@@ -729,7 +749,7 @@ class MrpProductionInspeccion(models.Model):
         (raw.move_line_ids - raw.move_line_ids.filtered(lambda ml: ml.lot_id in lotes_consumo)).unlink()
         # Demanda: lo que consume este baño, más lo planeado de los otros cuando los hay (Odoo pasa al pendiente la parte
         # proporcional).
-        kg_demanda = kg_consumo + (sum(otros.mapped('product_qty')) if otros else 0.0)
+        kg_demanda = kg_consumo + kg_por_liberar + (sum(otros.mapped('product_qty')) if otros else 0.0)
         # 3.6.2: sin abastecer. La demanda solo se iguala a lo pesado; los baños que la cubren ya existen. Sin
         # no_procurement, cuando el último baño pesa más que la parte que Odoo le dejó al pendiente, Odoo abastecía la
         # diferencia con una orden en kg nueva (ronda 12 en main, TL/OP-KG/00066).
@@ -771,7 +791,7 @@ class MrpProductionInspeccion(models.Model):
         # 5. Se repite el consumo (escribir qty_producing reescala líneas del core) y se cierra; con otros baños, con
         #    pendiente nativo para lo que falta.
         orden_m._clasif_asegurar_consumo(consumos)
-        if otros:
+        if otros or por_liberar:
             orden_cierre = orden_m.with_context(skip_backorder=True, mo_ids_to_backorder=orden_m.ids)
         else:
             orden_cierre = orden_m
@@ -790,19 +810,24 @@ class MrpProductionInspeccion(models.Model):
                          total_m, precision_rounding=uom_m.rounding):
             raise UserError(_('La orden en metros %s no registró los metros de los rollos finales.', orden_m.name))
         pendiente = self.env['mrp.production']
-        if otros:
+        if otros or por_liberar:
             pendiente = orden_m.production_group_id.production_ids.filtered(
                 lambda p: p.state not in ('done', 'cancel') and p != orden_m)
             if not pendiente:
                 raise UserError(_('La orden en metros %s no dejó pendiente para los baños %s.',
-                                  orden_m.name, ', '.join(otros.mapped('name'))))
+                                  orden_m.name, ', '.join((otros | self).mapped('name'))))
+            if por_liberar:
+                por_liberar.write({'production_m_id': pendiente[:1].id})
+                pendiente[:1].message_post(body=_(
+                    'Orden en metros parcial: recibe los rollos que laboratorio aún no libera de %(m)s: %(r)s.',
+                    m=orden_m.name, r=', '.join(por_liberar.mapped('name'))))
             # El pendiente hereda en proporción la demanda de los saldos de este baño: los saldos no se planean.
             saldos_prod = Final._productos_saldo()
             pendiente._insp_limpiar_saldos(pendiente.move_finished_ids.filtered(lambda m: m.product_id in saldos_prod))
         self.message_post(body=_(
             'Baño cerrado: %(n)s rollos finales registrados en %(m)s (%(mts).2f m de primera, FE y Segunda; %(kg).2f kg '
             'de desperdicio).%(p)s', n=len(finales), m=orden_m.name, mts=total_m, kg=sum(saldos.mapped('kg_registro')),
-            p=(_(' Queda pendiente %s para los baños %s.', pendiente[:1].name, ', '.join(otros.mapped('name')))
+            p=(_(' Queda pendiente %s para %s.', pendiente[:1].name, ', '.join((otros | self).mapped('name')))
                if pendiente else '')))
 
     def _insp_kg_por_metro(self, raw):

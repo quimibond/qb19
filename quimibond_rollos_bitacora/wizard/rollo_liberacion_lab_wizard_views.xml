@@ -23,6 +23,7 @@
                         </group>
                         <field name="linea_ids" nolabel="1" readonly="not empleado_ok">
                             <list editable="bottom" create="0" delete="0">
+                                <field name="liberar"/>
                                 <field name="rollo_id" force_save="1"/>
                                 <field name="clasificacion_insp"/>
                                 <field name="metros"/>
@@ -35,7 +36,8 @@
                         </field>
                         <div class="alert alert-info" role="status">
                             Al liberar confirmas que laboratorio revisó los rollos PQ de esta orden en el libro de
-                            Inspección y registras la calidad final de cada uno. Si cambia a FE o Segunda, captura los
+                            Inspección y registras la calidad final de cada uno. Puedes liberar rollo por rollo: desmarca los que
+                            todavía no revisas y quedan pendientes para otra liberación. Si cambia a FE o Segunda, captura los
                             defectos y la causa. Empaque la verá ya capturada.
                         </div>
                     </div>

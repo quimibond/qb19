@@ -135,6 +135,10 @@ class MrpRolloFinal(models.Model):
         'calidad.defecto.tela', 'mrp_rollo_final_defecto_lab_rel', 'final_id', 'defecto_id',
         'Defectos (laboratorio)', readonly=True, copy=False)
     motivo_lab = fields.Char('Causa del cambio (laboratorio)', readonly=True, copy=False)
+    liberado_lab = fields.Boolean(
+        'Liberado por laboratorio', readonly=True, copy=False, index=True,
+        help='3.31.0 (junta del piloto 26-nov-2026): laboratorio libera los rollos PQ de uno en uno; Empaque solo '
+             'clasifica y la orden en metros solo registra los rollos liberados.')
     operador_lab = fields.Char('Liberó (laboratorio)', readonly=True, copy=False)
     fecha_lab = fields.Datetime('Liberado por laboratorio el', readonly=True, copy=False)
     exceso_rama_kg = fields.Float(

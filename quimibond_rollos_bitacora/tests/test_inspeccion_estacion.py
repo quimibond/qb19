@@ -2146,6 +2146,53 @@ class TestInspeccionEstacion(TransactionCase):
                 self.assertTrue(rollo.lot_id.siglas_defectos_rollo)
         self.assertAlmostEqual(self._cantidad(self.prod_m, liberacion), 560.0 + 450.0 + 20.0 + 0.0, delta=5.0)
 
+    def test_83d_cierre_parcial_de_la_orden_en_metros_con_rollos_por_liberar(self):
+        """3.31.0 (junta del piloto): laboratorio libera rollo por rollo; la orden en metros cierra con los liberados
+        (entran al inventario) y deja una orden en metros parcial con los que faltan por liberar."""
+        orden_m, orden_kg, wo, rollos = self._bano((50.0, 40.0))
+        self._inspeccionar(orden_kg, wo, rollos[0], 50.6, 585.0)
+        self._inspeccionar(orden_kg, wo, rollos[1], 40.6, 470.0)
+        orden_kg.button_mark_done()
+        r1, r2 = orden_kg.rollo_final_kg_ids.sorted('secuencia')
+        self.assertEqual(orden_m.liberacion_lab_pendiente, True)
+        # Sin liberar nada, ni se clasifica ni se cierra.
+        with self.assertRaisesRegex(UserError, 'Ningún rollo|por revisar|pendiente de liberar'):
+            self._clasificar_en_empaque_sin_lab(orden_m, r1)
+        wiz = self.env['rollo.liberacion.lab.wizard'].create({'production_id': orden_m.id, 'empleado_numero': '1'})
+        wiz.linea_ids.filtered(lambda l: l.rollo_id == r2).liberar = False
+        wiz.action_confirmar()
+        self.assertTrue(r1.liberado_lab)
+        self.assertFalse(r2.liberado_lab)
+        self.assertFalse(orden_m.liberada_lab, 'Falta un rollo: la orden no queda liberada')
+        self.assertTrue(orden_m.liberacion_lab_pendiente)
+        with self.assertRaisesRegex(UserError, 'pendiente de liberar'):
+            self._clasificar_en_empaque_sin_lab(orden_m, r2)
+        self._clasificar_en_empaque_sin_lab(orden_m, r1)
+        orden_m.button_mark_done()
+        self.assertEqual(orden_m.state, 'done')
+        self.assertEqual((r1.estado, r2.estado), ('registrado', 'inspeccionado'))
+        self.assertAlmostEqual(self._cantidad(self.prod_m, self.ubic['PQ'], r1.lot_id.name), 585.0)
+        parcial = r2.production_m_id
+        self.assertNotEqual(parcial, orden_m)
+        self.assertNotIn(parcial.state, ('done', 'cancel'))
+        self.assertAlmostEqual(parcial.product_qty, 470.0)
+        self.assertTrue(parcial.liberacion_lab_pendiente)
+        self.assertEqual(parcial._rollos_pq_por_revisar(), r2)
+        # La orden parcial se libera, se clasifica y se cierra con el rollo que faltaba.
+        self.env['rollo.liberacion.lab.wizard'].create({'production_id': parcial.id, 'empleado_numero': '1'}).action_confirmar()
+        self.assertTrue(parcial.liberada_lab)
+        self._clasificar_en_empaque_sin_lab(parcial, r2)
+        parcial.button_mark_done()
+        self.assertEqual((parcial.state, r2.estado), ('done', 'registrado'))
+        self.assertAlmostEqual(self._cantidad(self.prod_m, self.ubic['PQ'], r2.lot_id.name), 470.0)
+
+    def _clasificar_en_empaque_sin_lab(self, orden_m, rollo):
+        """Como _clasificar_en_empaque pero sin liberar antes a laboratorio (la liberación se hace a mano)."""
+        wiz = self.env['rollo.empaque.clasificacion.wizard'].create({
+            'production_id': orden_m.id, 'empleado_numero': '1', 'codigo': rollo.name,
+            'weighing_mode': 'manual', 'motivo_manual': 'Prueba sin báscula'})
+        return wiz.action_confirmar()
+
     def test_84_tramo_validaciones(self):
         orden_m, orden_kg, wo, rollos = self._bano((10.0, 20.0))
         sin_pesar = self._estacion(orden_kg, wo, rollos[0], 0.0)

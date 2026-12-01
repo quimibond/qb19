@@ -656,3 +656,15 @@ mediciones de Rama.
 - Interruptor: Ajustes → "Ingreso a Liberación" (`quimibond_rollos_bitacora.ingreso_liberacion`, por defecto activo).
   Apagado se regresa al flujo anterior.
 - Migración: llena clasificación y siglas en los lotes de rollos ya existentes.
+
+## Liberación parcial y cierre parcial de la orden en metros (3.31.0, junta del piloto 26-nov-2026)
+
+- **Liberar para Empaque rollo por rollo:** cada renglón tiene la casilla «Liberar»; solo los marcados se liberan
+  (`liberado_lab`). La orden queda «liberada» cuando ya no le falta ningún rollo PQ por revisar; mientras tanto el chatter
+  anota la liberación parcial.
+- **Empaque** solo clasifica los rollos liberados (y los que no son PQ); un rollo PQ sin liberar se rechaza.
+- **Cerrar la orden en metros con rollos por liberar:** entran al inventario los rollos liberados y clasificados; los PQ
+  que faltan pasan a una **orden en metros parcial** (pendiente nativo, `-002`) con sus metros y kg, y solo ellos
+  aparecen en Calidad para liberar y en la orden parcial para clasificar. Sin ningún rollo liberado no se puede cerrar.
+- Migración: los rollos de órdenes ya liberadas quedan como liberados.
+- `quimibond_hojas_calidad` 3.2.0: Registro Rama y Revisión tela acabada son listas de órdenes abiertas con botón «ABRIR LIBRO».

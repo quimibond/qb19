@@ -42,7 +42,7 @@ class RolloLiberacionLabWizard(models.TransientModel):
         for wiz in self:
             rollos = wiz.production_id.sudo()._rollos_pq_por_revisar() if wiz.production_id else self.env['mrp.rollo.final']
             wiz.linea_ids = [Command.clear()] + [
-                Command.create({'rollo_id': r.id, 'clasificacion': 'PQ'}) for r in rollos]
+                Command.create({'rollo_id': r.id, 'clasificacion': 'PQ', 'liberar': True}) for r in rollos]
 
     @api.depends('empleado_numero')
     def _compute_empleado_nombre(self):
@@ -82,14 +82,17 @@ class RolloLiberacionLabWizard(models.TransientModel):
         if set(self.linea_ids.rollo_id.ids) != set(pendientes.ids):
             raise UserError(_('Los rollos por revisar de %s cambiaron desde que abriste la pantalla. Ciérrala y vuelve '
                               'a abrirla.', orden.name))
-        for linea in self.linea_ids:
+        lineas = self.linea_ids.filtered('liberar')
+        if not lineas:
+            raise UserError(_('Marca al menos un rollo para liberar.'))
+        for linea in lineas:
             linea._validar()
         empleado = self.env['hr.employee'].sudo()._qb_operador_requerido(self.empleado_numero, 'calidad_liberar')
         self._validar_puesto(empleado)
         operador = ' - '.join(filter(None, [self.empleado_numero, empleado.name if empleado else False]))
         ahora = fields.Datetime.now()
         cambios = []
-        for linea in self.linea_ids:
+        for linea in lineas:
             rollo = linea.rollo_id.sudo()
             cambia = linea.clasificacion != 'PQ'
             rollo.write({
@@ -98,18 +101,25 @@ class RolloLiberacionLabWizard(models.TransientModel):
                 'motivo_lab': (linea.motivo or '').strip() if cambia else False,
                 'operador_lab': operador,
                 'fecha_lab': ahora,
+                'liberado_lab': True,
             })
             if cambia:
                 cambios.append(_('%(r)s: PQ → %(c)s (%(d)s). Causa: %(m)s', r=rollo.name,
                                  c=dict(CLASIFICACIONES).get(linea.clasificacion),
                                  d=', '.join(linea.defecto_ids.mapped('clave')), m=linea.motivo))
-        orden.write({
-            'liberada_lab': True,
-            'liberada_lab_operador': operador,
-            'liberada_lab_fecha': ahora,
-        })
-        cuerpo = _('Orden liberada para Empaque por laboratorio (%(p)s). Rollos PQ revisados: %(r)s.',
-                   p=operador, r=self.rollos_pq)
+        faltan = orden._rollos_pq_por_revisar()
+        if not faltan:
+            orden.write({
+                'liberada_lab': True,
+                'liberada_lab_operador': operador,
+                'liberada_lab_fecha': ahora,
+            })
+            cuerpo = _('Orden liberada para Empaque por laboratorio (%(p)s). Rollos PQ liberados: %(r)s.',
+                       p=operador, r=', '.join(lineas.rollo_id.mapped('name')))
+        else:
+            cuerpo = _('Liberación parcial por laboratorio (%(p)s). Rollos liberados para Empaque: %(r)s. Por liberar: '
+                       '%(f)s.', p=operador, r=', '.join(lineas.rollo_id.mapped('name')),
+                       f=', '.join(faltan.mapped('name')))
         if cambios:
             cuerpo = Markup('%s<br/>%s<br/>%s') % (cuerpo, _('Cambios de calidad:'), Markup('<br/>').join(cambios))
         orden.message_post(body=cuerpo)
@@ -130,6 +140,8 @@ class RolloLiberacionLabLinea(models.TransientModel):
     defecto_ids = fields.Many2many('calidad.defecto.tela', 'rollo_liberacion_lab_linea_defecto_rel', 'linea_id',
                                    'defecto_id', 'Defectos', domain="[('tipo_tela', '=', 'tejido_acabado')]")
     motivo = fields.Char('Causa del cambio')
+    liberar = fields.Boolean('Liberar', default=True,
+                             help='Desmárcalo para dejar el rollo pendiente: se libera en otra ocasión.')
 
     def _validar(self):
         self.ensure_one()
