@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Quimibond - Flujo de efectivo a 13 semanas',
-    'version': '19.0.1.1.0',
+    'version': '19.0.1.2.0',
     'license': 'LGPL-3',
     'category': 'Accounting/Accounting',
     'summary': 'Proyección semanal de caja (método directo) en Contabilidad → Reportes: caja, cobranza y '
@@ -36,6 +36,7 @@ Los supuestos viven en Contabilidad → Configuración → Flujo a 13 semanas.
         'security/ir.model.access.csv',
         'data/account_report_data.xml',
         'views/flujo_config_views.xml',
+        'views/programa_pagos_views.xml',
         'data/ir_cron_data.xml',
     ],
     'installable': True,

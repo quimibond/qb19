@@ -36,6 +36,11 @@
                             <field name="atraso_proveedores"/>
                             <field name="semanas_reparto_proveedores"/>
                         </group>
+                        <group string="Programación de pagos">
+                            <field name="dia_pago"/>
+                            <field name="aprobador_ids" widget="many2many_tags"/>
+                            <field name="partner_prioridad_ids" widget="many2many_tags"/>
+                        </group>
                         <group string="Ventas y compras sin documento">
                             <field name="fuente_ventas"/>
                             <field name="meses_ventas" invisible="fuente_ventas != 'historial'"/>
@@ -124,7 +129,7 @@
         <field name="code">action = model.action_abrir()</field>
     </record>
 
-    <!-- Fecha esperada en la factura -->
+    <!-- Fecha programada en la factura -->
     <record id="view_move_form_qb_flujo" model="ir.ui.view">
         <field name="name">account.move.form.qb_flujo</field>
         <field name="model">account.move</field>
@@ -133,6 +138,10 @@
             <xpath expr="//div[@name='due_date']" position="after">
                 <field name="qb_fecha_flujo"
                        invisible="move_type not in ('out_invoice', 'out_refund', 'in_invoice', 'in_refund')"/>
+                <field name="qb_programa_estado" readonly="1"
+                       invisible="not qb_programa_estado"/>
+                <field name="qb_programa_motivo" readonly="1"
+                       invisible="not qb_programa_motivo"/>
             </xpath>
         </field>
     </record>

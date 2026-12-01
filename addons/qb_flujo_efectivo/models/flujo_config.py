@@ -68,7 +68,7 @@ class QbFlujoConfig(models.Model):
     atraso_clientes = fields.Boolean(
         string='Mover la cobranza con el atraso de cada cliente', default=True,
         help='Fecha esperada = vencimiento + el atraso promedio del cliente (ponderado por importe). '
-             'La «Fecha esperada en el flujo» de la factura, si se captura, gana siempre.')
+             'La «Fecha programada» de la factura, si se captura, gana siempre.')
     atraso_proveedores = fields.Boolean(
         string='Mover los pagos con el atraso de cada proveedor', default=False,
         help='Igual que en clientes, con lo que Quimibond ha tardado en pagarle a cada proveedor.')
@@ -97,7 +97,19 @@ class QbFlujoConfig(models.Model):
     meses_proporcion = fields.Integer(string='Meses para la proporción de compras', default=6)
     saldo_minimo = fields.Monetary(
         string='Saldo mínimo de caja', currency_field='currency_id',
-        help='El reporte marca las semanas cuyo saldo final queda por debajo.')
+        help='El reporte marca las semanas cuyo saldo final queda por debajo. «Proponer fechas de pago» no '
+             'programa una factura que lo rompa en esa semana o en las siguientes.')
+    # Programación de pagos
+    aprobador_ids = fields.Many2many(
+        'res.users', 'qb_flujo_config_aprobador_rel', 'config_id', 'user_id', string='Aprueban los pagos',
+        help='Quién puede aprobar la programación de pagos. Vacío: los administradores de Contabilidad.')
+    partner_prioridad_ids = fields.Many2many(
+        'res.partner', 'qb_flujo_config_partner_prioridad_rel', 'config_id', 'partner_id',
+        string='Proveedores que se pagan primero',
+        help='Sus facturas vencidas van al frente de la fila de «Proponer fechas de pago» (por ejemplo, la '
+             'póliza de seguro).')
+    dia_pago = fields.Selection(DIAS_SEMANA, string='Día de pago a proveedores', default='4',
+                                help='Día de la semana que «Proponer fechas de pago» pone como fecha programada.')
 
     _company_uniq = models.Constraint('unique(company_id)', 'Ya hay supuestos del flujo para esta empresa.')
 
@@ -219,6 +231,9 @@ class QbFlujoConfig(models.Model):
         traspaso = self.company_id.partner_id | self.env['res.partner'].search(
             ['|', ('name', '=ilike', 'BANCA MIFEL%'), ('name', '=ilike', 'DIVISAS BBVA%')])
         self.partner_traspaso_ids = [fields.Command.link(p.id) for p in traspaso]
+        prioridad = self.env['res.partner'].search([('name', '=ilike', 'EL AGUILA COMPA%IA DE SEGUROS%')])
+        if prioridad:
+            self.partner_prioridad_ids = [fields.Command.link(p.id) for p in prioridad]
         return True
 
 
