@@ -6,6 +6,7 @@ from odoo.exceptions import UserError
 class MrpHojaRevisionWizard(models.TransientModel):
     """Calidad → Revisión tela acabada: pide la orden en metros para identificar el producto y abre su libro de Inspección."""
     _name = 'mrp.hoja.revision.wizard'
+    _inherit = ['rollo.acceso.mixin']
     _description = 'Revisión de tela acabada (libro de Inspección)'
 
     production_domain_ids = fields.Many2many('mrp.production', compute='_compute_production_domain_ids')

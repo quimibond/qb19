@@ -63,3 +63,28 @@ class MrpRolloAcceso(models.Model):
             nombre = dict((c, n) for c, n, _a in CLAVES_ACCESO).get(clave, clave)
             raise UserError(_('%(emp)s no tiene acceso al botón «%(boton)s». Pide a tu responsable que te agregue en '
                               'Configuración.', emp=empleado.sudo().name if empleado else _('Ese número'), boton=nombre))
+
+
+class RolloAccesoMixin(models.AbstractModel):
+    """3.31.2 (prueba del piloto, 2026-12-01): el acceso por botón se valida al teclear el número de empleado, no hasta
+    el final. Antes, quien no estaba en la lista veía todo el formulario y solo recibía el error al registrar.
+
+    Los asistentes que piden «Número de empleado» heredan este mixin y declaran ``clave_acceso``. Con lista de empleados
+    en el botón, un número que no esté en ella recibe el aviso y el campo se limpia (el formulario no se abre). Sin
+    lista no se restringe a nadie. La validación al registrar se conserva, por si el asistente se abre por otra vía."""
+    _name = 'rollo.acceso.mixin'
+    _description = 'Valida el acceso por botón al teclear el número de empleado'
+
+    clave_acceso = None
+
+    @api.onchange('empleado_numero')
+    def _onchange_empleado_numero_acceso(self):
+        for wiz in self:
+            numero = (wiz.empleado_numero or '').strip()
+            if not numero or not wiz.clave_acceso:
+                continue
+            try:
+                self.env['mrp.rollo.acceso']._verificar(wiz.clave_acceso, self.env['hr.employee']._qb_operador(numero))
+            except UserError as error:
+                wiz.empleado_numero = False
+                return {'warning': {'title': _('Sin acceso'), 'message': error.args[0]}}

@@ -7,6 +7,7 @@ class MrpHojaRamaWizard(models.TransientModel):
     """Calidad → Registro Rama: pide la orden en kg y abre el libro de Rama del artículo. Lo hace control de calidad, no
     el operador de Rama (Junta de Calidad, 2026-11-13)."""
     _name = 'mrp.hoja.rama.wizard'
+    _inherit = ['rollo.acceso.mixin']
     _description = 'Registro Rama (libro de Rama)'
 
     production_domain_ids = fields.Many2many('mrp.production', compute='_compute_production_domain_ids')
