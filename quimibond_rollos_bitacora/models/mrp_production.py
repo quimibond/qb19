@@ -60,6 +60,10 @@ class MrpProduction(models.Model):
     desperdicio_fecha = fields.Datetime('Desperdicio pesado el', readonly=True, copy=False)
     desperdicio_manual = fields.Boolean('Desperdicio capturado manualmente', readonly=True, copy=False)
     desperdicio_motivo = fields.Char('Motivo de la captura manual del desperdicio', readonly=True, copy=False)
+    desperdicio_tramos_kg = fields.Float(
+        'Desperdicio de Juntar Tramos (kg)', digits=(12, 3), readonly=True, copy=False,
+        help='3.31.4: kg de los rollos de tramos con calidad Desperdicio. Van al mismo subproducto y lote que el '
+             'desperdicio de Rama, sin contarse en «Desperdicio de Rama» (esos kg ya están en el peso de los rollos).')
     desperdicio_lote_id = fields.Many2one('stock.lot', 'Lote del desperdicio de Rama', readonly=True, copy=False)
     # 3.23.0 (Dirección, 2026-11-22): Rama pesa dos subproductos. DESPERDICIO TEJIDO (los lienzos o tela que se elimina
     # durante el proceso; los campos de arriba) y DESPERDICIO ORILLAS (la orilla de la tela que se retira en la Rama).
@@ -280,7 +284,7 @@ class MrpProduction(models.Model):
         terminado) pasa a la 17 con una transferencia interna. Si ya entró a la 17 (orden pesada antes de 3.18.0) no hace
         nada."""
         Final = self.env['mrp.rollo.final']
-        for orden in self.filtered(lambda o: o.state == 'done' and o.desperdicio_rama_total_kg):
+        for orden in self.filtered(lambda o: o.state == 'done' and (o.desperdicio_rama_total_kg or o.desperdicio_tramos_kg)):
             hecho = orden.move_finished_ids.filtered(
                 lambda m: m.state == 'done' and m.product_id != orden.product_id and m.quantity > 0)
             if not hecho:
@@ -653,9 +657,11 @@ class MrpProduction(models.Model):
         # 3.18.0 (Dirección, 2026-11-10): el subproducto entra a la Ubic. 10 como el terminado y al cerrar la orden una
         # transferencia lo pasa a la 17 (`_traspasar_desperdicio_rama`); antes se forzaba su destino a la 17.
         total = kg + (self[campos['kg']] if tipo == 'orillas' else 0.0)
-        movimiento.with_context(do_not_unreserve=True).write({'product_uom_qty': total})
+        # 3.31.4: el desperdicio de Juntar Tramos ya registrado (mismo subproducto y lote del mes) se suma, no se pierde.
+        extra = self.desperdicio_tramos_kg if tipo == 'tejido' else 0.0
+        movimiento.with_context(do_not_unreserve=True).write({'product_uom_qty': total + extra})
         lineas = movimiento.move_line_ids
-        valores = {'quantity': kg, 'lot_id': lote.id or False}
+        valores = {'quantity': kg + extra, 'lot_id': lote.id or False}
         if tipo == 'orillas':
             # Una línea por bolsa. Sin lote ni línea previa (orden anterior a 3.27.0) la línea vacía se aprovecha.
             vacia = lineas.filtered(lambda ml: not ml.quantity and not ml.lot_id)[:1]
@@ -690,6 +696,55 @@ class MrpProduction(models.Model):
             campos['lote']: lote.id or False,
         })
         return bolsa
+
+    def _tramos_registrar_desperdicio(self, kg):
+        """3.31.4 (prueba del piloto, 2026-12-01): un rollo de Desperdicio de JUNTAR TRAMOS se registra igual que el
+        desperdicio que se pesa con el botón de Rama: los kg entran al movimiento del subproducto DESPERDICIO TEJIDO de la
+        orden en kg, con el lote del mes (``<baño>-<mm-aaaa>``), y al cerrar la orden pasan a la 17 con la transferencia que
+        Almacén valida. Si el lote del mes ya tiene línea (el desperdicio de Rama), se suman los kg. Devuelve
+        ``(producto, lote)``."""
+        self.ensure_one()
+        terminado = self.move_finished_ids.filtered(
+            lambda m: m.product_id == self.product_id and m.state not in ('done', 'cancel'))[:1]
+        if not terminado:
+            raise UserError(_('La orden %s no tiene movimiento del acabado en kg pendiente.', self.name))
+        movimiento = self._insp_movimiento_saldo('DESP', terminado)
+        producto = movimiento.product_id
+        if producto.tracking == 'serial':
+            raise UserError(_('El subproducto %s no puede tener seguimiento por número de serie.',
+                              producto.display_name))
+        lote = self._lote_desperdicio(producto) if producto.tracking == 'lot' else self.env['stock.lot']
+        movimiento.with_context(do_not_unreserve=True).write({
+            'product_uom_qty': producto.uom_id.round(movimiento.product_uom_qty + kg)})
+        linea = movimiento.move_line_ids.filtered(lambda ml: ml.lot_id == lote)[:1] \
+            or movimiento.move_line_ids.filtered(lambda ml: not ml.quantity and not ml.lot_id)[:1]
+        if linea:
+            linea.write({'quantity': linea.quantity + kg, 'lot_id': lote.id or False})
+        else:
+            self.env['stock.move.line'].create({
+                'move_id': movimiento.id, 'product_id': producto.id, 'lot_id': lote.id or False, 'quantity': kg,
+                'location_id': movimiento.location_id.id, 'location_dest_id': movimiento.location_dest_id.id,
+                'production_id': self.id})
+        movimiento.picked = True
+        self.desperdicio_tramos_kg += kg
+        return producto, lote
+
+    def _tramos_revertir_desperdicio(self, rollo):
+        """3.31.4: anular un rollo de Desperdicio de JUNTAR TRAMOS quita sus kg del subproducto (mientras la orden no cierre)."""
+        self.ensure_one()
+        kg = rollo.kg_neto
+        movimiento = self.move_finished_ids.filtered(
+            lambda m: m.product_id == rollo.product_id and m.state not in ('done', 'cancel'))[:1]
+        if movimiento:
+            linea = movimiento.move_line_ids.filtered(lambda ml: ml.lot_id == rollo.lot_id)[:1]
+            if linea:
+                if linea.quantity - kg > 0.0005:
+                    linea.quantity = linea.quantity - kg
+                else:
+                    linea.unlink()
+            movimiento.with_context(do_not_unreserve=True).write({
+                'product_uom_qty': max(movimiento.product_uom_qty - kg, 0.0)})
+        self.desperdicio_tramos_kg = max(self.desperdicio_tramos_kg - kg, 0.0)
 
     # ------------------------------------------------------------ planeación
     def _ordenes_previas(self):
