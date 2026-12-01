@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Quimibond - Taras y Bitácora de Rollos (Tela Acabada)',
-    'version': '19.0.3.28.0',
+    'version': '19.0.3.29.0',
     'category': 'Manufacturing',
     'summary': 'Tabla de taras por producto y operación, bitácora de rollos y pesaje en Rama de la MO en kg',
     'description': """
@@ -61,6 +61,8 @@ Diseño técnico v5.4, §8, §9, §12.1 y §13.
   (<baño>-<mm-aaaa>-B01...) y su etiqueta; el desperdicio de orillas de la orden es la suma.
 * 3.28.0: Juntar Tramos arma varios rollos por baño: se eligen los tramos de cada rollo, cada grupo con su calidad (FE, Segunda
   o Desperdicio, que se registra como DESPERDICIO TEJIDO) y su número de rollo; la tara es opcional («Lleva tara»).
+* 3.29.0: Empaque ya no pesa desperdicio en la Clasificación (se retira el botón PESAR DESPERDICIO y su ventana); lo ya pesado
+  en órdenes anteriores se conserva y se sigue sumando al cerrar. La ficha (2.30.0) deja de poner SALDO TEJIDO D en la lista en metros.
 """,
     'author': 'Jose Sacramento Consolti',
     'license': 'LGPL-3',
@@ -91,7 +93,6 @@ Diseño técnico v5.4, §8, §9, §12.1 y §13.
         'wizard/rollo_desperdicio_rama_wizard_views.xml',
         'wizard/rollo_inspeccion_estacion_wizard_views.xml',
         'wizard/rollo_empaque_clasificacion_wizard_views.xml',
-        'wizard/rollo_empaque_desperdicio_wizard_views.xml',
         'wizard/rollo_liberacion_lab_wizard_views.xml',
         'wizard/rollo_tramo_wizard_views.xml',
         'report/report_etiqueta_rama.xml',

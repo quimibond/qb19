@@ -1510,10 +1510,10 @@ class TestInspeccionEstacion(TransactionCase):
 
     # ------------------------------------------------------------------ 3.13.0: desperdicio de Empaque (A3.3b)
     def _pesar_desperdicio_empaque(self, orden_m, kg, **extra):
-        valores = {'production_id': orden_m.id, 'empleado_numero': '1', 'kg_desperdicio': kg,
-                   'weighing_mode': 'manual', 'motivo_manual': 'Prueba sin báscula'}
-        valores.update(extra)
-        return self.env['rollo.empaque.desperdicio.wizard'].create(valores).action_confirmar()
+        """3.29.0: Empaque ya no pesa desperdicio; esto simula una orden anterior que ya traía su desperdicio de Empaque."""
+        orden_m.write({'desperdicio_empaque_kg': kg, 'desperdicio_empaque_operador': '1',
+                       'desperdicio_empaque_fecha': fields.Datetime.now()})
+        return {'type': 'ir.actions.report'}
 
     def test_65_desperdicio_de_empaque_se_suma_al_de_inspeccion(self):
         """A3.3b: el peso de Empaque se suma al saldo Desperdicio de los rollos que Inspección clasificó como tal."""
@@ -1552,16 +1552,15 @@ class TestInspeccionEstacion(TransactionCase):
         self.assertEqual(orden_m.state, 'cancel')
         self.assertAlmostEqual(self._cantidad(self.saldo_d, self.ubic['DESP']), 19.0)
 
-    def test_68_validaciones_y_repesar_del_desperdicio_de_empaque(self):
-        """A3.3b: sin peso no registra, un nuevo peso sustituye al anterior, solo con el parámetro y la orden abierta."""
-        orden_m, orden_kg, final = self._bano_en_empaque()
-        with self.assertRaisesRegex(UserError, 'peso'):
-            self._pesar_desperdicio_empaque(orden_m, 0.0)
-        self._pesar_desperdicio_empaque(orden_m, 2.0)
-        self._pesar_desperdicio_empaque(orden_m, 2.4)
-        self.assertAlmostEqual(orden_m.desperdicio_empaque_kg, 2.4)
-        self.assertIn('antes 2.000', ' '.join(orden_m.message_ids.mapped('body')))
-        self.assertTrue(orden_m.action_pesar_desperdicio_empaque())
+    def test_68_empaque_ya_no_pesa_desperdicio(self):
+        """3.29.0 (junta del piloto): se retiró el pesaje de desperdicio de Empaque (botón y ventana)."""
+        self.assertNotIn('rollo.empaque.desperdicio.wizard', self.env)
+        self.assertFalse(hasattr(self.env['mrp.production'], 'action_pesar_desperdicio_empaque'))
+        self.assertFalse(hasattr(self.env['mrp.workorder'], 'action_pesar_desperdicio_empaque'))
+        vista = self.env['mrp.workorder'].get_view(
+            self.env.ref('mrp.mrp_production_workorder_tree_editable_view').id, 'list')['arch']
+        self.assertNotIn('action_pesar_desperdicio_empaque', vista)
+        self.assertIn('action_pesar_desperdicio_rama', vista)  # el de Rama sí queda
 
     # ------------------------------------------------------------------ 3.14.0: operación CLASIFICACION (A3.4b)
     def _con_operacion_clasificacion(self):
@@ -1587,11 +1586,6 @@ class TestInspeccionEstacion(TransactionCase):
         accion = wo_c.action_clasificar_rollo()
         self.assertEqual(accion['res_model'], 'rollo.empaque.clasificacion.wizard')
         self.assertEqual(accion['context']['default_workorder_id'], wo_c.id)
-        accion = wo_c.action_pesar_desperdicio_empaque()
-        self.assertEqual(accion['res_model'], 'rollo.empaque.desperdicio.wizard')
-        self.assertEqual(accion['context']['default_workorder_id'], wo_c.id)
-        with self.assertRaisesRegex(UserError, 'no es de Clasificación final'):
-            wo.action_pesar_desperdicio_empaque()
 
     def test_70_la_operacion_no_termina_sin_clasificar_y_la_orden_cierra(self):
         """A3.4b: la operación CLASIFICACION no termina con rollos por clasificar; clasificados, la orden en metros

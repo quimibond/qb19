@@ -60,13 +60,6 @@ class MrpWorkorder(models.Model):
             raise UserError(_('Esta operación no es de Clasificación final.'))
         return self.production_id.with_context(default_workorder_id=self.id).action_liberar_empaque()
 
-    def action_pesar_desperdicio_empaque(self):
-        """3.14.0 (A3.4b): PESAR DESPERDICIO de Empaque desde la operación CLASIFICACION de la orden en metros."""
-        self.ensure_one()
-        if not self.es_clasificacion:
-            raise UserError(_('Esta operación no es de Clasificación final.'))
-        return self.production_id.with_context(default_workorder_id=self.id).action_pesar_desperdicio_empaque()
-
     def _abrir_ventana_operacion(self, es_tipo, modelo, titulo, nombre_operacion):
         """Abre un wizard desde la lista de operaciones (mismo patrón que PESAR en pesaje_rollos_tejido)."""
         self.ensure_one()
