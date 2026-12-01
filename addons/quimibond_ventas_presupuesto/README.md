@@ -21,6 +21,20 @@ propios, sin borrar datos»).
   `_sgi_monthly_close_steps`), cobertura semanal del pronóstico vigente y revaluación
   del S2 (crons `sgi_cron_forecast_coverage` y `sgi_cron_budget_revaluation`).
 
+## Planta y parte del catálogo en el pronóstico (19.0.3.38.0, 2026-11-30)
+
+Jose capturaba a mano dos datos que el sistema ya tenía. **Planta:** al aplicar un release, la línea recibe la
+planta del perfil aunque el perfil también tenga dirección de entrega (FXI Juárez quedaba con dirección y sin
+planta; Shawmut Silao y Saltillo, con solo planta, sí la recibían). Con dirección de entrega, la planta ya no
+distingue líneas: el release, el pegado desde Excel y la carga del forecast encuentran la misma semana con o sin
+planta (`qb.forecast.line._qb_place_domain`), así que las líneas viejas sin planta se reutilizan y no se duplican.
+**Parte del cliente (catálogo):** toda línea nueva o cambiada se liga a `qb.customer.part` por cliente + parte (sin
+espacios ni mayúsculas; primero la de esa dirección de entrega, luego la que vale para todas) o, sin parte, por
+cliente + producto (o su artículo) cuando una sola parte del cliente es ese producto; si hay varias no se adivina.
+El release liga la parte con que convirtió la cantidad. Con parte del catálogo, el texto de la parte es el del
+catálogo. Aplica en releases, captura, pegado y carga de Excel. La migración llena la planta de las líneas de
+release con dirección de entrega y liga las líneas existentes; no cambia cantidades.
+
 ## El mes del pronóstico por fecha de entrega (19.0.3.37.0, 2026-11-26)
 
 Jose revisó diciembre 2026 en producción: las tres entregas de ContiTech del 2-dic (50,000 m, ya con pedido) se
