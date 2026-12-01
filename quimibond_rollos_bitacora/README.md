@@ -470,6 +470,18 @@ que **Odoo asigna el número de baño**:
 - La etiqueta final imprime el número de baño como «Lote de producción» y en el código de barras
   (metros;kg;baño;rollo). La orden se busca por número de baño.
 
+## Juntar Tramos en varios rollos (3.28.0, junta del piloto 26-nov-2026)
+
+- Los tramos de un baño no se juntan por fuerza en un solo rollo: en **JUNTAR TRAMOS** se eligen los tramos de ESTE rollo
+  (por defecto vienen todos los pendientes; se quitan los que van en otro), se captura su calidad (**FE, Segunda o
+  Desperdicio**), peso, metros y defectos, y se registra con su número de rollo y etiqueta. Al terminar, el botón se vuelve
+  a pulsar para los tramos que quedan. Ejemplo: 5 tramos → 3 en un rollo FE, 1 Segunda, 1 Desperdicio.
+- **Tara opcional:** la casilla «Lleva tara» (activa por defecto) se desmarca para rollos sin tubo ni empaque; entonces el
+  neto es el bruto y no se exige tara capturada.
+- **Desperdicio** se registra con el artículo `DESPERDICIO TEJIDO` (parámetro `quimibond_rollos_bitacora.producto_desperdicio`;
+  si no existe, el saldo de las fichas), en kg y puede ir sin metros; pide defectos como FE y Segunda. En la orden en kg
+  comparte movimiento con el desperdicio pesado en Rama (se conservan sus líneas).
+
 ## Desperdicio Orillas en varias bolsas (3.27.0, junta del piloto 26-nov-2026)
 
 - «Pesar desperdicio (Rama)» → Desperdicio Orillas se puede pesar **varias veces por baño**: cada bolsa es un registro

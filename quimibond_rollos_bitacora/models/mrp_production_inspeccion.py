@@ -425,7 +425,7 @@ class MrpProductionInspeccion(models.Model):
             grupo = finales.filtered(lambda r: r.clasificacion_registro == clasificacion)
             if grupo:
                 movimiento = self._insp_movimiento_saldo(clasificacion, terminado)
-                self._insp_lineas_saldo(movimiento, grupo)
+                self._insp_lineas_saldo(movimiento, grupo, conservar=clasificacion == 'DESP')
 
     def _insp_preparar_empaque(self):
         """3.18.0 (Dirección, 2026-11-10): antes del cierre de un baño que pasa a Empaque, lo que entra a la Ubic. 10 son los
@@ -505,7 +505,7 @@ class MrpProductionInspeccion(models.Model):
         movimientos.move_line_ids.unlink()
         movimientos.with_context(do_not_unreserve=True).write({'product_uom_qty': 0.0, 'picked': False})
 
-    def _insp_lineas_saldo(self, movimiento, grupo, extra_kg=0.0, clasificacion=False, salida=None):
+    def _insp_lineas_saldo(self, movimiento, grupo, extra_kg=0.0, clasificacion=False, salida=None, conservar=False):
         """Líneas del saldo: una por rollo final del grupo y, con ``extra_kg`` (3.13.0: el desperdicio que Empaque pesó
         en la orden en metros), una más con el lote del mes, como el desperdicio de Rama.
         3.18.0: con ``salida`` (la Ubic. 10) las líneas entran ahí y una transferencia las pasa a la ubicación de su calidad
@@ -513,9 +513,13 @@ class MrpProductionInspeccion(models.Model):
         producto = movimiento.product_id
         destino = self.env['mrp.rollo.final']._ubicacion_calidad(grupo[:1].clasificacion_registro or clasificacion)
         entrada = salida or destino
-        movimiento.move_line_ids.unlink()
+        # 3.28.0: ``conservar`` deja las líneas ya pesadas (el DESPERDICIO TEJIDO de Rama y el de los rollos de tramos son el
+        # mismo artículo y el mismo movimiento de la orden en kg).
+        previo = movimiento.move_line_ids.filtered('quantity') if conservar else movimiento.move_line_ids.browse()
+        (movimiento.move_line_ids - previo).unlink()
         movimiento.with_context(do_not_unreserve=True).write({
-            'product_uom_qty': producto.uom_id.round(sum(grupo.mapped('kg_registro')) + extra_kg),
+            'product_uom_qty': producto.uom_id.round(
+                sum(grupo.mapped('kg_registro')) + extra_kg + sum(previo.mapped('quantity'))),
             'location_dest_id': entrada.id})
         if extra_kg:
             lote_extra = self._lote_desperdicio(producto) if producto.tracking != 'none' else self.env['stock.lot']
