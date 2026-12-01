@@ -27,7 +27,7 @@ class MrpRolloAcceso(models.Model):
     _order = 'sequence, id'
 
     clave = fields.Selection([(c, n) for c, n, _a in CLAVES_ACCESO], 'Botón', required=True, readonly=True)
-    name = fields.Char('Botón', compute='_compute_name')
+    name = fields.Char('Nombre del botón', compute='_compute_name')
     area = fields.Selection([('manufactura', 'Manufactura'), ('calidad', 'Calidad')], 'Área', required=True, readonly=True)
     sequence = fields.Integer(default=10)
     employee_ids = fields.Many2many(
