@@ -643,3 +643,16 @@ mediciones de Rama.
   el subproducto llega a su destino (Almacén 17) y no se cancela.
 - Etiqueta preliminar: tamaño (812x609 puntos) y posición de los campos son provisionales; «Operador» imprime
   número y nombre del empleado (no las siglas del archivo de operadores); «Calidad» repite la clasificación.
+
+## Ingreso de rollos a Liberación (3.30.0, junta del piloto 26-nov-2026)
+
+- Todos los rollos terminados (PQ, FE, Segunda y Desperdicio) entran a la ubicación **Toluca/Stock/Liberación**; ya no se
+  generan los traspasos automáticos 10 → 14/15/16/17. Almacén los mueve a mano a su ubicación final.
+- La ubicación debe existir (parámetro `quimibond_rollos_bitacora.ubicacion_liberacion`, nombre `Liberación`); si falta,
+  el sistema avisa cuál crear.
+- El lote de cada rollo guarda su **clasificación** y las **siglas de defectos** (solo FE, Segunda y Desperdicio), visibles
+  en el formulario, la lista y la búsqueda de lotes.
+- El desperdicio de orillas de Rama sigue yendo a la ubicación 17.
+- Interruptor: Ajustes → "Ingreso a Liberación" (`quimibond_rollos_bitacora.ingreso_liberacion`, por defecto activo).
+  Apagado se regresa al flujo anterior.
+- Migración: llena clasificación y siglas en los lotes de rollos ya existentes.

@@ -13,6 +13,8 @@ class TestRollos(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        # 3.30.0: estas pruebas miden el flujo anterior (cada rollo a 14/15/16/17); el ingreso a Liberación tiene las suyas.
+        cls.env['ir.config_parameter'].sudo().set_param('quimibond_rollos_bitacora.ingreso_liberacion', '0')
         cls.kg = cls.env.ref('uom.product_uom_kgm')
         # Códigos propios de la prueba: la base local ya trae los artículos reales (IWJ045Q22JNT160…).
         cls.producto_kg = cls._producto('IZZTEST045Q22JNT160')

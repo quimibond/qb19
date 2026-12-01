@@ -404,6 +404,7 @@ class MrpProductionInspeccion(models.Model):
                 'quantity': rollo.kg_registro, 'location_id': terminado.location_id.id, 'location_dest_id': destino.id,
                 'production_id': self.id})
             rollo.write({'product_id': self.product_id.id, 'lot_id': lote.id, 'location_dest_id': destino.id})
+            rollo._actualizar_lote_inventario()
         for clasificacion in ('SEGUNDA', 'DESP'):
             grupo = finales.filtered(lambda r: r.clasificacion_registro == clasificacion)
             if grupo:
@@ -442,7 +443,9 @@ class MrpProductionInspeccion(models.Model):
     def _insp_ubicacion_salida(self):
         """Donde entra la tela terminada, antes de pasar a su calidad: la ubicación de destino del baño (Ubic. 10)."""
         self.ensure_one()
-        return self.location_dest_id
+        # 3.30.0: con el ingreso a Liberación, la tela clasificada entra directo ahí (sin transferencia posterior).
+        Final = self.env['mrp.rollo.final']
+        return Final._ubicacion_liberacion() if Final._ingreso_liberacion() else self.location_dest_id
 
     def _insp_traspasar_calidad(self, orden, finales, producto_tela, extra_desp=0.0, orden_extra=None):
         """3.18.0 (Dirección, 2026-11-10): lo que `orden` (la de metros o la de saldos) dejó en la Ubic. 10 pasa a la
@@ -518,6 +521,7 @@ class MrpProductionInspeccion(models.Model):
                 'quantity': rollo.kg_registro, 'location_id': movimiento.location_id.id, 'location_dest_id': entrada.id,
                 'production_id': movimiento.production_id.id})
             rollo.write({'product_id': producto.id, 'lot_id': lote.id or False, 'location_dest_id': destino.id})
+            rollo._actualizar_lote_inventario()
         movimiento.picked = True
 
     def _insp_registrar_kg(self):
@@ -748,6 +752,7 @@ class MrpProductionInspeccion(models.Model):
                 'quantity': rollo.metros_registro, 'location_id': terminado.location_id.id,
                 'location_dest_id': salida.id, 'production_id': orden_m.id})
             rollo.write({'product_id': orden_m.product_id.id, 'lot_id': lote.id, 'location_dest_id': destino.id})
+            rollo._actualizar_lote_inventario()
 
         # 4. El desperdicio en kg (subproductos de la lista en metros, cantidad 0 en la lista; la real es el peso). Si la
         #    lista no los trae, se agregan a la orden (3.2.0).
