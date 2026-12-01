@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Quimibond - Taras y Bitácora de Rollos (Tela Acabada)',
-    'version': '19.0.3.27.0',
+    'version': '19.0.3.28.0',
     'category': 'Manufacturing',
     'summary': 'Tabla de taras por producto y operación, bitácora de rollos y pesaje en Rama de la MO en kg',
     'description': """
@@ -59,6 +59,8 @@ Diseño técnico v5.4, §8, §9, §12.1 y §13.
   usan cada botón de Rama, desperdicio de Rama, Inspección, Juntar Tramos, Clasificación y los de Calidad. Lista vacía = todos.
 * 3.27.0: el Desperdicio Orillas de Rama se pesa en varias bolsas (``mrp.desperdicio.bolsa``): cada una con su peso, su lote
   (<baño>-<mm-aaaa>-B01...) y su etiqueta; el desperdicio de orillas de la orden es la suma.
+* 3.28.0: Juntar Tramos arma varios rollos por baño: se eligen los tramos de cada rollo, cada grupo con su calidad (FE, Segunda
+  o Desperdicio, que se registra como DESPERDICIO TEJIDO) y su número de rollo; la tara es opcional («Lleva tara»).
 """,
     'author': 'Jose Sacramento Consolti',
     'license': 'LGPL-3',

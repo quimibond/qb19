@@ -95,7 +95,8 @@
                                 <field name="lote_name" style="font-weight: bold;"/>
                             </group>
                         </group>
-                        <field name="tramo_ids" options="{'no_create': True}">
+                        <field name="con_tara"/>
+                        <field name="tramo_ids" options="{'no_create': True}" string="Tramos de ESTE rollo (quita los que van en otro)">
                             <list>
                                 <field name="bitacora_id" string="Rollo de Rama"/>
                                 <field name="kg_neto" string="Neto (kg)" sum="Total kg"/>

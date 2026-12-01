@@ -27,6 +27,10 @@ SALDO_CALIDAD = {
     'SEGUNDA': ('quimibond_ficha_tecnica_tela.saldo_segunda', 'SALDO DE TELA TEJIDO'),
     'DESP': ('quimibond_ficha_tecnica_tela.saldo_desperdicio', 'SALDO TEJIDO D'),
 }
+# 3.28.0 (junta del piloto, 2026-11-26): el rollo de tramos clasificado como Desperdicio se registra con el código
+# DESPERDICIO TEJIDO (el mismo subproducto que pesa Rama). Si no existe, se usa el saldo de las fichas.
+PARAM_PRODUCTO_DESPERDICIO = 'quimibond_rollos_bitacora.producto_desperdicio'
+PRODUCTO_DESPERDICIO = 'DESPERDICIO TEJIDO'
 PARAM_ALERTA_MERMA_PCT = 'quimibond_rollos_bitacora.alerta_merma_inspeccion_pct'
 # 3.3.5: la primera y la FE de una orden de desarrollo van al almacén de desarrollos (los saldos siguen a 16 y 17).
 DESTINO_DESARROLLO = ('quimibond_rollos_bitacora.ubicacion_desarrollo', '31 DESARROLLOS TOLUCA')
@@ -193,6 +197,12 @@ class MrpRolloFinal(models.Model):
 
     @api.model
     def _producto_saldo(self, clasificacion):
+        if clasificacion == 'DESP':
+            codigo = (self.env['ir.config_parameter'].sudo().get_param(PARAM_PRODUCTO_DESPERDICIO)
+                      or PRODUCTO_DESPERDICIO).strip()
+            producto = self.env['product.product'].search([('default_code', '=', codigo)], limit=1)
+            if producto:
+                return producto
         clave, defecto = SALDO_CALIDAD[clasificacion]
         codigo = (self.env['ir.config_parameter'].sudo().get_param(clave) or defecto).strip()
         producto = self.env['product.product'].search([('default_code', '=', codigo)], limit=1)
@@ -209,6 +219,7 @@ class MrpRolloFinal(models.Model):
             clave, defecto = SALDO_CALIDAD[clasificacion]
             codigo = (self.env['ir.config_parameter'].sudo().get_param(clave) or defecto).strip()
             productos |= productos.search([('default_code', '=', codigo)], limit=1)
+        productos |= productos.search([('default_code', '=', PRODUCTO_DESPERDICIO)], limit=1)
         return productos
 
     @api.model
