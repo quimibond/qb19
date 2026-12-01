@@ -596,6 +596,36 @@ class TestReleaseWoodbridge(TransactionCase):
         by_week = {ln.week: ln.qty_venta for ln in self._forecast()}
         self.assertEqual(by_week, {weeks[0]: 30, weeks[2]: 70}, "Un embarque cada 2 semanas")
 
+    def test_12b_embarques_por_mes_calendario(self):
+        """3.39.0 (Jose, 1-dic, FXI Juárez): las semanas del cliente de un mes salen juntas N semanas antes del
+        primer lunes del mes; la línea lleva la primera fecha del cliente del mes (cuenta en ese mes)."""
+        self._terms({'frozen_weeks': 0, 'group_mode': 'mes', 'month_lead_weeks': 2})
+        may = [date(2040, 5, 7), date(2040, 5, 14), date(2040, 5, 21), date(2040, 5, 28)]
+        release = self._release(self._lear_text(list(zip(may + [date(2040, 6, 4)], (10, 20, 30, 40, 5)))))
+        release.action_read()
+        self._confirm_part()
+        release.action_mark_reviewed()
+        release.action_apply()
+        lines = {ln.week: ln for ln in self._forecast()}
+        self.assertEqual({w: ln.qty_venta for w, ln in lines.items()},
+                         {date(2040, 4, 23): 100, date(2040, 5, 21): 5},
+                         "Mayo (primer lunes 7-may) sale el 23-abr; junio (4-jun), el 21-may")
+        self.assertEqual(lines[date(2040, 4, 23)].delivery_date, date(2040, 5, 7))
+        self.assertEqual(lines[date(2040, 4, 23)].month, date(2040, 5, 1), "El embarque de mayo cuenta en mayo")
+        self.assertIn("Junta la entrega del 28-05", lines[date(2040, 4, 23)].regla_nota)
+
+    def test_12c_mover_la_semana_mueve_la_entrega(self):
+        """3.39.0: mover a mano la semana recorre la fecha de entrega; no puede quedar antes del embarque."""
+        line = self.env['qb.forecast.line'].create({
+            'partner_id': self.customer.id, 'product_id': self.product.id, 'week': date(2040, 4, 23),
+            'delivery_date': date(2040, 5, 7), 'qty_origen': 100.0})
+        line.week = date(2040, 4, 30)
+        self.assertEqual(line.delivery_date, date(2040, 5, 14))
+        line.write({'week': date(2040, 5, 7), 'delivery_date': date(2040, 5, 10)})
+        self.assertEqual(line.delivery_date, date(2040, 5, 10), "Si se capturan las dos, mandan las capturadas")
+        with self.assertRaises(UserError):
+            line.delivery_date = date(2040, 5, 1)
+
     def test_13_capacidad_semanal(self):
         from odoo import fields as odoo_fields
         today = odoo_fields.Date.context_today(self.env.user)

@@ -128,3 +128,51 @@ def test_baja_en_semana_con_pedido_se_descuenta_de_las_siguientes():
     result, notes = reglas.aplicar_reglas(pide, {}, HOY, fijas={w(0): 400.0})
     assert [result[w(0)], result[w(1)]] == [400.0, 0.0]
     assert "Descuenta 100" in notes[w(1)]
+
+
+# --- 3.39.0: embarques por mes calendario (Jose, 1-dic-2026, FXI Juárez) -------------------------------
+
+def test_primer_lunes_y_embarque_del_mes():
+    assert reglas.primer_lunes(date(2027, 5, 20)) == date(2027, 5, 3)
+    assert reglas.primer_lunes(date(2027, 3, 9)) == date(2027, 3, 1)
+    assert reglas.embarque_del_mes(date(2027, 5, 1), 2) == date(2027, 4, 19)
+
+
+def test_caso_real_fxi_mayo_2027_un_embarque_el_19_de_abril():
+    """Release 21482, IWD038Q46JNT163 en yardas: las entregas del cliente son lunes y se embarcan una semana
+    antes (5 días hábiles). Mayo (3–31 may) suma 9,580 yd y sale el 19 abr con rollos de 1,000: 10,000."""
+    cliente = {date(2027, 4, 19): 2813, date(2027, 4, 26): 1064, date(2027, 5, 3): 3145, date(2027, 5, 10): 1102,
+               date(2027, 5, 17): 1741, date(2027, 5, 24): 1058, date(2027, 5, 31): 2534, date(2027, 6, 7): 1685}
+    pide = {d - timedelta(weeks=1): float(q) for d, q in cliente.items()}
+    fecha = {d - timedelta(weeks=1): d for d in cliente}
+    entregas = {}
+    result, notes = reglas.aplicar_reglas(
+        pide, {}, date(2026, 11, 30), congeladas=3, por_mes=2, fecha_cliente=fecha, entregas=entregas,
+        redondear=lambda q: reglas.redondear_arriba(q, 1000))
+    abr19 = date(2027, 4, 19)
+    assert result[abr19] == 10000.0
+    assert "Redondeado de 9580 a 10000" in notes[abr19]
+    assert entregas[abr19] == date(2027, 5, 3), "El embarque de mayo se cuenta en mayo"
+    # Abril (19 y 26 abr) sale el 22 de marzo; junio (primer lunes 7-jun), el 24 de mayo.
+    assert result[date(2027, 3, 22)] == 4000.0
+    assert result[date(2027, 5, 24)] == 2000.0
+    for week in (date(2027, 4, 12), date(2027, 4, 26), date(2027, 5, 3), date(2027, 5, 10), date(2027, 5, 17),
+                 date(2027, 5, 31)):
+        assert result.get(week, 0.0) == 0.0
+
+
+def test_por_mes_no_embarca_antes_de_las_congeladas():
+    hoy = date(2026, 11, 30)
+    pide = {date(2026, 12, 21): 100.0, date(2026, 12, 28): 50.0}
+    fecha = {w_: w_ + timedelta(weeks=1) for w_ in pide}  # 28-dic y 4-ene
+    result, _ = reglas.aplicar_reglas(pide, {}, hoy, congeladas=3, por_mes=2, fecha_cliente=fecha)
+    # Diciembre saldría el 23-nov y enero (primer lunes 4-ene) el 21-dic: los dos van a la primera semana
+    # después de las congeladas.
+    assert result == {date(2026, 12, 21): 150.0, date(2026, 12, 28): 0.0}
+
+
+def test_por_mes_sin_fecha_del_cliente_usa_la_diferencia_comun():
+    pide = {date(2027, 4, 26): 10.0, date(2027, 5, 3): 20.0, date(2027, 5, 10): 30.0}
+    fecha = {date(2027, 4, 26): date(2027, 5, 3), date(2027, 5, 3): date(2027, 5, 10)}
+    result, _ = reglas.aplicar_reglas(pide, {}, date(2026, 11, 30), por_mes=2, fecha_cliente=fecha)
+    assert result[date(2027, 4, 19)] == 60.0
