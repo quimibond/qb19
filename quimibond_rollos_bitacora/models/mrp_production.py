@@ -285,7 +285,7 @@ class MrpProduction(models.Model):
                 lambda m: m.state == 'done' and m.product_id != orden.product_id and m.quantity > 0)
             if not hecho:
                 continue
-            destino = Final._ubicacion_calidad('DESP')
+            destino = Final._ubicacion_almacen('DESP')  # el desperdicio de Rama no es un rollo: sigue a la 17
             partidas = []
             for linea in hecho.move_line_ids.filtered(lambda ml: ml.quantity > 0 and ml.location_dest_id != destino):
                 partidas.append((linea.product_id, linea.lot_id, linea.quantity, destino, linea.location_dest_id))

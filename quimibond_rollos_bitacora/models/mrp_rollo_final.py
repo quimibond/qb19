@@ -29,6 +29,12 @@ SALDO_CALIDAD = {
 }
 # 3.28.0 (junta del piloto, 2026-11-26): el rollo de tramos clasificado como Desperdicio se registra con el código
 # DESPERDICIO TEJIDO (el mismo subproducto que pesa Rama). Si no existe, se usa el saldo de las fichas.
+# 3.30.0 (junta del piloto, 2026-11-26): todos los rollos clasificados entran a «Toluca/Stock/Liberación» con su clasificación
+# y sus defectos; Almacén los traspasa a mano a 14, 15, 16, 17 o 31. Con el interruptor en 0 se conserva el flujo anterior
+# (cada rollo a la ubicación de su calidad).
+PARAM_INGRESO_LIBERACION = 'quimibond_rollos_bitacora.ingreso_liberacion'
+PARAM_UBICACION_LIBERACION = 'quimibond_rollos_bitacora.ubicacion_liberacion'
+UBICACION_LIBERACION = 'Liberación'
 PARAM_PRODUCTO_DESPERDICIO = 'quimibond_rollos_bitacora.producto_desperdicio'
 PRODUCTO_DESPERDICIO = 'DESPERDICIO TEJIDO'
 PARAM_ALERTA_MERMA_PCT = 'quimibond_rollos_bitacora.alerta_merma_inspeccion_pct'
@@ -177,8 +183,43 @@ class MrpRolloFinal(models.Model):
             rollo.metros_registro = rollo.metros_final if clasificado else rollo.metros
 
     # ------------------------------------------------------------------ reglas
+    def _actualizar_lote_inventario(self):
+        """3.30.0 (junta del piloto): el lote del rollo en inventario guarda su clasificación y, si es FE, Segunda o
+        Desperdicio, las siglas de los defectos que le asignaron al inspeccionarlo y clasificarlo."""
+        for rollo in self.filtered('lot_id'):
+            clasif = rollo.clasificacion_registro or rollo.clasificacion
+            siglas = (rollo.siglas_defectos_final if rollo.clasificacion_final else rollo.siglas_defectos) \
+                if clasif != 'PQ' else False
+            rollo.lot_id.sudo().write({'clasificacion_rollo': clasif, 'siglas_defectos_rollo': siglas or False})
+
+    @api.model
+    def _ingreso_liberacion(self):
+        """3.30.0: ¿los rollos clasificados entran a Liberación? (interruptor de Ajustes; sí por defecto)."""
+        valor = self.env['ir.config_parameter'].sudo().get_param(PARAM_INGRESO_LIBERACION)
+        return (valor if valor is not None else '1').strip() not in ('0', 'False', 'false', '')
+
+    @api.model
+    def _ubicacion_liberacion(self):
+        """«Toluca/Stock/Liberación» (parámetro ``ubicacion_liberacion``): se busca por nombre y gana la más corta."""
+        nombre = (self.env['ir.config_parameter'].sudo().get_param(PARAM_UBICACION_LIBERACION)
+                  or UBICACION_LIBERACION).strip()
+        ubicaciones = self.env['stock.location'].search([('name', '=ilike', nombre), ('usage', '=', 'internal')])
+        if not ubicaciones:
+            raise UserError(_('No existe la ubicación «%(u)s» (Toluca/Stock/%(u)s) donde entran los rollos clasificados: '
+                              'créala en Inventario → Configuración → Ubicaciones (parámetro %(p)s).',
+                              u=nombre, p=PARAM_UBICACION_LIBERACION))
+        return ubicaciones.sorted(lambda u: (len(u.complete_name), u.id))[:1]
+
     @api.model
     def _ubicacion_calidad(self, clasificacion, desarrollo=False):
+        """Donde entra un rollo clasificado: «Liberación» (3.30.0) o, con el interruptor apagado, la ubicación de su
+        calidad (``_ubicacion_almacen``)."""
+        if self._ingreso_liberacion():
+            return self._ubicacion_liberacion()
+        return self._ubicacion_almacen(clasificacion, desarrollo)
+
+    @api.model
+    def _ubicacion_almacen(self, clasificacion, desarrollo=False):
         """Ubicación interna de la calidad (§4.3), por parámetro; se busca por nombre y gana la más corta (en producción
         hay ubicaciones con el mismo prefijo, «15 PRODUCTO TERMINADO FE TOLUCA15»).
 

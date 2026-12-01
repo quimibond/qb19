@@ -11,6 +11,8 @@ class TestInspeccion(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        # 3.30.0: estas pruebas miden el flujo anterior (cada rollo a 14/15/16/17); el ingreso a Liberación tiene las suyas.
+        cls.env['ir.config_parameter'].sudo().set_param('quimibond_rollos_bitacora.ingreso_liberacion', '0')
         cls.kg = cls.env.ref('uom.product_uom_kgm')
         cls.producto = cls._producto('IWJ046Q22JNT160')
         cls.componente = cls._producto('COMP-INSP-TEST')

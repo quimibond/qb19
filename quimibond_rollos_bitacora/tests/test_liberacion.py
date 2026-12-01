@@ -12,6 +12,8 @@ class TestLiberacionLab(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        # 3.30.0: estas pruebas miden el flujo anterior (cada rollo a 14/15/16/17); el ingreso a Liberación tiene las suyas.
+        cls.env['ir.config_parameter'].sudo().set_param('quimibond_rollos_bitacora.ingreso_liberacion', '0')
         kg = cls.env.ref('uom.product_uom_kgm')
         metro = cls.env.ref('uom.product_uom_meter')
         cls.defecto = cls.env['calidad.defecto.tela'].create({'clave': 'ZZ952', 'name': 'Defecto de prueba lab'})

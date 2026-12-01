@@ -25,6 +25,8 @@ class TestInspeccionEstacion(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        # 3.30.0: estas pruebas miden el flujo anterior (cada rollo a 14/15/16/17); el ingreso a Liberación tiene las suyas.
+        cls.env['ir.config_parameter'].sudo().set_param('quimibond_rollos_bitacora.ingreso_liberacion', '0')
         # 3.19.3: por defecto Almacén valida las transferencias 10 → calidad; estas pruebas miden existencias en 14 a 17 al
         # cerrar, así que las validan solas (las pruebas 78 y 82 prueban el modo por defecto).
         cls.env['ir.config_parameter'].sudo().set_param('quimibond_rollos_bitacora.validar_traspasos_calidad', '1')
@@ -2111,6 +2113,38 @@ class TestInspeccionEstacion(TransactionCase):
             skip_backorder=True, skip_sanity_check=True, skip_immediate=True).button_validate()
         self.assertEqual(orden_kg.state, 'done')
         self.assertAlmostEqual(self._cantidad(desp, self.ubic['DESP']), 2.0)
+
+    def test_83c_los_rollos_entran_a_liberacion_con_clasificacion_y_defectos(self):
+        """3.30.0 (junta del piloto): todos los rollos entran a Toluca/Stock/Liberación sin transferencias 10 → calidad; el
+        lote de cada rollo guarda su clasificación y, en FE, Segunda y Desperdicio, las siglas de sus defectos."""
+        self.env['ir.config_parameter'].sudo().set_param('quimibond_rollos_bitacora.ingreso_liberacion', '1')
+        with self.assertRaisesRegex(UserError, 'Liberación'):
+            self.env['mrp.rollo.final']._ubicacion_liberacion()  # sin la ubicación creada, avisa cuál crear
+        stock = self.ubic['PQ'].location_id
+        liberacion = self.env['stock.location'].create({'name': 'Liberación', 'location_id': stock.id, 'usage': 'internal'})
+        orden_m, orden_kg, wo, rollos = self._bano((50.0, 40.0))
+        self._registrar_con_tramo(orden_kg, wo, rollos[0], 47.0 + 1.5, 560.0, 20.0)  # PQ con tramo de 3 kg
+        self._inspeccionar(orden_kg, wo, rollos[1], 40.6, 450.0, 'SEGUNDA')
+        self._juntar_tramos(orden_kg, wo, 5.0, calidad='FE')
+        self._cerrar_bano(orden_kg)
+        self.assertEqual(orden_kg.state, 'done')
+        self.assertEqual(orden_m.state, 'done')
+        finales = orden_kg.rollo_final_kg_ids
+        self.assertTrue(finales.lot_id)
+        self.assertEqual(finales.mapped('location_dest_id'), liberacion)
+        traspasos = self.env['stock.picking'].search([
+            ('origin', 'ilike', orden_m.name), ('picking_type_code', '=', 'internal')])
+        self.assertFalse(traspasos, 'Sin transferencias 10 → 14/15/16/17: Almacén traspasa a mano')
+        for ubicacion in (self.ubic['PQ'], self.ubic['FE'], self.ubic['SEGUNDA']):
+            self.assertFalse(self._cantidad(self.prod_m, ubicacion))
+        for rollo in finales:
+            self.assertEqual(rollo.lot_id.clasificacion_rollo, rollo.clasificacion_registro)
+            if rollo.clasificacion_registro == 'PQ':
+                self.assertFalse(rollo.lot_id.siglas_defectos_rollo)
+            else:
+                self.assertEqual(rollo.lot_id.siglas_defectos_rollo, rollo.siglas_defectos)
+                self.assertTrue(rollo.lot_id.siglas_defectos_rollo)
+        self.assertAlmostEqual(self._cantidad(self.prod_m, liberacion), 560.0 + 450.0 + 20.0 + 0.0, delta=5.0)
 
     def test_84_tramo_validaciones(self):
         orden_m, orden_kg, wo, rollos = self._bano((10.0, 20.0))
