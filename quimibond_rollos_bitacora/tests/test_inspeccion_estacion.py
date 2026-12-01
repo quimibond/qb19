@@ -2253,21 +2253,31 @@ class TestInspeccionEstacion(TransactionCase):
         self.assertEqual(orden_kg.desperdicio_lote_id.product_id, tejido)
         self.assertTrue(orden_kg.desperdicio_manual)
         self.assertAlmostEqual(orden_kg.desperdicio_rama_total_kg, 3.75)
-        for tipo in ('tejido', 'orillas'):
-            with self.assertRaises(UserError, msg='Cada uno se pesa una vez por orden'):
-                orden_kg._rama_registrar_desperdicio(wo_rama, 1.0, 'Operador', False, tipo=tipo)
-        zpl_orillas = orden_kg._zpl_etiqueta_desperdicio_rama('orillas')
-        self.assertIn('PRODUCTO: DESPERDICIO ORILLAS', zpl_orillas)
-        self.assertIn('CANTIDAD: 1.50', zpl_orillas)
+        with self.assertRaises(UserError, msg='El tejido se pesa una vez por orden'):
+            orden_kg._rama_registrar_desperdicio(wo_rama, 1.0, 'Operador', False, tipo='tejido')
+        # 3.27.0: las orillas van en varias bolsas, cada una con su peso, su lote y su etiqueta.
+        bolsa1 = orden_kg.desperdicio_bolsa_ids
+        self.assertEqual((bolsa1.name, bolsa1.kg), ('B01', 1.5))
+        zpl_bolsa1 = bolsa1._zpl_etiqueta()
+        self.assertIn('PRODUCTO: DESPERDICIO ORILLAS', zpl_bolsa1)
+        self.assertIn('CANTIDAD: 1.50', zpl_bolsa1)
+        bolsa2 = orden_kg._rama_registrar_desperdicio(wo_rama, 0.5, 'Operador', False, tipo='orillas')
+        self.assertEqual(bolsa2.name, 'B02')
+        self.assertAlmostEqual(orden_kg.desperdicio_orillas_kg, 2.0)
+        self.assertNotEqual(bolsa1.lote_id, bolsa2.lote_id, 'Cada bolsa tiene su lote')
+        self.assertTrue(bolsa2.lote_id.name.endswith('-B02'))
+        self.assertIn('CANTIDAD: 0.50', bolsa2._zpl_etiqueta())
+        self.assertAlmostEqual(orden_kg.desperdicio_rama_total_kg, 4.25)
         self.assertIn('PRODUCTO: DESPERDICIO TEJIDO', orden_kg._zpl_etiqueta_desperdicio_rama('tejido'))
-        self.assertIn('report_etiqueta_desperdicio_orillas', str(orden_kg.action_imprimir_etiqueta_desperdicio_orillas()))
+        self.assertIn('report_etiqueta_bolsa_orillas', str(orden_kg.action_imprimir_etiqueta_desperdicio_orillas()))
+        self.assertIn('report_etiqueta_bolsa_orillas', str(bolsa1.action_imprimir_etiqueta()))
         self._inspeccionar(orden_kg, wo, rollos, 40.6, 460.0)
         self._cerrar_bano(orden_kg)
         traspasos = self.env['stock.picking'].search([
             ('origin', 'ilike', orden_kg.name), ('location_dest_id', '=', self.ubic['DESP'].id)])
         self.assertTrue(traspasos, 'Los dos desperdicios van a la 17 en una transferencia')
         traspasos.with_context(skip_backorder=True, skip_sanity_check=True, skip_immediate=True).button_validate()
-        for producto, kg in ((tejido, 2.25), (orillas, 1.5)):
+        for producto, kg in ((tejido, 2.25), (orillas, 2.0)):
             self.assertAlmostEqual(self._cantidad(producto, self.ubic['DESP']), kg, msg=producto.default_code)
 
     def test_90_la_ventana_de_desperdicio_de_rama_elige_cual_pesar(self):
@@ -2283,15 +2293,23 @@ class TestInspeccionEstacion(TransactionCase):
         Wizard = self.env['rollo.desperdicio.rama.wizard']
         self.assertEqual(Wizard.create(valores).tipo, 'tejido', 'Por defecto, el desperdicio tejido')
         accion = Wizard.create(dict(valores, tipo='orillas', kg_desperdicio=0.8)).action_confirmar()
-        self.assertIn('report_etiqueta_desperdicio_orillas', str(accion))
+        self.assertIn('report_etiqueta_bolsa_orillas', str(accion))
         self.assertEqual(orden_kg.desperdicio_orillas_kg, 0.8)
         self.assertEqual(orden_kg.desperdicio_orillas_motivo, 'Prueba')
+        self.assertEqual(orden_kg.desperdicio_bolsa_ids.motivo, 'Prueba')
         self.assertFalse(orden_kg.desperdicio_kg)
-        self.assertTrue(Wizard.create(dict(valores, tipo='orillas')).ya_pesado)
-        self.assertFalse(Wizard.create(dict(valores, tipo='tejido')).ya_pesado, 'El otro todavía se puede pesar')
+        # 3.27.0: las orillas aceptan otra bolsa (con su propia etiqueta); el tejido se pesa una vez.
+        otra = Wizard.create(dict(valores, tipo='orillas', kg_desperdicio=1.2))
+        self.assertFalse(otra.ya_pesado)
+        self.assertIn('1 bolsa(s)', otra.bolsas_pesadas)
+        otra.action_confirmar()
+        self.assertEqual(len(orden_kg.desperdicio_bolsa_ids), 2)
+        self.assertAlmostEqual(orden_kg.desperdicio_orillas_kg, 2.0)
+        Wizard.create(dict(valores, tipo='tejido', kg_desperdicio=1.0)).action_confirmar()
+        self.assertTrue(Wizard.create(dict(valores, tipo='tejido')).ya_pesado)
         if 'mrp.weighing.log' in self.env:
             self.assertTrue(self.env['mrp.weighing.log'].search([
-                ('production_id', '=', orden_kg.id), ('roll_number', '=', 'DESPERDICIO ORILLAS')]))
+                ('production_id', '=', orden_kg.id), ('roll_number', '=', 'DESPERDICIO ORILLAS B01')]))
 
     def test_91_sin_el_subproducto_avisa_cual_falta(self):
         """3.23.0: si la lista no trae el subproducto elegido, el error dice cuál agregar (cantidad 0, operación Rama)."""

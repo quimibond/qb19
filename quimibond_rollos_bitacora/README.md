@@ -470,6 +470,15 @@ que **Odoo asigna el número de baño**:
 - La etiqueta final imprime el número de baño como «Lote de producción» y en el código de barras
   (metros;kg;baño;rollo). La orden se busca por número de baño.
 
+## Desperdicio Orillas en varias bolsas (3.27.0, junta del piloto 26-nov-2026)
+
+- «Pesar desperdicio (Rama)» → Desperdicio Orillas se puede pesar **varias veces por baño**: cada bolsa es un registro
+  `mrp.desperdicio.bolsa` (B01, B02…) con su peso, operador, captura manual, su **lote propio** (`<baño>-<mm-aaaa>-B01`) y
+  su etiqueta con código de barras. Al confirmar sale la etiqueta de esa bolsa; las reimpresiones están en la pestaña Rollos
+  de la orden (botón por bolsa). El Desperdicio Tejido sigue pesándose una sola vez.
+- `desperdicio_orillas_kg` de la orden es la suma de las bolsas; el movimiento del subproducto lleva una línea por bolsa y
+  todas pasan a la 17 al cerrar. La migración 3.27.0 convierte el desperdicio de orillas ya pesado en la bolsa B01.
+
 ## Empleados por botón (3.26.0, junta del piloto 26-nov-2026)
 
 - Manufactura → Configuración → **Empleados por botón**: Rama (registro y etiquetado de rollos), desperdicios de Rama,

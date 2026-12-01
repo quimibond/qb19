@@ -99,21 +99,22 @@
                         <button name="action_imprimir_etiqueta_desperdicio_rama" type="object" icon="fa-tag"
                                 string="Imprimir etiqueta" class="btn-link" invisible="not desperdicio_lote_id"/>
                     </group>
-                    <group string="Desperdicio Orillas de Rama (orilla de la tela que se retira)"
+                    <group string="Desperdicio Orillas de Rama (orilla de la tela que se retira, por bolsa)"
                            invisible="not desperdicio_orillas_kg">
-                        <group>
-                            <field name="desperdicio_orillas_kg" string="Kg"/>
-                            <field name="desperdicio_orillas_fecha" string="Fecha"/>
-                        </group>
-                        <group>
-                            <field name="desperdicio_orillas_operador" string="Operador"/>
-                            <field name="desperdicio_orillas_manual" string="Captura manual"/>
-                            <field name="desperdicio_orillas_motivo" string="Motivo"
-                                   invisible="not desperdicio_orillas_manual"/>
-                        </group>
-                        <field name="desperdicio_orillas_lote_id" invisible="1"/>
-                        <button name="action_imprimir_etiqueta_desperdicio_orillas" type="object" icon="fa-tag"
-                                string="Imprimir etiqueta" class="btn-link" invisible="not desperdicio_orillas_lote_id"/>
+                        <field name="desperdicio_orillas_kg" string="Kg en total"/>
+                        <field name="desperdicio_bolsa_ids" nolabel="1" readonly="1" colspan="2">
+                            <list>
+                                <field name="name"/>
+                                <field name="kg" sum="Total"/>
+                                <field name="lote_id"/>
+                                <field name="operador"/>
+                                <field name="fecha"/>
+                                <field name="manual"/>
+                                <field name="motivo" optional="show"/>
+                                <button name="action_imprimir_etiqueta" type="object" icon="fa-tag"
+                                        title="Imprimir etiqueta de la bolsa"/>
+                            </list>
+                        </field>
                     </group>
                     <group string="Desperdicio de Empaque" invisible="not desperdicio_empaque_kg">
                         <group>

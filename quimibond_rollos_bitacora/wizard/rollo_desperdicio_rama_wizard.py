@@ -31,6 +31,7 @@ class RolloDesperdicioRamaWizard(models.TransientModel):
                                 default=lambda self: motivo_por_defecto(self))
     weighing_mode = fields.Selection(default=lambda self: modo_por_defecto(self))  # 3.3.9
     ya_pesado = fields.Boolean(compute='_compute_ya_pesado')
+    bolsas_pesadas = fields.Char('Bolsas de orillas ya pesadas', compute='_compute_bolsas_pesadas')
 
     @api.depends('empleado_numero')
     def _compute_empleado_nombre(self):
@@ -45,7 +46,15 @@ class RolloDesperdicioRamaWizard(models.TransientModel):
     @api.depends('production_id.desperdicio_kg', 'production_id.desperdicio_orillas_kg', 'tipo')
     def _compute_ya_pesado(self):
         for wiz in self:
-            wiz.ya_pesado = bool(wiz.production_id[DESPERDICIO_RAMA[wiz.tipo or 'tejido']['kg']])
+            # 3.27.0: las orillas van en varias bolsas, así que nunca están «ya pesadas»; el tejido se pesa una vez.
+            wiz.ya_pesado = wiz.tipo != 'orillas' and bool(wiz.production_id[DESPERDICIO_RAMA[wiz.tipo or 'tejido']['kg']])
+
+    @api.depends('production_id.desperdicio_bolsa_ids', 'tipo')
+    def _compute_bolsas_pesadas(self):
+        for wiz in self:
+            bolsas = wiz.production_id.desperdicio_bolsa_ids if wiz.tipo == 'orillas' else False
+            wiz.bolsas_pesadas = _('%(n)s bolsa(s) pesadas: %(kg).3f kg. Esta será la bolsa %(sig)s.',
+                                   n=len(bolsas), kg=sum(bolsas.mapped('kg')), sig=len(bolsas) + 1) if bolsas else False
 
     def action_confirmar(self):
         self.ensure_one()
@@ -57,14 +66,17 @@ class RolloDesperdicioRamaWizard(models.TransientModel):
             raise UserError(_('Captura el motivo de la captura manual del peso.'))
         operador = ' - '.join(filter(None, [self.empleado_numero, self.empleado_nombre]))
         campos = DESPERDICIO_RAMA[self.tipo]
-        self.production_id._rama_registrar_desperdicio(
+        bolsa = self.production_id._rama_registrar_desperdicio(
             self.workorder_id, self.kg_desperdicio, operador, manual, tipo=self.tipo)
-        # 3.3.8: el desperdicio se pesa neto (sin tara).
-        self.production_id._historial_pesaje(self.workorder_id.workcenter_id, campos['codigo'],
-                                             self.kg_desperdicio, 0.0, self.kg_desperdicio, operador)
+        # 3.3.8: el desperdicio se pesa neto (sin tara). 3.27.0: las orillas, una pesada por bolsa.
+        self.production_id._historial_pesaje(
+            self.workorder_id.workcenter_id, ' '.join(filter(None, [campos['codigo'], bolsa.name])),
+            self.kg_desperdicio, 0.0, self.kg_desperdicio, operador)
         if manual:
             self.production_id[campos['motivo']] = self.motivo_manual.strip()
+            if bolsa:
+                bolsa.motivo = self.motivo_manual.strip()
         # 3.17.0: la etiqueta del desperdicio (con código de barras del lote) sale al pesar, como la de Empaque.
-        if self.tipo == 'orillas':
-            return self.production_id.action_imprimir_etiqueta_desperdicio_orillas()
+        if bolsa:
+            return bolsa.action_imprimir_etiqueta()  # 3.27.0: la etiqueta de ESTA bolsa
         return self.production_id.action_imprimir_etiqueta_desperdicio_rama()
