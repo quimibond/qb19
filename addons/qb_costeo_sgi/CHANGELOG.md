@@ -1,5 +1,11 @@
 # Changelog — qb_costeo_sgi
 
+## 19.0.1.9.1 — 2026-12-01
+
+- **Pruebas del puente** (`test_bridge`): el proyecto de prueba se crea sin cargar las características del tipo
+  (`sgi_dev_no_autoload`). En la base nueva de Odoo.sh se cargaban solas con masa y ancho en cero, la cotización
+  tomaba esos renglones y no podía convertir el costo de m a kg. Sin cambio de código.
+
 ## 19.0.1.9.0 — 2026-11-04
 
 Dirección General (2026-11-04): «necesito poder aprobar directo desde la cotización, solo lo veo en Aprobaciones».

@@ -14,6 +14,15 @@ Secciones posibles dentro de una entrada: Agregado, Cambiado, Corregido,
 Retirado, Seguridad, Migración, Datos de producción.
 
 
+## 19.0.57.202.9 — 2026-12-01
+
+Falla del build de dev de `main` (`b3px58`, 1-dic, base nueva).
+
+### Corregido
+
+- **Pruebas de roles relativos** (`test_04`): «Responsable del área» se prueba sobre un incidente guardado y no sobre `new()`, con el que el responsable salía vacío en la base nueva de Odoo.sh. Sin cambio de código.
+
+
 ## 19.0.57.202.8 — 2026-11-30
 
 Fallas del build de dev (`iu9ip3`, 30-nov, ya con el #1165) y de la corrida completa de pruebas en el

@@ -13,7 +13,7 @@ class TestBridge(CotizadorCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        cls.project = cls.env['project.project'].create({
+        cls.project = cls.env['project.project'].with_context(sgi_dev_no_autoload=True).create({
             'name': 'Desarrollo prueba cotizador', 'sgi_is_ft': True, 'partner_id': cls.partner.id,
             'sgi_dev_product_name': 'Jersey 150 prueba', 'sgi_dev_volume': 2500, 'sgi_dev_volume_uom': 'kg',
             'sgi_dev_target_price': 33.0})
