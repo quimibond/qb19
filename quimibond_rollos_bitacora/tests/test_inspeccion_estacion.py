@@ -1493,6 +1493,26 @@ class TestInspeccionEstacion(TransactionCase):
             self._clasificar_en_empaque(orden_m, final, calidad='SEGUNDA', metros=585.0, motivo='Calidad',
                                         defectos=False)
         self._clasificar_en_empaque(orden_m, final)
+        # 3.32.1: clasificado y con etiqueta final impresa, el operador no vuelve a clasificar el rollo; un responsable
+        # de Manufactura lo corrige con motivo y queda nota en la orden.
+        operario = self.env['res.users'].create({
+            'name': 'Operario Empaque', 'login': 'operario_emp_corr',
+            'group_ids': [Command.set([self.env.ref('mrp.group_mrp_user').id, self.env.ref('base.group_user').id])]})
+        otra_vez = Wizard.with_user(operario).create(dict(base, codigo=final.name))
+        self.assertTrue(otra_vez.es_correccion)
+        self.assertFalse(otra_vez.puede_corregir)
+        with self.assertRaisesRegex(UserError, 'ya está clasificado'):
+            otra_vez.action_confirmar()
+        gerente = self.env['res.users'].create({
+            'name': 'Resp Manufactura', 'login': 'resp_mrp_corr',
+            'group_ids': [Command.set([self.env.ref('base.group_user').id, self.env.ref('mrp.group_mrp_manager').id])]})
+        corr = Wizard.with_user(gerente).create(dict(base, codigo=final.name))
+        self.assertTrue(corr.puede_corregir)
+        with self.assertRaisesRegex(UserError, 'motivo de la corrección'):
+            corr.action_confirmar()
+        corr.motivo_correccion = 'Se capturó mal la calidad'
+        corr.action_confirmar()
+        self.assertTrue(any('CORRECCIÓN' in (m.body or '') for m in orden_m.message_ids))
         orden_m.button_mark_done()
         registrado = Wizard.create(dict(base, codigo=final.name))
         with self.assertRaises(UserError):

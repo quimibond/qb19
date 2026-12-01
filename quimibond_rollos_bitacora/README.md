@@ -714,6 +714,18 @@ botón de Rama.
 - Vista de JUNTAR TRAMOS: «Lleva tara (tubo o empaque)» ahora tiene etiqueta y está junto a la tara y el peso.
 - Pruebas: `test_83b` (ampliada) y `test_83e`.
 
+## 3.32.1 (un rollo clasificado no se vuelve a clasificar, 1-dic-2026)
+
+Prueba del piloto: después de clasificar un rollo e imprimir su etiqueta final, el asistente «Clasificar en Empaque» dejaba
+escanearlo y clasificarlo otra vez.
+
+- Un rollo en estado «Clasificado en Empaque» ya no se reclasifica: el asistente avisa en rojo al escanearlo, oculta el
+  botón CLASIFICAR E IMPRIMIR ETIQUETA FINAL y, si se intenta confirmar, lanza un error. Si solo falta la etiqueta, se
+  reimprime desde el rollo (botón «Etiqueta final»).
+- **Corrección controlada:** un responsable de Manufactura (grupo `mrp.group_mrp_manager`) sí puede reabrirlo; debe capturar el
+  motivo y queda la nota «CORRECCIÓN» en la orden con lo anterior, lo nuevo y quién corrigió.
+- Prueba: `test_inspeccion_estacion` (la de la estación de Empaque, ampliada).
+
 ## 3.32.0 (liberación parcial en Empaque y seguimiento de liberaciones, 1-dic-2026)
 
 Prueba del piloto: con una liberación parcial, el rollo liberado no aparecía en Empaque para clasificar y no había dónde ver el
