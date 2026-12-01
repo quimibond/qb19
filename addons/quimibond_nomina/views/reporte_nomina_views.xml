@@ -65,6 +65,9 @@
                 <field name="clave"/>
                 <field name="name"/>
                 <field name="clave_sat"/>
+                <field name="en_semanal"/>
+                <field name="en_quincenal"/>
+                <field name="en_cdmx"/>
                 <field name="codigos"/>
                 <field name="codigos_exento"/>
                 <field name="en_especie"/>
@@ -83,6 +86,10 @@
                 <field name="codigos"/>
                 <filter name="percepciones" string="Percepciones" domain="[('tipo', '=', 'percepcion')]"/>
                 <filter name="deducciones" string="Deducciones" domain="[('tipo', '=', 'deduccion')]"/>
+                <separator/>
+                <filter name="semanal" string="Semanal" domain="[('en_semanal', '=', True)]"/>
+                <filter name="quincenal" string="Quincenal Toluca" domain="[('en_quincenal', '=', True)]"/>
+                <filter name="cdmx" string="Quincenal CDMX" domain="[('en_cdmx', '=', True)]"/>
                 <separator/>
                 <filter name="archivados" string="Archivados" domain="[('active', '=', False)]"/>
             </search>

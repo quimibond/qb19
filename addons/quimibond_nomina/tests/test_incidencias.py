@@ -459,6 +459,9 @@ class TestIncidenciasGenerar(TransactionCase):
         } for m in marcas])
 
     def test_generar_marca_falta_y_conserva_lo_autorizado(self):
+        # RH lo tiene en el turno 1. Sin turno de RH, cuatro días de 07:00 a 17:00 y el sábado los explica casi
+        # igual el turno 3 (cuatro de cinco días): el martes salía libre y no falta (24.86 contra 24.73 horas).
+        self.empleado.qb_turno = '1'
         marcas = [m for m in _semana_normal() if m.day != 13]
         marcas += [dt(2026, 10, 17, 7, 0), dt(2026, 10, 17, 13, 0)]     # sábado: 6 h de extra
         self._checar(marcas)
@@ -484,6 +487,9 @@ class TestIncidenciasGenerar(TransactionCase):
     def test_generar_por_turno_de_noche(self):
         otro = self.env['hr.employee'].create({'name': 'Prueba Turno Noche', 'registration_number': 'Q-903',
                                                'qb_turno': '3'})
+        # Desde 1.26.0 las 6 HE del turno 4 solo las paga una cuadrilla con la casilla (Inspección, Acabado…).
+        cuadrilla = self.env['qb.nomina.cuadrilla'].create({'name': 'Prueba Noche', 'turno': '3', 'he_fijas': True})
+        otro.qb_cuadrilla_id = cuadrilla
         otro.version_id.write({'schedule_pay': 'weekly', 'contract_date_start': date(2026, 1, 1),
                                'resource_calendar_id': self.calendario.id})
         self.env['qb.checada'].create([{

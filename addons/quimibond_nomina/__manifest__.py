@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Quimibond - Nómina (CFDI y centinela de reglas)',
-    'version': '19.0.1.28.0',
+    'version': '19.0.1.29.0',
     'license': 'LGPL-3',
     'category': 'Human Resources/Payroll',
     'summary': 'Registro patronal por contrato, SDI y SBC del recibo y nodo HorasExtra en el CFDI de nómina, '
@@ -55,7 +55,9 @@ resuelve y que hacen falta para timbrar la nómina de Quimibond:
   trabajador con percepciones y deducciones con clave NOI y SAT, y el resumen
   por concepto con gravado y exento) y «Percepción/deducción» (por concepto,
   los trabajadores y el total), por lote o por periodo, en PDF o Excel. Un
-  catálogo editable dice qué reglas forman cada concepto de NOI.
+  catálogo editable dice qué reglas forman cada concepto de NOI y a qué
+  nómina aplica (NOI tiene un catálogo por nómina: semanal, quincenal
+  Toluca y quincenal CDMX).
     """,
     'author': 'Quimibond',
     'website': 'https://www.quimibond.com',
