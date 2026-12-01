@@ -718,6 +718,18 @@ botón de Rama.
 - Vista de JUNTAR TRAMOS: «Lleva tara (tubo o empaque)» ahora tiene etiqueta y está junto a la tara y el peso.
 - Pruebas: `test_83b` (ampliada) y `test_83e`.
 
+## 3.32.2 (códigos de barras de las etiquetas, 1-dic-2026)
+
+Prueba del piloto: ninguna etiqueta impresa se leyó con el escáner. Los códigos salían muy anchos, cortados por la derecha y con
+«&gt;:» en el texto de abajo.
+
+- Causa: los reportes de etiqueta (`qweb-text`) escapaban el ZPL como HTML; el «>:» (o «>;», «>5») que fija el subconjunto del
+  Code 128 llegaba como «&gt;:». La etiquetadora codificaba esos caracteres como parte del dato, con lo que el código quedaba
+  más ancho de lo calculado (se salía de la etiqueta y no se centraba) y con un dato distinto al lote.
+- Corrección: las ocho plantillas de etiqueta emiten el ZPL sin escapar (`Markup`). Con el dato correcto, el código cabe y queda
+  centrado (el cálculo del módulo y del centrado ya existía).
+- Prueba: `test_clasificacion.test_10` renderiza los reportes y comprueba que no haya entidades HTML.
+
 ## 3.32.1 (un rollo clasificado no se vuelve a clasificar, 1-dic-2026)
 
 Prueba del piloto: después de clasificar un rollo e imprimir su etiqueta final, el asistente «Clasificar en Empaque» dejaba
