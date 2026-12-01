@@ -14,7 +14,8 @@ class RolloDesperdicioRamaWizard(models.TransientModel):
     real de la báscula IoT o capturado a mano. Sin tara: se registra el peso capturado.
     """
     _name = 'rollo.desperdicio.rama.wizard'
-    _inherit = ['scale.wizard.mixin']
+    _inherit = ['scale.wizard.mixin', 'rollo.acceso.mixin']
+    clave_acceso = 'rama_desperdicio'
     _description = 'Pesaje de desperdicio en Rama'
 
     production_id = fields.Many2one('mrp.production', 'Orden (kg)', required=True, readonly=True)

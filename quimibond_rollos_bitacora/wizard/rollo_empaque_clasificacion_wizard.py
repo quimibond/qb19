@@ -19,7 +19,8 @@ from ..models.mrp_rollo_bitacora import CLASIFICACIONES, CLASIFICACIONES_CAPTURA
 
 class RolloEmpaqueClasificacionWizard(models.TransientModel):
     _name = 'rollo.empaque.clasificacion.wizard'
-    _inherit = ['scale.wizard.mixin']
+    _inherit = ['scale.wizard.mixin', 'rollo.acceso.mixin']
+    clave_acceso = 'clasificacion'
     _description = 'Empaque: Clasificación final de un rollo'
 
     production_id = fields.Many2one('mrp.production', 'Orden (m)', required=True, readonly=True)
