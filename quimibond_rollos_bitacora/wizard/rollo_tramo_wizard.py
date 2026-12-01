@@ -290,6 +290,7 @@ class RolloTramosJuntarWizard(models.TransientModel):
             'production_id': orden_kg.id,
             'production_m_id': orden_m.id or False,
             'es_tramos': True,
+            'product_id': Final._producto_saldo('DESP').id if self.clasificacion == 'DESP' else False,
             'kg_bruto': self.kg_bruto,
             'tara': self.tara_kg,
             'kg_neto': self.kg_neto,

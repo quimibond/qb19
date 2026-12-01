@@ -689,3 +689,14 @@ formulario completo y el error salía hasta «REGISTRAR E IMPRIMIR ETIQUETA».
   y Revisión (`calidad_rama`, `calidad_revision`).
 - La validación al registrar se conserva (`_qb_operador_requerido`).
 - Prueba `test_acceso.test_03`.
+
+## 3.31.3 (etiqueta del Desperdicio como subproducto, 1-dic-2026)
+
+Prueba del piloto en JUNTAR TRAMOS: un tramo marcado como Desperdicio salía con el código de la tela. Es el subproducto
+DESPERDICIO TEJIDO (`producto_desperdicio`), así que:
+
+- Las etiquetas del rollo de Desperdicio (preliminar y final) son las del desperdicio: PRODUCTO (código), NOMBRE, FECHA, LOTE
+  (el del rollo, `<baño>-F###`), CANTIDAD en kg y el código de barras del lote. Sin metros ni código de la tela.
+- El rollo nace con `product_id` = DESPERDICIO TEJIDO (antes se llenaba solo al cerrar el baño). Al cerrar, entra a inventario
+  como siempre: subproducto en kg, lote del rollo, ubicación de Desperdicio (o Liberación con `ingreso_liberacion`).
+- Prueba `test_clasificacion.test_09`.

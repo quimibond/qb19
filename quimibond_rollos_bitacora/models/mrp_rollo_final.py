@@ -350,12 +350,23 @@ class MrpRolloFinal(models.Model):
             ancho = int(codigo_tela[11:14])
         return {'codigo': codigo, 'color': COLORES.get(codigo_tela[9:11].upper(), codigo_tela[9:11]), 'ancho': ancho}
 
+    def _zpl_etiqueta_subproducto(self, kg):
+        """3.31.3 (prueba del piloto, 2026-12-01): un rollo de Desperdicio (JUNTAR TRAMOS) es el subproducto DESPERDICIO
+        TEJIDO, no la tela: su etiqueta es la del desperdicio (producto, nombre, fecha, lote y kg, código de barras del
+        lote), como la del desperdicio de Rama. El lote es el del rollo (``<baño>-F###``), el mismo con que entra al
+        inventario al cerrar."""
+        self.ensure_one()
+        return self.production_id._zpl_etiqueta_desperdicio(self._producto_saldo('DESP'), self, kg, self.fecha)
+
     def _zpl_etiqueta(self):
         """Etiqueta final con los datos del rollo final (3.25.0, 10 x 7.6 cm): PQ con peso neto y bruto; FE, Segunda y
         Desperdicio con kilos y libras (el código del producto lleva «..», «.» o «*»). Un solo código de barras:
         metros-peso neto-lote-rollo. Sin color, ancho ni segundo código con los defectos: la clasificación y las siglas de
-        los defectos quedan en el inventario del rollo. Acomodo en `mrp.rollo.bitacora._zpl_final_acomodo`."""
+        los defectos quedan en el inventario del rollo. Acomodo en `mrp.rollo.bitacora._zpl_final_acomodo`.
+        3.31.3: el Desperdicio lleva la etiqueta del subproducto DESPERDICIO TEJIDO."""
         self.ensure_one()
+        if (self.clasificacion_registro or self.clasificacion) == 'DESP':
+            return self._zpl_etiqueta_subproducto(self.kg_registro or self.kg_neto)
         datos = self._datos_etiqueta()
         # 3.12.0: la etiqueta final lleva lo definitivo: lo que Empaque confirmó o cambió; sin clasificar, lo de Inspección.
         clasificado = bool(self.clasificacion_final)
@@ -382,8 +393,11 @@ class MrpRolloFinal(models.Model):
 
     def _zpl_etiqueta_preliminar(self):
         """Etiqueta preliminar de Inspección (10 x 7.6 cm): artículo, orden de trabajo, fecha, revisadora, kg,
-        metros, la calidad en un recuadro y el código de barras del lote (que ya lleva el número de rollo)."""
+        metros, la calidad en un recuadro y el código de barras del lote (que ya lleva el número de rollo). 3.31.3: el
+        Desperdicio lleva la etiqueta del subproducto DESPERDICIO TEJIDO."""
         self.ensure_one()
+        if self.clasificacion == 'DESP':
+            return self._zpl_etiqueta_subproducto(self.kg_neto)
         fecha = fields.Datetime.context_timestamp(self, self.fecha or fields.Datetime.now())
         return self.env['mrp.rollo.bitacora']._zpl_preliminar_acomodo([
             'ARTICULO: %s' % self._datos_etiqueta()['codigo'],
