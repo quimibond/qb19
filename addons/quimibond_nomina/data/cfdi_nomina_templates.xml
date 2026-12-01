@@ -12,12 +12,20 @@
          Un atributo t-att-* agregado al final gana sobre el que ya traiga el
          nodo: QWeb los aplica en orden de documento.
 
+         Curp y RfcPatronOrigen del Emisor se leen con .get(): la plantilla
+         de fábrica usa nomina_emisor['rfc_patron_origen'] y el diccionario
+         que arma el código de Odoo no trae esa llave, así que el timbrado
+         tronaba con KeyError antes de llegar al PAC (staging, 1-dic-2026).
+         Con None QWeb omite el atributo, que es opcional en el SAT.
+
          Revisar esta herencia en cada actualización del módulo
          l10n_mx_hr_payroll_account_edi. -->
     <template id="cfdiv40_nomina_quimibond" name="CFDI 4.0 nómina (Quimibond)"
               inherit_id="l10n_mx_hr_payroll_account_edi.cfdiv40_nomina">
         <xpath expr="//*[local-name()='Nomina']//*[local-name()='Emisor']" position="attributes">
             <attribute name="t-att-RegistroPatronal">qb_nomina['registro_patronal']</attribute>
+            <attribute name="t-att-Curp">nomina_emisor.get('curp')</attribute>
+            <attribute name="t-att-RfcPatronOrigen">nomina_emisor.get('rfc_patron_origen')</attribute>
         </xpath>
         <xpath expr="//*[local-name()='Nomina']//*[local-name()='Receptor']" position="attributes">
             <attribute name="t-att-SalarioDiarioIntegrado">qb_nomina['salario_diario_integrado']</attribute>
