@@ -50,6 +50,12 @@ la programación de Tintorería de sus productos). Pruebas: `test_ficha_estado`.
 Se retira `test_tolerancias.test_03_migracion_conserva_rango`, que corría la migración de 2.29.0 (producción
 ya pasó por ella: está en 2.32.1); limpieza de pruebas del build de Odoo.sh, 2026-11-24.
 
+**Ya fabrica con otra lista** (Jose, 2026-11-30, por las 62 listas A-/B- que José Sacramento arma a mano en
+qbtesting): si la tela tiene activa una lista con operaciones que no es del flujo, la ficha muestra «Fabrica con:
+<lista>» con enlace y oculta «Activar» (y `action_ft_activar` lo rechaza). Así no se enciende una segunda lista ni se
+le pasan los datos de la ficha encima a la A-. Al archivar esa lista vuelve el botón. Las listas viejas de un renglón
+sin operaciones no cuentan (la del flujo se pone primero al activarla, como antes). Prueba: `test_07`.
+
 ## 19.0.2.32.1 — 2026-11-24
 
 - Solo sube la versión para que main vuelva a cargar el módulo. La 2.32.0 entró a main dos veces con la misma

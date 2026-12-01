@@ -530,7 +530,9 @@ class QbRelease(models.Model):
             profile = release.profile_id
             partner = profile.partner_id.commercial_partner_id
             ship_to = profile.ship_to_id
-            plant = (profile.plant or False) if not ship_to else False
+            # 3.38.0 (Jose, 30-nov): la planta del perfil va a la línea aunque el perfil también tenga dirección
+            # de entrega (antes FXI Juárez quedaba con dirección y sin planta).
+            plant = profile.plant or False
             demand = defaultdict(float)
             info = {}
             for line in release.line_ids:
@@ -538,6 +540,7 @@ class QbRelease(models.Model):
                 demand[key] += line.qty
                 part = line.release_part_id
                 info.setdefault(key, {'customer_part': part.customer_part or False,
+                                      'customer_part_id': part.catalog_part_id.id or False,
                                       'customer_po': part.customer_po or False,
                                       'delivery_date': line.date_customer})
             start = min(week for (_p, week) in demand)
@@ -551,14 +554,21 @@ class QbRelease(models.Model):
             articulos = products.mapped(lambda p: p.qb_articulo_id or p)
             existing = Line.search([
                 ('company_id', '=', release.company_id.id), ('partner_id', '=', partner.id),
-                ('ship_to_id', '=', ship_to.id or False), ('plant', '=', plant),
+                *Line._qb_place_domain(ship_to, plant),
                 # El código del artículo cuenta aunque su propio artículo no esté calculado todavía.
                 '|', '|', ('product_id', 'in', products.ids), ('product_id', 'in', articulos.ids),
                 ('articulo_id', 'in', articulos.ids),
                 ('week', '>=', lower)])
             asked = dict(demand)
             demand, rule_notes = release._qb_apply_rules(demand, info, existing, current, terms)
-            by_key = {(ln.product_id, ln.week): ln for ln in existing}
+            by_key, repeated = {}, Line
+            # Con dirección de entrega la planta no distingue: una línea sin planta (antes de 3.38.0) y otra con
+            # ella son la misma semana; se queda la primera y la otra se trata como semana que ya no viene.
+            for ln in existing.sorted(lambda l: ((l.plant or False) != plant, l.id)):
+                if (ln.product_id, ln.week) in by_key:
+                    repeated |= ln
+                else:
+                    by_key[(ln.product_id, ln.week)] = ln
             by_articulo = defaultdict(list)
             for ln in existing:
                 by_articulo[(ln.product_id.qb_articulo_id or ln.product_id, ln.week)].append(ln)
@@ -573,7 +583,7 @@ class QbRelease(models.Model):
             for (product, week), qty in demand.items():
                 ask = asked.get((product, week), 0.0)
                 qty_origen, uom_origen = Line._qb_en_unidad(product, qty, unit_of.get(product))
-                vals = dict(info[(product, week)], qty_origen=qty_origen, uom_origen=uom_origen,
+                vals = dict(info[(product, week)], plant=plant, qty_origen=qty_origen, uom_origen=uom_origen,
                             origen='release', release_id=release.id, qty_release=ask,
                             ajustado=False, release_cambio=False,
                             regla_nota=rule_notes.get((product, week), False))
@@ -590,7 +600,7 @@ class QbRelease(models.Model):
                             line.qty_venta, line.qty_venta,
                             note="El cliente ahora pide %s (antes %s); se conserva el ajuste de Ventas" % (
                                 _qb_fmt(qty), _qb_fmt(line.qty_release))))
-                    keep = dict(info[(product, week)], qty_release=qty, release_id=release.id,
+                    keep = dict(info[(product, week)], plant=plant, qty_release=qty, release_id=release.id,
                                 release_cambio=line.release_cambio or differs)
                     Apply.browse(line.id).write(keep)
                     kept += 1
@@ -617,7 +627,8 @@ class QbRelease(models.Model):
             created = len(new_lines)
             # Lo anterior a la primera semana del release (las congeladas que el release ya no trae)
             # no se toca.
-            stale = Line.browse([ln.id for ln in by_key.values() if ln.week >= start])
+            stale = Line.browse([ln.id for ln in by_key.values() if ln.week >= start]) \
+                | repeated.filtered(lambda l: l.week >= start)
             # 3.17.0: una semana ajustada que el release ya no trae se queda, marcada.
             stale_kept = stale.filtered('ajustado')
             for line in stale_kept:
