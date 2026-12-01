@@ -38,7 +38,7 @@ class MrpHojaRevisionWizard(models.TransientModel):
 
     @api.depends_context('uid')
     def _compute_production_domain_ids(self):
-        ordenes = self.env['mrp.production'].sudo()._ordenes_clasificacion(solo_no_liberadas=True)
+        ordenes = self.env['mrp.production'].sudo()._ordenes_revision()
         for wiz in self:
             wiz.production_domain_ids = ordenes
 
@@ -46,7 +46,7 @@ class MrpHojaRevisionWizard(models.TransientModel):
         self.ensure_one()
         self._verificar_empleado()
         orden = self.production_id.sudo()
-        if orden not in self.env['mrp.production'].sudo()._ordenes_clasificacion(solo_no_liberadas=True):
-            raise UserError(_('La orden %s ya no está abierta o laboratorio ya la liberó: no se revisa tela acabada.',
+        if orden not in self.env['mrp.production'].sudo()._ordenes_revision():
+            raise UserError(_('La orden %s ya no está abierta: no se revisa tela acabada.',
                               orden.name))
         return self.env['mrp.hoja.calidad']._abrir(self.production_id.sudo().product_id, 'inspeccion')

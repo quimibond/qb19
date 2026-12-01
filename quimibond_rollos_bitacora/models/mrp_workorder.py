@@ -120,8 +120,9 @@ class MrpWorkorder(models.Model):
             orden = wo.production_id
             if not orden._insp_orden_m_en_empaque():
                 continue
-            orden._validar_liberacion_lab()  # 3.20.0
-            sin_clasificar = orden.rollo_final_m_ids.filtered(lambda r: r.estado == 'inspeccionado')
+            # 3.31.0: los PQ sin liberar no se clasifican; pasan a la orden en metros pendiente al cerrar.
+            sin_clasificar = orden.rollo_final_m_ids.filtered(lambda r: r.estado == 'inspeccionado') \
+                - orden._rollos_pq_por_revisar()
             if sin_clasificar:
                 raise UserError(_(
                     'Faltan %(n)s rollos por clasificar en Empaque en %(m)s: %(r)s. Confirma o cambia la calidad de cada '

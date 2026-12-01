@@ -77,12 +77,12 @@ class TestLiberacionLab(TransactionCase):
         with self.assertRaisesRegex(UserError, 'laboratorio'):
             self.workorder.action_clasificar_rollo()
 
-    def test_04_la_orden_no_cierra_sin_liberar(self):
+    def test_04_la_orden_no_cierra_sin_ningun_rollo_liberado(self):
+        """3.31.0: con rollos por liberar el cierre es parcial; sin ningún rollo liberado no hay nada que registrar."""
         self._final(1, 'PQ')
-        with self.assertRaisesRegex(UserError, 'laboratorio'):
+        with self.assertRaisesRegex(UserError, 'liberar|liberado'):
             self.orden_b.button_mark_done()
-        with self.assertRaisesRegex(UserError, 'laboratorio'):
-            self.workorder._validar_clasificacion_empaque()
+        self.workorder._validar_clasificacion_empaque()  # los PQ sin liberar no cuentan como «por clasificar»
 
     def test_05_liberar_con_numero_de_empleado(self):
         self._final(1, 'PQ')

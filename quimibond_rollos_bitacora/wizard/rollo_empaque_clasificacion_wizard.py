@@ -161,7 +161,8 @@ class RolloEmpaqueClasificacionWizard(models.TransientModel):
     @api.depends('production_id', 'rollo_id')
     def _compute_pendientes(self):
         for wiz in self:
-            wiz.pendientes = len(wiz.production_id.rollo_final_m_ids.filtered(lambda r: r.estado == 'inspeccionado'))
+            wiz.pendientes = len(wiz.production_id.rollo_final_m_ids.filtered(lambda r: r.estado == 'inspeccionado')
+                                 - wiz.production_id._rollos_pq_por_revisar())
 
     # ------------------------------------------------------------------ registro
     def _validar(self):
@@ -177,6 +178,9 @@ class RolloEmpaqueClasificacionWizard(models.TransientModel):
             raise UserError(_('Escanea la etiqueta preliminar del rollo.'))
         if rollo.estado == 'registrado':
             raise UserError(_('El rollo %s ya está registrado en inventario.', rollo.name))
+        if rollo in orden._rollos_pq_por_revisar():
+            raise UserError(_('El rollo %s está pendiente de liberar por laboratorio: no se clasifica hasta que lo '
+                              'libere.', rollo.name))
         if self.pesar:
             if self.tara_faltante:
                 raise UserError(_(
