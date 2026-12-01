@@ -178,6 +178,15 @@ class TestHojasCalidad(TransactionCase):
         self.assertEqual(self.orden_kg.sudo()._hoja_orden_m_abierta(), False, 'Sin orden en metros ligada, cerrada = fuera')
         self.assertNotIn(self.orden_kg, self.env['mrp.production'].sudo()._ordenes_rama())
 
+    def test_14_las_listas_de_calidad_no_sustituyen_la_lista_general_de_ordenes(self):
+        """3.2.2: con prioridad por defecto, Odoo tomaba la lista de Calidad como lista general de Órdenes de fabricación
+        (la fila abría el libro en vez de la orden). Deben tener prioridad alta y solo usarse por id."""
+        vistas = self.env.ref('quimibond_hojas_calidad.mrp_production_hoja_rama_list') | \
+            self.env.ref('quimibond_hojas_calidad.mrp_production_hoja_revision_list')
+        self.assertTrue(all(v.priority > 16 for v in vistas))
+        por_omision = self.env['mrp.production'].get_view(view_type='list')
+        self.assertNotIn(por_omision['id'], vistas.ids)
+
     def test_11_menus_de_calidad(self):
         for xmlid in ('menu_registro_rama', 'menu_revision_tela_acabada', 'menu_liberar_empaque'):
             self.assertTrue(self.env.ref('quimibond_hojas_calidad.' + xmlid))

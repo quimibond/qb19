@@ -4,6 +4,9 @@
     <record id="mrp_production_hoja_rama_list" model="ir.ui.view">
         <field name="name">mrp.production.hoja.rama.list</field>
         <field name="model">mrp.production</field>
+        <!-- Prioridad alta: estas listas solo se usan cuando el menú de Calidad las pide por id; con la prioridad por
+             defecto Odoo podía tomarlas como la lista general de Órdenes de fabricación. -->
+        <field name="priority">99</field>
         <field name="arch" type="xml">
             <list string="Registro Rama: órdenes en kg" create="0" edit="0" delete="0"
                   action="action_abrir_libro_rama" type="object">
@@ -21,6 +24,9 @@
     <record id="mrp_production_hoja_revision_list" model="ir.ui.view">
         <field name="name">mrp.production.hoja.revision.list</field>
         <field name="model">mrp.production</field>
+        <!-- Prioridad alta: estas listas solo se usan cuando el menú de Calidad las pide por id; con la prioridad por
+             defecto Odoo podía tomarlas como la lista general de Órdenes de fabricación. -->
+        <field name="priority">99</field>
         <field name="arch" type="xml">
             <list string="Revisión tela acabada: órdenes en metros" create="0" edit="0" delete="0"
                   action="action_abrir_libro_revision" type="object">
