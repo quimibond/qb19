@@ -18,6 +18,10 @@
          tronaba con KeyError antes de llegar al PAC (staging, 1-dic-2026).
          Con None QWeb omite el atributo, que es opcional en el SAT.
 
+         SubsidioAlEmpleo no sale en el OtroPago 007 P105 (reversa de
+         subsidio, hr.payslip._qb_ajuste_subsidio marca qb_sin_subsidio):
+         así lo timbra NOI y el SAT lo acepta.
+
          Revisar esta herencia en cada actualización del módulo
          l10n_mx_hr_payroll_account_edi. -->
     <template id="cfdiv40_nomina_quimibond" name="CFDI 4.0 nómina (Quimibond)"
@@ -35,6 +39,9 @@
             <attribute name="t-att-SalarioBaseCotApor">qb_nomina['salario_base_cot_apor']</attribute>
             <attribute name="t-att-ClaveEntFed">qb_nomina['clave_ent_fed']</attribute>
             <attribute name="t-att-NumEmpleado">qb_nomina['num_empleado']</attribute>
+        </xpath>
+        <xpath expr="//*[local-name()='OtroPago']/*[local-name()='SubsidioAlEmpleo']" position="attributes">
+            <attribute name="t-if">otro_pago['tipo_otro_pago'] in ['002', '007', '008'] and not otro_pago.get('qb_sin_subsidio')</attribute>
         </xpath>
     </template>
 

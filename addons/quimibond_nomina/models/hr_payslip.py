@@ -356,6 +356,78 @@ class HrPayslip(models.Model):
                     cambiados += 1
         return cambiados
 
+    # ------------------------------------------------------------------
+    # Subsidio negativo: ajuste P105 / D103 como NOI
+    # ------------------------------------------------------------------
+    AJUSTE_OTRO_PAGO = {'tipo_otro_pago': '007', 'clave': 'P105', 'concepto': 'ISR AJUSTADO POR SUBSIDIO'}
+    AJUSTE_DEDUCCION = {'tipo_deduccion': '107', 'clave': 'D103', 'concepto': 'AJUSTE AL SUBSIDIO CAUSADO'}
+
+    @classmethod
+    def _qb_sumar(cls, dic, llave, delta):
+        if isinstance(dic, dict):
+            dic[llave] = round(cls._qb_importe(dic.get(llave)) + delta, 2)
+
+    def _qb_ajuste_subsidio(self, cfdi_values):
+        """Cuando la línea ``SUBSIDY`` del recibo es negativa (se revierte
+        subsidio de nóminas anteriores del mes), el módulo de Odoo la manda
+        como OtroPago 002 con ``SubsidioCausado`` negativo y el importe en
+        positivo: el PAC lo rechaza (NOM107) y el total del CFDI sube el doble
+        de la reversa. NOI lo timbra así (XML de RH, S-323 Sem 45 y S-12
+        Sem 49, timbrados por el SAT):
+
+        * OtroPago 007 ``P105`` «ISR AJUSTADO POR SUBSIDIO» por la reversa, sin
+          nodo ``SubsidioAlEmpleo``;
+        * la deducción de ISR (002) sube en la reversa;
+        * deducción 107 ``D103`` «AJUSTE AL SUBSIDIO CAUSADO» por la reversa.
+
+        El neto del recibo no cambia (sube otros pagos R y deducciones 2R).
+        Devuelve la reversa aplicada (0.0 si no hubo)."""
+        self.ensure_one()
+        total = self._qb_nomina_line_total('SUBSIDY')
+        reversa = round(-(total or 0.0), 2)
+        if reversa <= 0:
+            return 0.0
+        otros = cfdi_values.get('otro_pago_list')
+        if not isinstance(otros, list):
+            otros = cfdi_values['otro_pago_list'] = []
+        quitar = [i for i, it in enumerate(otros)
+                  if isinstance(it, dict) and it.get('tipo_otro_pago') == '002'
+                  and (self._qb_importe(it.get('subsidio_causado')) < 0 or self._qb_importe(it.get('importe')) < 0)]
+        otros_viejos = round(sum(self._qb_importe(otros[i].get('importe')) for i in quitar), 2)
+        for i in reversed(quitar):
+            del otros[i]
+        otros.append(dict(self.AJUSTE_OTRO_PAGO, importe=reversa, saldo_a_favor=False, qb_sin_subsidio=True))
+
+        deducciones = cfdi_values.get('deduccion_list')
+        if not isinstance(deducciones, list):
+            deducciones = cfdi_values['deduccion_list'] = []
+        isr = next((it for it in deducciones if isinstance(it, dict) and it.get('tipo_deduccion') == '002'), None)
+        if isr is None:
+            deducciones.append({'tipo_deduccion': '002', 'clave': 'ISR', 'concepto': 'ISR', 'importe': reversa})
+        else:
+            self._qb_sumar(isr, 'importe', reversa)
+        deducciones.append(dict(self.AJUSTE_DEDUCCION, importe=reversa))
+
+        delta_otros = round(reversa - otros_viejos, 2)
+        nomina_deducciones = cfdi_values.get('nomina_deducciones')
+        if not isinstance(nomina_deducciones, dict):
+            nomina_deducciones = cfdi_values['nomina_deducciones'] = {}
+        self._qb_sumar(nomina_deducciones, 'total_impuestos_retenidos', reversa)
+        self._qb_sumar(nomina_deducciones, 'total_otras_deducciones', reversa)
+        nomina = cfdi_values.get('nomina')
+        self._qb_sumar(nomina, 'total_deducciones', 2 * reversa)
+        self._qb_sumar(nomina, 'total_otros_pagos', delta_otros)
+        concepto = cfdi_values.get('concepto')
+        self._qb_sumar(concepto, 'valor_unitario', delta_otros)
+        self._qb_sumar(concepto, 'importe', delta_otros)
+        self._qb_sumar(concepto, 'descuento', 2 * reversa)
+        self._qb_sumar(cfdi_values, 'subtotal', delta_otros)
+        self._qb_sumar(cfdi_values, 'descuento', 2 * reversa)
+        self._qb_sumar(cfdi_values, 'total', delta_otros - 2 * reversa)
+        _logger.info('quimibond_nomina: recibo %s: subsidio negativo %.2f timbrado como P105/D103 '
+                     '(se quitaron %d otros pagos 002 por %.2f)', self.id, reversa, len(quitar), otros_viejos)
+        return reversa
+
     def _l10n_mx_edi_add_payslip_cfdi_values(self, cfdi_values, *args, **kwargs):
         res = super()._l10n_mx_edi_add_payslip_cfdi_values(cfdi_values, *args, **kwargs)
         if len(self) == 1:
@@ -368,6 +440,9 @@ class HrPayslip(models.Model):
                 _logger.exception('quimibond_nomina: recibo %s: no se pudieron calcular los nodos '
                                   'HorasExtra; el CFDI sale sin ellos', self.id)
                 cfdi_values[KEY_HORAS_EXTRA] = {}
+            # Sin try: si el ajuste falla, mejor que el CFDI no salga a que
+            # salga con el subsidio al revés (el PAC lo rechaza igual).
+            self._qb_ajuste_subsidio(cfdi_values)
             try:
                 self._qb_conceptos_en_espanol(cfdi_values)
             except Exception:  # noqa: BLE001 — los conceptos en inglés no invalidan el CFDI
