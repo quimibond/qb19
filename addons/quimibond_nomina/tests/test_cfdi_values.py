@@ -158,3 +158,19 @@ class TestCfdiValues(TransactionCase):
         cv = {'receptor': {'rfc': 'X'}}
         self.assertEqual(slip._qb_nomina_patch_cfdi_values(cv, slip._qb_nomina_cfdi_values()), [])
         self.assertEqual(cv, {'receptor': {'rfc': 'X'}})
+
+
+class TestCfdiEmisorSinLlaves(TransactionCase):
+    """La plantilla de fábrica lee ``nomina_emisor['rfc_patron_origen']`` y el
+    código de Odoo ya no pone esa llave: el timbrado tronaba con KeyError.
+    La vista heredada la lee con ``.get()``."""
+
+    def test_emisor_sin_rfc_patron_origen_no_truena(self):
+        tmpl = 'l10n_mx_hr_payroll_account_edi.cfdiv40_nomina'
+        arch = self.env['ir.qweb']._get_template(tmpl)[0]
+        emisor = [n for n in arch.iter() if isinstance(n.tag, str) and n.tag.endswith('Emisor')
+                  and 'nomina12' in n.tag]
+        self.assertTrue(emisor, 'no se encontró nomina12:Emisor en la plantilla')
+        attrs = emisor[0].attrib
+        self.assertEqual(attrs.get('t-att-RfcPatronOrigen'), "nomina_emisor.get('rfc_patron_origen')")
+        self.assertEqual(attrs.get('t-att-Curp'), "nomina_emisor.get('curp')")
