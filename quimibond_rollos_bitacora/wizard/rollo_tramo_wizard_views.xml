@@ -95,7 +95,6 @@
                                 <field name="lote_name" style="font-weight: bold;"/>
                             </group>
                         </group>
-                        <field name="con_tara"/>
                         <field name="tramo_ids" options="{'no_create': True}" string="Tramos de ESTE rollo (quita los que van en otro)">
                             <list>
                                 <field name="bitacora_id" string="Rollo de Rama"/>
@@ -121,6 +120,10 @@
                                     <label for="tara_kg" string="TARA DE INSPECCIÓN"/><br/>
                                     <field name="tara_kg" readonly="1"
                                            style="font-size: 2.5em; font-weight: bold; text-align: center;"/>
+                                    <div class="mt-2">
+                                        <field name="con_tara" nolabel="1"/>
+                                        <label for="con_tara" string="Lleva tara (tubo o empaque)" class="ms-1"/>
+                                    </div>
                                 </div>
                                 <div class="col-4">
                                     <label for="kg_neto" string="PESO NETO"/><br/>

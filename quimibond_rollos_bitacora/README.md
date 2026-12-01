@@ -700,3 +700,20 @@ DESPERDICIO TEJIDO (`producto_desperdicio`), así que:
 - El rollo nace con `product_id` = DESPERDICIO TEJIDO (antes se llenaba solo al cerrar el baño). Al cerrar, entra a inventario
   como siempre: subproducto en kg, lote del rollo, ubicación de Desperdicio (o Liberación con `ingreso_liberacion`).
 - Prueba `test_clasificacion.test_09`.
+
+## 3.31.4 (Desperdicio de JUNTAR TRAMOS = subproducto de Rama, 1-dic-2026)
+
+Prueba del piloto: el rollo de Desperdicio de JUNTAR TRAMOS debe registrarse igual que el desperdicio que se pesa con el
+botón de Rama.
+
+- Al confirmar, los kg entran al movimiento del subproducto DESPERDICIO TEJIDO de la **orden en kg** con el **lote del mes**
+  (`<baño>-<mm-aaaa>`, el mismo de Rama; si ya tiene línea se suman los kg) y el movimiento queda marcado. Al cerrar el baño pasa
+  a la 17 con la transferencia que Almacén valida (`_traspasar_desperdicio_rama`).
+- El rollo de Desperdicio nace **Registrado** (`product_id`, lote y ubicación 17): ya no pasa a la orden en metros ni a Empaque.
+  Su etiqueta (3.31.3) lleva ese lote y los kg.
+- Campo `desperdicio_tramos_kg` en la orden en kg: no entra en «Desperdicio de Rama» (esos kg ya están en el peso de los rollos).
+  Si Rama pesa su desperdicio después, suma lo de tramos en la misma línea.
+- Anular el rollo de tramos de Desperdicio (responsable de Manufactura, baño abierto) quita sus kg del subproducto y deja el
+  tramo pendiente.
+- Vista de JUNTAR TRAMOS: «Lleva tara (tubo o empaque)» ahora tiene etiqueta y está junto a la tara y el peso.
+- Pruebas: `test_83b` (ampliada) y `test_83e`.
