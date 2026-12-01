@@ -369,6 +369,23 @@ class QbForecastLine(models.Model):
             [line._qb_change_vals(0.0, line.qty_venta) for line in lines])
         return lines
 
+    def _qb_check_delivery_after_week(self):
+        """3.39.0: la fecha de entrega del cliente no queda antes del lunes de la semana de embarque."""
+        bad = self.filtered(lambda l: l.delivery_date and l.week and l.delivery_date < l.week)
+        if bad:
+            raise UserError("La fecha de entrega del cliente no puede quedar antes de la semana de embarque:\n- %s" % (
+                "\n- ".join("%s, semana del %s: entrega %s" % (
+                    l.product_id.display_name, l.week.strftime('%d-%m-%Y'), l.delivery_date.strftime('%d-%m-%Y'))
+                    for l in bad[:10])))
+
+    @api.onchange('week')
+    def _onchange_qb_week_delivery(self):
+        """En la pantalla, mover la semana mueve la fecha de entrega los mismos días (3.39.0)."""
+        origin = self._origin
+        if not (self.week and origin.week and origin.delivery_date) or self.delivery_date != origin.delivery_date:
+            return
+        self.delivery_date = origin.delivery_date + (monday_of(self.week) - origin.week)
+
     @api.model
     def _qb_en_unidad(self, product, qty_venta, unit):
         """(qty_origen, uom_origen) para escribir ``qty_venta`` (unidad de venta) en ``unit``. Si no hay
@@ -406,11 +423,22 @@ class QbForecastLine(models.Model):
         if vals.get('week'):
             vals['week'] = monday_of(fields.Date.to_date(vals['week']))
             vals['week_id'] = self.env['qb.forecast.week']._qb_get([vals['week']])[vals['week']].id
+        automatic = any(self.env.context.get(k) for k in ('qb_release_apply', 'qb_pedido_sync', 'qb_forecast_import'))
+        # 3.39.0 (Jose, 1-dic): mover a mano la semana de embarque mueve la fecha de entrega del cliente los
+        # mismos días; antes se quedaba y podía quedar antes del embarque.
+        shift = {line.id: (line.week, line.delivery_date) for line in self if line.delivery_date} \
+            if vals.get('week') and 'delivery_date' not in vals and not automatic else {}
         tracked = {'qty_origen', 'uom_origen', 'product_id'} & set(vals)
         before = {line.id: line.qty_venta for line in self} if tracked else {}
         # 3.17.0: un cambio de cantidad que no viene de aplicar un release es un ajuste de Ventas.
         manual = bool({'qty_origen', 'uom_origen'} & set(vals)) and not self.env.context.get('qb_release_apply')
         res = super().write(vals)
+        for line in self.filtered(lambda l: l.id in shift):
+            old_week, old_delivery = shift[line.id]
+            if line.week != old_week:
+                super(QbForecastLine, line).write({'delivery_date': old_delivery + (line.week - old_week)})
+        if not automatic and {'week', 'delivery_date'} & set(vals):
+            self._qb_check_delivery_after_week()
         # 3.38.0: la parte del catálogo sigue a la parte, el producto y el cliente de la línea.
         if 'customer_part_id' not in vals and {'customer_part', 'product_id', 'partner_id', 'ship_to_id'} & set(vals):
             unlinked = self.filtered(lambda l: l.customer_part_id and (
