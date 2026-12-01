@@ -24,7 +24,8 @@ class MrpProduction(models.Model):
         'Pendiente de liberación de laboratorio', compute='_compute_liberacion_lab_pendiente',
         help='La orden en metros tiene rollos PQ por revisar en laboratorio y todavía no se libera para Empaque.')
 
-    @api.depends('state', 'liberada_lab', 'rollo_final_m_ids.clasificacion', 'rollo_final_m_ids.estado')
+    @api.depends('state', 'liberada_lab', 'rollo_final_m_ids.clasificacion', 'rollo_final_m_ids.estado',
+                 'rollo_final_m_ids.liberado_lab')
     def _compute_liberacion_lab_pendiente(self):
         for orden in self:
             orden.liberacion_lab_pendiente = bool(
@@ -46,18 +47,25 @@ class MrpProduction(models.Model):
 
     def _rollos_pq_por_revisar(self):
         """Rollos finales que Inspección clasificó como PQ y Empaque todavía no clasifica: son los que revisa laboratorio.
-        Los que Empaque ya clasificó no cuentan (órdenes en curso al desplegar esta versión)."""
+        Los que Empaque ya clasificó no cuentan (órdenes en curso al desplegar esta versión). 3.31.0: tampoco los que
+        laboratorio ya liberó (liberaciones parciales, rollo por rollo)."""
         self.ensure_one()
         return self.rollo_final_m_ids.filtered(
-            lambda r: r.estado == 'inspeccionado' and r.clasificacion == 'PQ').sorted('secuencia')
+            lambda r: r.estado == 'inspeccionado' and r.clasificacion == 'PQ' and not r.liberado_lab).sorted('secuencia')
 
     def _validar_liberacion_lab(self):
+        """3.31.0: CLASIFICAR abre si hay algún rollo que Empaque pueda clasificar (de otra calidad que PQ o ya liberado);
+        si todos esperan a laboratorio, avisa."""
         for orden in self:
-            if orden.liberacion_lab_pendiente:
+            if not orden.liberacion_lab_pendiente:
+                continue
+            por_revisar = orden._rollos_pq_por_revisar()
+            clasificables = orden.rollo_final_m_ids.filtered(lambda r: r.estado == 'inspeccionado') - por_revisar
+            if not clasificables:
                 raise UserError(_(
-                    'La orden %(o)s tiene %(n)s rollos PQ por revisar en laboratorio. Laboratorio debe liberarla con '
-                    '«LIBERAR PARA EMPAQUE» antes de clasificar o cerrar.', o=orden.name,
-                    n=len(orden._rollos_pq_por_revisar())))
+                    'La orden %(o)s tiene %(n)s rollos PQ por revisar en laboratorio. Laboratorio debe liberarlos con '
+                    '«LIBERAR PARA EMPAQUE» (puede ser rollo por rollo) antes de clasificar.', o=orden.name,
+                    n=len(por_revisar)))
 
     def action_liberar_empaque(self):
         """Abre la ventana con la que laboratorio libera la orden en metros para Empaque."""
@@ -85,6 +93,6 @@ class MrpProduction(models.Model):
 
     def button_mark_done(self):
         # Mismo criterio que el cierre desde Empaque (3.11.0): la llamada interna de ese cierre ya pasó por aquí.
-        if not self.env.context.get('qb_insp_desde_empaque'):
-            self.filtered(lambda o: o._insp_orden_m_en_empaque())._validar_liberacion_lab()
+        # 3.31.0: con rollos PQ sin liberar el cierre es parcial (los liberados entran al inventario y los demás pasan a
+        # una orden en metros pendiente); la validación está en el cierre de Empaque.
         return super().button_mark_done()

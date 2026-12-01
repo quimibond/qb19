@@ -6,4 +6,9 @@
         <field name="key">quimibond_rollos_bitacora.tolerancia_peso_pct</field>
         <field name="value">1</field>
     </record>
+    <!-- 3.30.0 (piloto, 2026-11-26): los rollos clasificados entran a Toluca/Stock/Liberación. -->
+    <record id="param_ingreso_liberacion" model="ir.config_parameter">
+        <field name="key">quimibond_rollos_bitacora.ingreso_liberacion</field>
+        <field name="value">1</field>
+    </record>
 </odoo>

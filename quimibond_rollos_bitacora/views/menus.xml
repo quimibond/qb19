@@ -42,4 +42,10 @@
               action="action_mrp_production_inspeccion_sin_cerrar"
               groups="mrp.group_mrp_user"
               sequence="47"/>
+    <menuitem id="menu_mrp_rollo_acceso"
+              name="Empleados por botón"
+              parent="mrp.menu_mrp_configuration"
+              action="action_mrp_rollo_acceso_manufactura"
+              groups="mrp.group_mrp_manager"
+              sequence="65"/>
 </odoo>

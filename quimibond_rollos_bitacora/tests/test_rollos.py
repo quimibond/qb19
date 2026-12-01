@@ -13,6 +13,8 @@ class TestRollos(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        # 3.30.0: estas pruebas miden el flujo anterior (cada rollo a 14/15/16/17); el ingreso a Liberación tiene las suyas.
+        cls.env['ir.config_parameter'].sudo().set_param('quimibond_rollos_bitacora.ingreso_liberacion', '0')
         cls.kg = cls.env.ref('uom.product_uom_kgm')
         # Códigos propios de la prueba: la base local ya trae los artículos reales (IWJ045Q22JNT160…).
         cls.producto_kg = cls._producto('IZZTEST045Q22JNT160')
@@ -121,21 +123,21 @@ class TestRollos(TransactionCase):
         wiz = self.env['rollo.pesaje.rama.wizard'].new({'production_id': self.orden.id, 'kg_bruto': 53.0})
         self.assertEqual(wiz.lote_name, '%s-0001' % self.orden.numero_bano)  # 3.7.0: sin J aparte
 
-    def test_09_etiqueta_de_rama_68_x_38(self):
-        """3.4.0: la etiqueta de Rama mide 68 x 38 mm y lleva artículo, orden, fecha, centro, kg y el código del lote."""
+    def test_09_etiqueta_de_rama_10_x_7_6(self):
+        """3.4.0: la etiqueta de Rama mide 10 x 7.6 cm (3.25.0) y lleva artículo, orden, fecha, centro, kg y el código del lote."""
         rama = self.env['mrp.workcenter'].create({'name': 'RAMA ETIQUETA', 'code': 'RETQ'})
         lote = self.env['stock.lot'].create({'name': '00004-0001', 'product_id': self.producto_kg.id})
         rollo = self.env['mrp.rollo.bitacora'].create({
             'production_id': self.orden.id, 'secuencia': 1, 'lot_id': lote.id, 'workcenter_rama_id': rama.id,
             'kg_rama': 51.9})
         zpl = rollo._zpl_etiqueta_rama()
-        self.assertTrue(zpl.startswith('^XA^PW544^LL304'))  # 68 x 38 mm a 203 dpi
-        for texto in ('ARTÍCULO: %s' % (self.producto_kg.default_code or self.producto_kg.name),
+        self.assertTrue(zpl.startswith('^XA^PW800^LL608'))  # 10 x 7.6 cm a 203 dpi
+        for texto in ('ARTICULO: %s' % (self.producto_kg.default_code or self.producto_kg.name),
                       'ORDEN: %s' % self.orden.name, 'FECHA: ', 'CENTRO: RAMA ETIQUETA', 'KG: 51.90'):
             self.assertIn(texto, zpl)
         datos, _modulos = rollo._code128_zpl('00004-0001')
         self.assertIn('^FD%s^FS' % datos, zpl)
-        self.assertIn('^BY3,', zpl)
+        self.assertNotRegex(zpl, '[^\x00-\x7f]')  # sin acentos: la etiquetadora no los imprimía
 
     # ------------------------------------------------- botón en la lista de operaciones
     def test_10_operacion_de_rama(self):

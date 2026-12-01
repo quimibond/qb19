@@ -14,7 +14,8 @@ from .pesaje_manual import TOLERANCIA_KG, modo_por_defecto, motivo_por_defecto  
 from ..models.mrp_rollo_bitacora import CLASIFICACIONES_CAPTURA, PARAM_ALERTA_DIFERENCIA_PCT
 from ..models.mrp_rollo_final import PARAM_ALERTA_MERMA_PCT
 
-CALIDADES_TRAMOS = [c for c in CLASIFICACIONES_CAPTURA if c[0] in ('FE', 'SEGUNDA')]
+# 3.28.0 (junta del piloto, 2026-11-26): los tramos también pueden clasificarse como Desperdicio (DESPERDICIO TEJIDO).
+CALIDADES_TRAMOS = [c for c in CLASIFICACIONES_CAPTURA if c[0] in ('FE', 'SEGUNDA')] + [('DESP', 'Desperdicio')]
 
 
 class RolloTramoWizard(models.TransientModel):
@@ -92,7 +93,7 @@ class RolloTramoWizard(models.TransientModel):
             raise UserError(_('La ficha del acabado no tiene rendimiento: captura los metros del tramo.'))
         if not self.defecto_ids:
             raise UserError(_('Captura al menos un defecto: el tramo se quitó por una causa.'))
-        emp = self.env['hr.employee']._qb_operador_requerido(self.empleado_numero)
+        emp = self.env['hr.employee']._qb_operador_requerido(self.empleado_numero, 'inspeccion')
         self.env['mrp.inspeccion.restriccion']._validar_centro(self.workcenter_id, self.product_id)
         return emp
 
@@ -121,7 +122,7 @@ class RolloTramoWizard(models.TransientModel):
 class RolloTramosJuntarWizard(models.TransientModel):
     _name = 'rollo.tramos.juntar.wizard'
     _inherit = ['scale.wizard.mixin']
-    _description = 'Inspección: juntar tramos en un rollo de FE o Segunda'
+    _description = 'Inspección: juntar tramos en un rollo de FE, Segunda o Desperdicio'
 
     production_id = fields.Many2one('mrp.production', 'Orden (kg)', required=True, readonly=True)
     workorder_id = fields.Many2one('mrp.workorder', 'Operación de Inspección', required=True, readonly=True)
@@ -138,6 +139,8 @@ class RolloTramosJuntarWizard(models.TransientModel):
     kg_tramos = fields.Float('Kg de los tramos', compute='_compute_tramos', digits=(12, 4))
     metros_tramos = fields.Float('Metros de los tramos', compute='_compute_tramos', digits=(12, 2))
 
+    con_tara = fields.Boolean('Lleva tara', default=True,
+                              help='Desmárcalo si el rollo armado no lleva tubo ni empaque: el peso neto es el bruto.')
     kg_bruto = fields.Float('Peso bruto (kg)', digits=(12, 4))
     tara_kg = fields.Float('Tara de Inspección (kg)', compute='_compute_pesos', digits=(12, 4))
     tara_faltante = fields.Boolean(compute='_compute_pesos')
@@ -181,14 +184,25 @@ class RolloTramosJuntarWizard(models.TransientModel):
             wiz.kg_tramos = sum(wiz.tramo_ids.mapped('kg_neto'))
             wiz.metros_tramos = sum(wiz.tramo_ids.mapped('metros'))
 
-    @api.depends('product_id', 'kg_bruto')
+    @api.depends('product_id', 'kg_bruto', 'con_tara')
     def _compute_pesos(self):
         Tara = self.env['mrp.tara.producto']
         for wiz in self:
+            if not wiz.con_tara:  # 3.28.0: hay rollos sin tubo ni empaque
+                wiz.tara_faltante = False
+                wiz.tara_kg = 0.0
+                wiz.kg_neto = wiz.kg_bruto
+                continue
             tara = Tara._buscar_tara(wiz.product_id, 'clasificacion_final') if wiz.product_id else Tara
             wiz.tara_faltante = bool(wiz.product_id) and not tara
             wiz.tara_kg = tara.tara_kg
             wiz.kg_neto = wiz.kg_bruto - tara.tara_kg if tara else 0.0
+
+    @api.onchange('tramo_ids')
+    def _onchange_tramo_ids(self):
+        """3.28.0: al elegir qué tramos van en este rollo, los metros y los defectos se proponen de ESOS tramos."""
+        self.metros = sum(self.tramo_ids.mapped('metros'))
+        self.defecto_ids = self.tramo_ids.defecto_ids
 
     @api.depends('production_id')
     def _compute_lote(self):
@@ -225,14 +239,17 @@ class RolloTramosJuntarWizard(models.TransientModel):
                 'Faltan rollos de Rama por inspeccionar (%(n)s): los tramos se juntan cuando todos los rollos del baño '
                 'están inspeccionados.', n=', '.join(sin_inspeccionar.mapped('name'))))
         if not self.tramo_ids:
-            raise UserError(_('No hay tramos por juntar: quita primero el tramo de un rollo con defectos.'))
+            if not orden.tramo_ids.filtered(lambda t: not t.rollo_final_id):
+                raise UserError(_('No hay tramos por juntar: quita primero el tramo de un rollo con defectos.'))
+            raise UserError(_('Elige al menos un tramo para este rollo.'))
         ajenos = self.tramo_ids.filtered(lambda t: t.production_id != orden or t.rollo_final_id)
         if ajenos:
             raise UserError(_('Solo se juntan tramos pendientes de este baño.'))
         if self.tara_faltante:
             raise UserError(_(
                 'No hay tara de Inspección para %s. Captúrala en Manufactura → Configuración → Taras por producto '
-                '(operación «Clasificación final»); el pesaje no asume tara 0.', self.product_id.display_name))
+                '(operación «Clasificación final») o desmarca «Lleva tara» si este rollo no lleva tubo ni empaque.',
+                self.product_id.display_name))
         if self.kg_bruto <= 0:
             raise UserError(_('Captura el peso bruto del rollo armado.'))
         if self.kg_neto <= 0:
@@ -240,14 +257,14 @@ class RolloTramosJuntarWizard(models.TransientModel):
                               t=self.tara_kg))
         if self.weighing_mode == 'manual' and not (self.motivo_manual or '').strip():
             raise UserError(_('Captura el motivo de la captura manual del peso.'))
-        if self.metros <= 0:
+        if self.metros <= 0 and self.clasificacion != 'DESP':  # el Desperdicio puede ir sin metros (3.6.2)
             raise UserError(_('Captura los metros del rollo.'))
         if not self.clasificacion:
-            raise UserError(_('Elige la calidad del rollo de tramos: FE o Segunda.'))
+            raise UserError(_('Elige la calidad del rollo de tramos: FE, Segunda o Desperdicio.'))
         if not self.defecto_ids:
             raise UserError(_('Captura al menos un defecto: un rollo de %s necesita la causa.',
                               dict(CALIDADES_TRAMOS).get(self.clasificacion)))
-        emp = self.env['hr.employee']._qb_operador_requerido(self.empleado_numero)
+        emp = self.env['hr.employee']._qb_operador_requerido(self.empleado_numero, 'juntar_tramos')
         if emp and not emp.siglas:
             raise UserError(_('El operador %s no tiene siglas: captúralas en el empleado (van en la etiqueta).', emp.name))
         self.env['mrp.inspeccion.restriccion']._validar_centro(self.workcenter_id, self.product_id)
@@ -277,7 +294,7 @@ class RolloTramosJuntarWizard(models.TransientModel):
             'kg_neto': self.kg_neto,
             'captura_manual': self.weighing_mode == 'manual',
             'motivo_manual': (self.motivo_manual or False) if self.weighing_mode == 'manual' else False,
-            'metros': self.metros,
+            'metros': self.metros if self.clasificacion != 'DESP' else max(self.metros, 0.0),
             'no_empalmes': self.no_empalmes,
             'clasificacion': self.clasificacion,
             'defecto_ids': [(6, 0, self.defecto_ids.ids)],

@@ -60,8 +60,9 @@ PASOS_PLANTA = ('devanado', 'abridora', 'inspeccion')
 CODIGO_KG = 'Flujo en kg (borrador)'
 CODIGO_M = 'Clasificación final (borrador)'
 # Subproductos de la lista en metros: (parámetro, referencia por defecto). Segundas y desperdicio se venden en kg.
-SALDOS = (('quimibond_ficha_tecnica_tela.saldo_segunda', 'SALDO DE TELA TEJIDO'),
-          ('quimibond_ficha_tecnica_tela.saldo_desperdicio', 'SALDO TEJIDO D'))
+# 2.30.0 (junta del piloto, 2026-11-26): Empaque ya no pesa desperdicio, así que la lista en metros solo lleva el saldo de
+# Segunda; el desperdicio de tramos se registra como DESPERDICIO TEJIDO (quimibond_rollos_bitacora) y no es subproducto.
+SALDOS = (('quimibond_ficha_tecnica_tela.saldo_segunda', 'SALDO DE TELA TEJIDO'),)
 # 2.25.0: subproducto que pesa Rama en la orden en kg (quimibond_rollos_bitacora, «PESAR DESPERDICIO»). Nace con
 # cantidad 0: no es estándar, se registra el peso real de cada orden.
 DESPERDICIO_CODIGO = 'DESPERDICIO TEJIDO'
@@ -478,7 +479,7 @@ class FichaTecnicaAcabadoRutaFamilia(models.Model):
         return avisos
 
     def _ft_poner_saldos(self, bom):
-        """Subproductos de saldo (segundas y desperdicio, en kg) en la lista en metros, con cantidad 0. Los que ya
+        """Subproducto de saldo (segundas, en kg; desde 2.30.0 sin el desperdicio) en la lista en metros, con cantidad 0. Los que ya
         están no se tocan; una referencia que no existe se avisa y se omite (no se inventa el producto)."""
         params = self.env['ir.config_parameter'].sudo()
         avisos = []

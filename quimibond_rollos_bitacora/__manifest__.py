@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Quimibond - Taras y Bitácora de Rollos (Tela Acabada)',
-    'version': '19.0.3.24.2',
+    'version': '19.0.3.31.0',
     'category': 'Manufacturing',
     'summary': 'Tabla de taras por producto y operación, bitácora de rollos y pesaje en Rama de la MO en kg',
     'description': """
@@ -54,6 +54,17 @@ Diseño técnico v5.4, §8, §9, §12.1 y §13.
 * 3.21.0 (Junta de Calidad, 2026-11-13): al liberar, control de calidad registra la calidad final de cada rollo PQ (PQ, FE
   o Segunda; FE y Segunda piden defectos y causa del cambio). Empaque ve la calidad de Inspección y la de laboratorio y
   arranca con la de laboratorio; puede cambiarla antes de confirmar.
+* 3.25.0 (junta del piloto, 2026-11-26): todas las etiquetas de 10 x 7.6 cm, ZPL sin acentos.
+* 3.26.0: Manufactura → Configuración → «Empleados por botón» y Calidad → Laboratorio → «Empleados por botón»: qué empleados
+  usan cada botón de Rama, desperdicio de Rama, Inspección, Juntar Tramos, Clasificación y los de Calidad. Lista vacía = todos.
+* 3.27.0: el Desperdicio Orillas de Rama se pesa en varias bolsas (``mrp.desperdicio.bolsa``): cada una con su peso, su lote
+  (<baño>-<mm-aaaa>-B01...) y su etiqueta; el desperdicio de orillas de la orden es la suma.
+* 3.28.0: Juntar Tramos arma varios rollos por baño: se eligen los tramos de cada rollo, cada grupo con su calidad (FE, Segunda
+  o Desperdicio, que se registra como DESPERDICIO TEJIDO) y su número de rollo; la tara es opcional («Lleva tara»).
+* 3.29.0: Empaque ya no pesa desperdicio en la Clasificación (se retira el botón PESAR DESPERDICIO y su ventana); lo ya pesado
+  en órdenes anteriores se conserva y se sigue sumando al cerrar. La ficha (2.30.0) deja de poner SALDO TEJIDO D en la lista en metros.
+* 3.30.0: los rollos clasificados entran todos a Toluca/Stock/Liberación (sin transferencias 10 → 14/15/16/17); el lote de cada
+  rollo guarda su clasificación y las siglas de sus defectos. Interruptor en Ajustes para volver al flujo anterior.
 """,
     'author': 'Jose Sacramento Consolti',
     'license': 'LGPL-3',
@@ -69,6 +80,7 @@ Diseño técnico v5.4, §8, §9, §12.1 y §13.
         'security/ir.model.access.csv',
         'data/calidad.defecto.tela.csv',
         'data/ir_config_parameter.xml',
+        'data/mrp_rollo_acceso_data.xml',
         'views/calidad_defecto_tela_views.xml',
         'views/mrp_inspeccion_restriccion_views.xml',
         'views/mrp_tara_producto_views.xml',
@@ -77,16 +89,17 @@ Diseño técnico v5.4, §8, §9, §12.1 y §13.
         'views/mrp_production_views.xml',
         'views/mrp_workorder_views.xml',
         'views/res_config_settings_views.xml',
+        'views/stock_lot_views.xml',
         'views/hr_employee_views.xml',
         'wizard/rollo_pesaje_rama_wizard_views.xml',
         'wizard/rollo_inspeccion_wizard_views.xml',
         'wizard/rollo_desperdicio_rama_wizard_views.xml',
         'wizard/rollo_inspeccion_estacion_wizard_views.xml',
         'wizard/rollo_empaque_clasificacion_wizard_views.xml',
-        'wizard/rollo_empaque_desperdicio_wizard_views.xml',
         'wizard/rollo_liberacion_lab_wizard_views.xml',
         'wizard/rollo_tramo_wizard_views.xml',
         'report/report_etiqueta_rama.xml',
+        'views/mrp_rollo_acceso_views.xml',
         'views/menus.xml',
     ],
     'post_init_hook': 'post_init_hook',

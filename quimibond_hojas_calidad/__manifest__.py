@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Quimibond - Libros de calidad (Rama e Inspección)',
-    'version': '19.0.3.0.0',
+    'version': '19.0.3.2.0',
     'category': 'Manufacturing',
     'summary': 'Calidad → Laboratorio tela acabada: Registro Rama y Revisión tela acabada abren el libro del artículo en Documentos',
     'description': """
@@ -20,6 +20,9 @@ genera una hoja por orden y aquí el libro es continuo.
   abre el libro de Inspección del artículo.
 * **Calidad → Laboratorio tela acabada → Liberar para Empaque:** pide la orden y el número de empleado (wizard de
   ``quimibond_rollos_bitacora``, 3.20.x).
+* **Listas de órdenes (3.2.0, junta del piloto 26-nov-2026):** Registro Rama y Revisión tela acabada muestran la lista de
+  órdenes abiertas y el botón «ABRIR LIBRO» de cada fila abre el libro. Una orden se ofrece mientras no se cierre la orden en
+  metros (Rama: la orden en kg sigue en la lista aunque ya haya cerrado; Revisión: ya no se oculta al liberarla).
 * **Cerrar libro y abrir uno nuevo:** archiva el libro lleno (queda en el historial) y copia otra vez la plantilla.
 
 Primera versión: el operador captura a mano en el libro. Llenar la fila de datos de cada rollo desde Odoo queda para una
@@ -35,6 +38,7 @@ segunda etapa.
     'data': [
         'security/ir.model.access.csv',
         'views/mrp_hoja_calidad_views.xml',
+        'views/mrp_production_hoja_views.xml',
         'wizard/mrp_hoja_revision_wizard_views.xml',
         'wizard/mrp_hoja_rama_wizard_views.xml',
         'views/menus.xml',

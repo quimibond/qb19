@@ -27,6 +27,9 @@
                             <field name="workorder_id"/>
                             <field name="tipo" widget="radio"/>
                         </group>
+                        <div class="alert alert-info" role="status" invisible="not bolsas_pesadas">
+                            <field name="bolsas_pesadas" readonly="1" nolabel="1"/>
+                        </div>
                         <div class="alert alert-danger" role="alert" invisible="not ya_pesado">
                             Esta orden ya tiene pesado ese desperdicio. Elige el otro, si falta.
                         </div>

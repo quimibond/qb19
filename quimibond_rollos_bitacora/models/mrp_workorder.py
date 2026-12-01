@@ -60,13 +60,6 @@ class MrpWorkorder(models.Model):
             raise UserError(_('Esta operación no es de Clasificación final.'))
         return self.production_id.with_context(default_workorder_id=self.id).action_liberar_empaque()
 
-    def action_pesar_desperdicio_empaque(self):
-        """3.14.0 (A3.4b): PESAR DESPERDICIO de Empaque desde la operación CLASIFICACION de la orden en metros."""
-        self.ensure_one()
-        if not self.es_clasificacion:
-            raise UserError(_('Esta operación no es de Clasificación final.'))
-        return self.production_id.with_context(default_workorder_id=self.id).action_pesar_desperdicio_empaque()
-
     def _abrir_ventana_operacion(self, es_tipo, modelo, titulo, nombre_operacion):
         """Abre un wizard desde la lista de operaciones (mismo patrón que PESAR en pesaje_rollos_tejido)."""
         self.ensure_one()
@@ -127,8 +120,9 @@ class MrpWorkorder(models.Model):
             orden = wo.production_id
             if not orden._insp_orden_m_en_empaque():
                 continue
-            orden._validar_liberacion_lab()  # 3.20.0
-            sin_clasificar = orden.rollo_final_m_ids.filtered(lambda r: r.estado == 'inspeccionado')
+            # 3.31.0: los PQ sin liberar no se clasifican; pasan a la orden en metros pendiente al cerrar.
+            sin_clasificar = orden.rollo_final_m_ids.filtered(lambda r: r.estado == 'inspeccionado') \
+                - orden._rollos_pq_por_revisar()
             if sin_clasificar:
                 raise UserError(_(
                     'Faltan %(n)s rollos por clasificar en Empaque en %(m)s: %(r)s. Confirma o cambia la calidad de cada '

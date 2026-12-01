@@ -10,8 +10,8 @@ from odoo import api, fields, models, _
 from odoo.exceptions import UserError
 
 from .mrp_rollo_bitacora import (
-    CALIDAD_CORTA, CALIDADES_EN_METROS, CLASIFICACIONES, COLORES, LIBRAS_POR_KG, PARAM_INSPECCION_IMPRIME, PARAM_PRELIM_ALTO,
-    PARAM_PRELIM_ANCHO, SUFIJO_CODIGO, YARDAS_POR_METRO)
+    CALIDAD_CORTA, CALIDADES_EN_METROS, CLASIFICACIONES, COLORES, LIBRAS_POR_KG, PARAM_INSPECCION_IMPRIME, SUFIJO_CODIGO,
+    YARDAS_POR_METRO)
 
 # Calidad → (parámetro de la ubicación, nombre por defecto, unidad en que sale). 3.15.0 (José, 2026-11-08; diseño §2, §8
 # paso 13 y §16): PQ, FE y Segunda son la tela en metros (14, 15 y 16); solo el desperdicio es subproducto en kg (17).
@@ -27,6 +27,16 @@ SALDO_CALIDAD = {
     'SEGUNDA': ('quimibond_ficha_tecnica_tela.saldo_segunda', 'SALDO DE TELA TEJIDO'),
     'DESP': ('quimibond_ficha_tecnica_tela.saldo_desperdicio', 'SALDO TEJIDO D'),
 }
+# 3.28.0 (junta del piloto, 2026-11-26): el rollo de tramos clasificado como Desperdicio se registra con el código
+# DESPERDICIO TEJIDO (el mismo subproducto que pesa Rama). Si no existe, se usa el saldo de las fichas.
+# 3.30.0 (junta del piloto, 2026-11-26): todos los rollos clasificados entran a «Toluca/Stock/Liberación» con su clasificación
+# y sus defectos; Almacén los traspasa a mano a 14, 15, 16, 17 o 31. Con el interruptor en 0 se conserva el flujo anterior
+# (cada rollo a la ubicación de su calidad).
+PARAM_INGRESO_LIBERACION = 'quimibond_rollos_bitacora.ingreso_liberacion'
+PARAM_UBICACION_LIBERACION = 'quimibond_rollos_bitacora.ubicacion_liberacion'
+UBICACION_LIBERACION = 'Liberación'
+PARAM_PRODUCTO_DESPERDICIO = 'quimibond_rollos_bitacora.producto_desperdicio'
+PRODUCTO_DESPERDICIO = 'DESPERDICIO TEJIDO'
 PARAM_ALERTA_MERMA_PCT = 'quimibond_rollos_bitacora.alerta_merma_inspeccion_pct'
 # 3.3.5: la primera y la FE de una orden de desarrollo van al almacén de desarrollos (los saldos siguen a 16 y 17).
 DESTINO_DESARROLLO = ('quimibond_rollos_bitacora.ubicacion_desarrollo', '31 DESARROLLOS TOLUCA')
@@ -125,6 +135,10 @@ class MrpRolloFinal(models.Model):
         'calidad.defecto.tela', 'mrp_rollo_final_defecto_lab_rel', 'final_id', 'defecto_id',
         'Defectos (laboratorio)', readonly=True, copy=False)
     motivo_lab = fields.Char('Causa del cambio (laboratorio)', readonly=True, copy=False)
+    liberado_lab = fields.Boolean(
+        'Liberado por laboratorio', readonly=True, copy=False, index=True,
+        help='3.31.0 (junta del piloto 26-nov-2026): laboratorio libera los rollos PQ de uno en uno; Empaque solo '
+             'clasifica y la orden en metros solo registra los rollos liberados.')
     operador_lab = fields.Char('Liberó (laboratorio)', readonly=True, copy=False)
     fecha_lab = fields.Datetime('Liberado por laboratorio el', readonly=True, copy=False)
     exceso_rama_kg = fields.Float(
@@ -173,8 +187,43 @@ class MrpRolloFinal(models.Model):
             rollo.metros_registro = rollo.metros_final if clasificado else rollo.metros
 
     # ------------------------------------------------------------------ reglas
+    def _actualizar_lote_inventario(self):
+        """3.30.0 (junta del piloto): el lote del rollo en inventario guarda su clasificación y, si es FE, Segunda o
+        Desperdicio, las siglas de los defectos que le asignaron al inspeccionarlo y clasificarlo."""
+        for rollo in self.filtered('lot_id'):
+            clasif = rollo.clasificacion_registro or rollo.clasificacion
+            siglas = (rollo.siglas_defectos_final if rollo.clasificacion_final else rollo.siglas_defectos) \
+                if clasif != 'PQ' else False
+            rollo.lot_id.sudo().write({'clasificacion_rollo': clasif, 'siglas_defectos_rollo': siglas or False})
+
+    @api.model
+    def _ingreso_liberacion(self):
+        """3.30.0: ¿los rollos clasificados entran a Liberación? (interruptor de Ajustes; sí por defecto)."""
+        valor = self.env['ir.config_parameter'].sudo().get_param(PARAM_INGRESO_LIBERACION)
+        return (valor if valor is not None else '1').strip() not in ('0', 'False', 'false', '')
+
+    @api.model
+    def _ubicacion_liberacion(self):
+        """«Toluca/Stock/Liberación» (parámetro ``ubicacion_liberacion``): se busca por nombre y gana la más corta."""
+        nombre = (self.env['ir.config_parameter'].sudo().get_param(PARAM_UBICACION_LIBERACION)
+                  or UBICACION_LIBERACION).strip()
+        ubicaciones = self.env['stock.location'].search([('name', '=ilike', nombre), ('usage', '=', 'internal')])
+        if not ubicaciones:
+            raise UserError(_('No existe la ubicación «%(u)s» (Toluca/Stock/%(u)s) donde entran los rollos clasificados: '
+                              'créala en Inventario → Configuración → Ubicaciones (parámetro %(p)s).',
+                              u=nombre, p=PARAM_UBICACION_LIBERACION))
+        return ubicaciones.sorted(lambda u: (len(u.complete_name), u.id))[:1]
+
     @api.model
     def _ubicacion_calidad(self, clasificacion, desarrollo=False):
+        """Donde entra un rollo clasificado: «Liberación» (3.30.0) o, con el interruptor apagado, la ubicación de su
+        calidad (``_ubicacion_almacen``)."""
+        if self._ingreso_liberacion():
+            return self._ubicacion_liberacion()
+        return self._ubicacion_almacen(clasificacion, desarrollo)
+
+    @api.model
+    def _ubicacion_almacen(self, clasificacion, desarrollo=False):
         """Ubicación interna de la calidad (§4.3), por parámetro; se busca por nombre y gana la más corta (en producción
         hay ubicaciones con el mismo prefijo, «15 PRODUCTO TERMINADO FE TOLUCA15»).
 
@@ -193,6 +242,12 @@ class MrpRolloFinal(models.Model):
 
     @api.model
     def _producto_saldo(self, clasificacion):
+        if clasificacion == 'DESP':
+            codigo = (self.env['ir.config_parameter'].sudo().get_param(PARAM_PRODUCTO_DESPERDICIO)
+                      or PRODUCTO_DESPERDICIO).strip()
+            producto = self.env['product.product'].search([('default_code', '=', codigo)], limit=1)
+            if producto:
+                return producto
         clave, defecto = SALDO_CALIDAD[clasificacion]
         codigo = (self.env['ir.config_parameter'].sudo().get_param(clave) or defecto).strip()
         producto = self.env['product.product'].search([('default_code', '=', codigo)], limit=1)
@@ -209,6 +264,7 @@ class MrpRolloFinal(models.Model):
             clave, defecto = SALDO_CALIDAD[clasificacion]
             codigo = (self.env['ir.config_parameter'].sudo().get_param(clave) or defecto).strip()
             productos |= productos.search([('default_code', '=', codigo)], limit=1)
+        productos |= productos.search([('default_code', '=', PRODUCTO_DESPERDICIO)], limit=1)
         return productos
 
     @api.model
@@ -295,10 +351,10 @@ class MrpRolloFinal(models.Model):
         return {'codigo': codigo, 'color': COLORES.get(codigo_tela[9:11].upper(), codigo_tela[9:11]), 'ancho': ancho}
 
     def _zpl_etiqueta(self):
-        """Etiqueta final con los datos del rollo final, con el diseño de «Etiqueta producto terminado PQ y FE» (3.17.0):
-        PQ con peso neto y bruto; FE, Segunda y Desperdicio con kilos y libras y las siglas de los defectos (el código del
-        producto lleva «..», «.» o «*»). Código de barras: metros-peso neto-lote-rollo; las defectivas, un segundo con el
-        rollo y las siglas. Acomodo y tamaño (76 x 102 mm) en `mrp.rollo.bitacora._zpl_final_acomodo`."""
+        """Etiqueta final con los datos del rollo final (3.25.0, 10 x 7.6 cm): PQ con peso neto y bruto; FE, Segunda y
+        Desperdicio con kilos y libras (el código del producto lleva «..», «.» o «*»). Un solo código de barras:
+        metros-peso neto-lote-rollo. Sin color, ancho ni segundo código con los defectos: la clasificación y las siglas de
+        los defectos quedan en el inventario del rollo. Acomodo en `mrp.rollo.bitacora._zpl_final_acomodo`."""
         self.ensure_one()
         datos = self._datos_etiqueta()
         # 3.12.0: la etiqueta final lleva lo definitivo: lo que Empaque confirmó o cambió; sin clasificar, lo de Inspección.
@@ -306,36 +362,31 @@ class MrpRolloFinal(models.Model):
         clasif = self.clasificacion_registro or self.clasificacion
         metros, kg_neto = self.metros_registro, self.kg_registro
         kg_bruto = self.kg_bruto_final if (clasificado and self.kg_neto_final > 0) else self.kg_bruto
-        siglas_defectos = self.siglas_defectos_final if clasificado else self.siglas_defectos
         pnc = clasif != 'PQ'
         fecha = fields.Datetime.context_timestamp(self, self.fecha or fields.Datetime.now())
         of = self.name.rsplit('-', 1)[0]
         rollo = '%03d' % self.secuencia
         etiqueta = {
             'codigo': '%s%s' % (datos['codigo'], SUFIJO_CODIGO.get(clasif, '')),
-            'color': datos['color'],
-            'ancho': '%.1f' % datos['ancho'],
             'metros': '%.2f' % metros,
             'yardas': '%.2f' % (metros * YARDAS_POR_METRO),
             'izq': ('KILOS', '%.2f' % kg_neto) if pnc else ('PESO NETO', '%.2f' % kg_neto),
             'der': ('LIBRAS', '%.2f' % (kg_neto * LIBRAS_POR_KG)) if pnc else ('PESO BRUTO', '%.2f' % kg_bruto),
             'lote': of,
             'rollo': rollo,
-            'codigos': ['%.2f-%.2f-%s-%s' % (metros, kg_neto, of, rollo)],
+            'codigo_barras': '%.2f-%.2f-%s-%s' % (metros, kg_neto, of, rollo),
             'fecha': fecha.strftime('%d/%m/%y  %I:%M %p'),
             'siglas': self.siglas_operador or '',
         }
-        if pnc:
-            etiqueta['codigos'].append(('%s %s' % (rollo, siglas_defectos or '')).strip())
         return self.env['mrp.rollo.bitacora']._zpl_final_acomodo(clasif, etiqueta)
 
     def _zpl_etiqueta_preliminar(self):
-        """Etiqueta preliminar de Inspección (68 x 38 mm, 3.4.0): artículo, orden de trabajo, fecha, revisadora, kg,
+        """Etiqueta preliminar de Inspección (10 x 7.6 cm): artículo, orden de trabajo, fecha, revisadora, kg,
         metros, la calidad en un recuadro y el código de barras del lote (que ya lleva el número de rollo)."""
         self.ensure_one()
         fecha = fields.Datetime.context_timestamp(self, self.fecha or fields.Datetime.now())
-        return self.env['mrp.rollo.bitacora']._zpl_preliminar_acomodo(PARAM_PRELIM_ANCHO, PARAM_PRELIM_ALTO, [
-            'ARTÍCULO: %s' % self._datos_etiqueta()['codigo'],
+        return self.env['mrp.rollo.bitacora']._zpl_preliminar_acomodo([
+            'ARTICULO: %s' % self._datos_etiqueta()['codigo'],
             'ORDEN: %s' % (self.production_id.name or ''),
             'FECHA: %s' % fecha.strftime('%d/%m/%Y %H:%M'),
             'CENTRO: %s' % (self.workcenter_id.name or ''),
@@ -343,8 +394,7 @@ class MrpRolloFinal(models.Model):
 
     @api.model
     def _accion_al_confirmar(self):
-        """Qué etiqueta sale al confirmar un rollo en la revisadora: la preliminar de 68 x 38 mm (por defecto) o la final
-        de 76 x 102 mm (parámetro `inspeccion_imprime` = `final`). La otra se imprime con su botón o desde Imprimir."""
+        """Qué etiqueta sale al confirmar un rollo en la revisadora: la preliminar (por defecto) o la final (parámetro `inspeccion_imprime` = `final`). La otra se imprime con su botón o desde Imprimir."""
         return self.env['ir.config_parameter'].sudo().get_param(PARAM_INSPECCION_IMPRIME, 'preliminar')
 
     def action_imprimir_etiqueta(self):

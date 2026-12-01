@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- 3.2.0: Registro Rama y Revisión tela acabada muestran la lista de órdenes abiertas; el botón abre el libro. -->
+    <record id="mrp_production_hoja_rama_list" model="ir.ui.view">
+        <field name="name">mrp.production.hoja.rama.list</field>
+        <field name="model">mrp.production</field>
+        <field name="arch" type="xml">
+            <list string="Registro Rama: órdenes en kg" create="0" edit="0" delete="0" no_open="1">
+                <field name="name"/>
+                <field name="product_id"/>
+                <field name="numero_bano" optional="show"/>
+                <field name="product_qty" string="Kg" optional="show"/>
+                <field name="state" widget="badge" optional="show"/>
+                <button name="action_abrir_libro_rama" type="object" string="ABRIR LIBRO"
+                        class="btn btn-primary"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="mrp_production_hoja_revision_list" model="ir.ui.view">
+        <field name="name">mrp.production.hoja.revision.list</field>
+        <field name="model">mrp.production</field>
+        <field name="arch" type="xml">
+            <list string="Revisión tela acabada: órdenes en metros" create="0" edit="0" delete="0" no_open="1">
+                <field name="name"/>
+                <field name="product_id"/>
+                <field name="product_qty" string="Metros" optional="show"/>
+                <field name="state" widget="badge" optional="show"/>
+                <button name="action_abrir_libro_revision" type="object" string="ABRIR LIBRO"
+                        class="btn btn-primary"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="action_lista_registro_rama" model="ir.actions.server">
+        <field name="name">Registro Rama</field>
+        <field name="model_id" ref="mrp.model_mrp_production"/>
+        <field name="state">code</field>
+        <field name="code">action = model.action_lista_registro_rama()</field>
+    </record>
+
+    <record id="action_lista_revision_tela" model="ir.actions.server">
+        <field name="name">Revisión tela acabada</field>
+        <field name="model_id" ref="mrp.model_mrp_production"/>
+        <field name="state">code</field>
+        <field name="code">action = model.action_lista_revision_tela()</field>
+    </record>
+</odoo>
