@@ -161,8 +161,9 @@ class QbForecastImport(models.TransientModel):
         partners = {k[0] for k in wanted}
         existing = Line.search([('company_id', '=', company.id), ('partner_id', 'in', list(partners)),
                                 ('week', '>=', self.date_from)]) if partners else Line
-        by_key = {(l.partner_id.id, l.ship_to_id.id or False, l.plant or False, l.product_id.id, l.week): l
-                  for l in existing}
+        # 3.38.0: con dirección de entrega la planta no distingue (el release ya escribe la del perfil).
+        by_key = {(l.partner_id.id, l.ship_to_id.id or False, (l.plant or False) if not l.ship_to_id else False,
+                   l.product_id.id, l.week): l for l in existing}
         to_create, updated, kept = [], 0, 0
         for key, vals in wanted.items():
             line = by_key.pop(key, None)

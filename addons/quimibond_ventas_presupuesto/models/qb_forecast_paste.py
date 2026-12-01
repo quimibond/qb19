@@ -140,7 +140,7 @@ class QbForecastPaste(models.TransientModel):
         weeks = [k[1] for k in wanted]
         existing = Line.search([
             ('company_id', '=', company.id), ('partner_id', '=', partner.id),
-            ('ship_to_id', '=', ship_to.id or False), ('plant', '=', plant),
+            *Line._qb_place_domain(ship_to, plant),
             ('product_id', 'in', products), ('week', '>=', min(weeks)), ('week', '<=', max(weeks))])
         by_key = defaultdict(lambda: Line)
         for line in existing:
