@@ -88,7 +88,24 @@ class TestClasificacionFinal(TransactionCase):
         self.assertNotIn('001 AD AGU', zpl, '3.25.0: sin segundo código de barras con las siglas')
         self.assertEqual(zpl.count('^BCN'), 1)
         self.assertIn('WJ038Q22JNT160.', self._final('SEGUNDA'))
-        self.assertIn('WJ038Q22JNT160*', self._final('DESP'))
+        # 3.31.3: el Desperdicio no es la tela: su etiqueta es la del subproducto DESPERDICIO TEJIDO (test_09).
+
+    def test_09_el_desperdicio_lleva_la_etiqueta_del_subproducto(self):
+        """3.31.3 (prueba del piloto, 2026-12-01): un rollo de Desperdicio (JUNTAR TRAMOS) sale como el subproducto
+        DESPERDICIO TEJIDO: producto, nombre, lote (el del rollo), kg y código de barras del lote; no el código de la tela."""
+        if not self.env['product.product'].search([('default_code', '=', 'DESPERDICIO TEJIDO')], limit=1):
+            self._producto('DESPERDICIO TEJIDO', self.env.ref('uom.product_uom_kgm'))
+        final = self.env['mrp.rollo.final'].create({
+            'name': 'CLASTEST-0001', 'secuencia': 1, 'production_id': self.orden_a.id,
+            'production_m_id': self.orden_b.id, 'clasificacion': 'DESP', 'metros': 0.0, 'es_tramos': True,
+            'kg_bruto': 8.0, 'kg_neto': 6.6, 'siglas_operador': 'RI',
+            'defecto_ids': [Command.set(self.env['calidad.defecto.tela'].search([('clave', 'in', ['AD'])]).ids)]})
+        for zpl in (final._zpl_etiqueta(), final._zpl_etiqueta_preliminar()):
+            self.assertIn('PRODUCTO: DESPERDICIO TEJIDO', zpl)
+            self.assertIn('LOTE: CLASTEST-0001', zpl)
+            self.assertIn('CANTIDAD: 6.60', zpl)
+            self.assertNotIn('WJ038Q22JNT160', zpl, 'No lleva el código de la tela')
+            self.assertEqual(zpl.count('^BCN'), 1)
 
     def test_08_etiqueta_final_cabe_en_10x7_6(self):
         """3.3.7 (Sistemas 2026-11-05): 10 x 7.6 cm = 800 x 608 puntos (3.25.0) a 203 dpi. Todo lo
