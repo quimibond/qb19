@@ -18,6 +18,20 @@ class TestReporteNomina(TransactionCase):
         with self.assertRaises(ValidationError):
             Concepto.create({'name': 'X', 'tipo': 'percepcion', 'codigos': 'BASIC', 'codigos_exento': 'FAP'})
 
+    def test_catalogo_por_nomina(self):
+        """1.29.0: horas sencillas P017 en la semanal y P021 en las quincenales; fondo del trabajador D008 en CDMX."""
+        Concepto = self.env['qb.nomina.concepto.noi']
+        h_senc = Concepto.search([('codigos', '=', 'H_SENC')])
+        semanal = h_senc.filtered('en_semanal')
+        self.assertEqual(semanal.mapped('clave'), ['P017'])
+        self.assertEqual(h_senc.filtered('en_quincenal').mapped('clave'), ['P021'])
+        pa = self.env.ref('quimibond_nomina.concepto_noi_p015_quincenal')
+        self.assertEqual((pa.clave, pa.en_semanal, pa._qb_llave()), ('P015', False, 'P015 PREMIOS DE ASISTENCIA'))
+        self.assertEqual(Concepto.search([('codigos', '=', 'FAE'), ('en_cdmx', '=', True)]).mapped('clave'), ['D008'])
+        self.assertEqual(self.env.ref('quimibond_nomina.concepto_noi_festivo').clave, 'P028')
+        with self.assertRaises(ValidationError):
+            pa.write({'en_quincenal': False, 'en_cdmx': False})
+
     def test_menu_colgado(self):
         menu = self.env.ref('quimibond_nomina.menu_qb_nomina_reportes')
         if self.env['qb.nomina.concepto.noi'].qb_nomina_colgar_menu_reportes():
