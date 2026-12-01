@@ -78,6 +78,16 @@ class QbDeliveryTerms(models.Model):
         help="Semanas desde la semana en curso que Planeación ya programó: al aplicar el release se quedan "
              "como estaban y lo que el cliente sube o baja pasa a la semana siguiente (la 4 con 3); una baja "
              "que no cabe sigue a la 5 y las demás. 0 = sin congelar.")
+    group_mode = fields.Selection(
+        [('semanas', "Cada N semanas"), ('mes', "Por mes calendario")],
+        string="Agrupar embarques", required=True, default='semanas', tracking=True,
+        help="Cada N semanas: bloques fijos desde el primer embarque. Por mes calendario (3.39.0): todas las "
+             "semanas de entrega del cliente que caen en un mes salen en un solo embarque, unas semanas antes "
+             "del primer lunes del mes; se redondea a rollos el total del mes.")
+    month_lead_weeks = fields.Integer(
+        string="Semanas antes del inicio del mes", default=2, tracking=True,
+        help="Por mes calendario: el embarque sale estas semanas antes del primer lunes del mes (FXI Juárez: "
+             "2; mayo 2027, del 3 al 31, sale la semana del 19 de abril).")
     group_weeks = fields.Integer(
         string="Semanas por embarque", default=1, tracking=True,
         help="Embarques cada N semanas: la demanda de cada bloque se suma en su primera semana. 1 = cada "
@@ -119,6 +129,12 @@ class QbDeliveryTerms(models.Model):
                 raise ValidationError("«Un día a la semana» lleva exactamente un día de recolección.")
             if terms.pickup_mode == 'varios' and n < 2:
                 raise ValidationError("«Varios días a la semana» lleva al menos dos días de recolección.")
+
+    @api.constrains('month_lead_weeks')
+    def _check_month_lead_weeks(self):
+        for terms in self:
+            if terms.month_lead_weeks < 0:
+                raise ValidationError("Las semanas antes del inicio del mes no pueden ser negativas.")
 
     @api.onchange('pickup_mode')
     def _onchange_pickup_mode(self):

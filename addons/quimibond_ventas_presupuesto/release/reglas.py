@@ -12,6 +12,9 @@ Por producto, con cantidades en una sola unidad (la de venta del producto) y sem
 2. **Embarques cada N semanas** (``agrupar`` = N, desde ``inicio_bloques``): después de las
    congeladas, las semanas de cada bloque de N se suman en la primera semana del bloque. Los bloques
    se cuentan desde una fecha fija para que no se recorran cada semana.
+2b. **Embarques por mes calendario** (``por_mes`` = N semanas, 3.39.0, Jose 1-dic-2026, FXI Juárez): las
+   semanas de entrega del cliente que caen en un mes (por el lunes de la fecha del cliente) se suman en un
+   embarque N semanas antes del primer lunes del mes. Mayo 2027 (3–31 may) sale el lunes 19 abr con N = 2.
 3. **Redondeo a rollos** (``redondear``): cada semana después de las congeladas se sube al múltiplo
    del rollo (505 yd con rollos de 500 → 1000); las congeladas se quedan como estaban. La función la da quien llama porque el rollo puede estar en otra unidad.
 """
@@ -25,7 +28,8 @@ def _week(monday, n):
 
 
 def aplicar_reglas(pide, programado, semana_actual, congeladas=0, agrupar=0, inicio_bloques=None,
-                   redondear=None, con_pedido=(), fijas=None):
+                   redondear=None, con_pedido=(), fijas=None, por_mes=None, fecha_cliente=None,
+                   entregas=None):
     """Devuelve ``(semanas, notas)``.
 
     ``pide``: {lunes: cantidad} del release. ``programado``: {lunes: cantidad} que ya tenía el
@@ -35,6 +39,11 @@ def aplicar_reglas(pide, programado, semana_actual, congeladas=0, agrupar=0, ini
     ``fijas``: {lunes: cantidad pedida} de las semanas después de las congeladas que ya tienen pedido
     (3.29.0): se quedan con lo pedido y la diferencia con lo que pide el cliente pasa a la siguiente semana
     sin pedido (si es baja, se descuenta de las siguientes).
+    ``por_mes``: None = sin agrupar por mes; N (0 o más) = un embarque por mes calendario, N semanas antes
+    del primer lunes del mes (gana sobre ``agrupar``). ``fecha_cliente``: {lunes de embarque: fecha en que
+    el cliente necesita el material}; da el mes de cada semana (sin ella, se usa la diferencia más común
+    entre embarque y cliente). ``entregas``: dict que, si se pasa, se llena con {lunes de embarque: primera
+    fecha del cliente del mes} de cada embarque por mes.
     ``semanas``: {lunes: cantidad} a escribir; ``notas``: {lunes: texto} de lo que hizo cada regla.
     Las semanas anteriores a la semana en curso quedan como las manda el cliente.
     """
@@ -106,8 +115,11 @@ def aplicar_reglas(pide, programado, semana_actual, congeladas=0, agrupar=0, ini
         elif carry < -EPS:
             note(last, "Quedan %s de baja sin semana de donde descontar" % _fmt(-carry))
 
+    # 2b. Embarques por mes calendario (3.39.0).
+    if por_mes is not None and por_mes >= 0:
+        result = _agrupar_por_mes(result, target, fijas, por_mes, fecha_cliente or {}, note, entregas)
     # 2. Embarques cada N semanas.
-    if agrupar and agrupar > 1:
+    elif agrupar and agrupar > 1:
         anchor = inicio_bloques or target
         grouped = {}
         for week in sorted(result):
@@ -136,6 +148,50 @@ def aplicar_reglas(pide, programado, semana_actual, congeladas=0, agrupar=0, ini
                 note(week, "Redondeado de %s a %s" % (_fmt(result[week]), _fmt(rounded)))
                 result[week] = rounded
     return result, notes
+
+
+def primer_lunes(fecha):
+    """El primer lunes del mes de ``fecha``."""
+    first = fecha.replace(day=1)
+    return first + timedelta(days=(7 - first.weekday()) % 7)
+
+
+def embarque_del_mes(mes, semanas_antes):
+    """Lunes de embarque del mes ``mes`` (cualquier día del mes): N semanas antes de su primer lunes."""
+    return primer_lunes(mes) - timedelta(weeks=max(int(semanas_antes or 0), 0))
+
+
+def _agrupar_por_mes(result, target, fijas, semanas_antes, fecha_cliente, note, entregas):
+    """Paso 2b de ``aplicar_reglas``: suma cada mes del cliente en su lunes de embarque."""
+    offsets = [(fecha_cliente[w] - w).days for w in fecha_cliente if fecha_cliente[w]]
+    usual = max(set(offsets), key=offsets.count) if offsets else 0
+    grouped, firsts = {}, {}
+    for week in sorted(result):
+        if week < target or week in fijas:
+            grouped[week] = grouped.get(week, 0.0) + result[week]
+            continue
+        customer = fecha_cliente.get(week) or week + timedelta(days=usual)
+        # El mes es el del lunes de la semana del cliente: la semana del 31-may sale con mayo.
+        month_monday = customer - timedelta(days=customer.weekday())
+        ship = max(embarque_del_mes(month_monday, semanas_antes), target)
+        grouped[ship] = grouped.get(ship, 0.0) + result[week]
+        if abs(result[week]) > EPS:
+            if ship not in firsts or customer < firsts[ship]:
+                firsts[ship] = customer
+            note(ship, "Junta la entrega del %s (%s)" % (customer.strftime('%d-%m'), _mes(month_monday)))
+    for week in result:
+        if week not in grouped:
+            grouped[week] = 0.0
+    if entregas is not None:
+        entregas.update(firsts)
+    return grouped
+
+
+MESES = ("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic")
+
+
+def _mes(fecha):
+    return "%s %d" % (MESES[fecha.month - 1], fecha.year)
 
 
 def restar_dias_habiles(fecha, dias):
