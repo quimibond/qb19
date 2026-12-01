@@ -8,6 +8,12 @@ primer PR después de un despliegue sube la versión y abre su sección; los sig
 agregan a esa misma sección sin volver a subirla.
 
 
+## 19.0.2.32.2 — 2026-12-01
+
+- La lista en metros ya no lleva el subproducto `SALDO TEJIDO D` (desperdicio): solo el saldo de Segunda. Empaque ya no pesa
+  desperdicio (junta del piloto, 26-nov-2026); el desperdicio de tramos se registra como `DESPERDICIO TEJIDO` en
+  `quimibond_rollos_bitacora` y no es subproducto de la lista en metros. Las listas ya armadas no se tocan.
+
 ## 19.0.2.32.1 — 2026-11-24
 
 - Solo sube la versión para que main vuelva a cargar el módulo. La 2.32.0 entró a main dos veces con la misma

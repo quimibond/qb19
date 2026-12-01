@@ -326,23 +326,6 @@ class MrpProductionInspeccion(models.Model):
         accion.update({'close_on_report_download': True})
         return accion
 
-    def action_pesar_desperdicio_empaque(self):
-        """Abre el pesaje del desperdicio de Empaque de esta orden en metros (3.13.0, A3.3b)."""
-        self.ensure_one()
-        if not self._insp_orden_m_en_empaque():
-            raise UserError(_('La orden %s no está en Clasificación final: el desperdicio se pesa mientras Empaque '
-                              'clasifica los rollos y la orden sigue abierta.', self.name))
-        return {
-            'type': 'ir.actions.act_window',
-            'name': _('Pesar desperdicio (Empaque)'),
-            'res_model': 'rollo.empaque.desperdicio.wizard',
-            'view_mode': 'form',
-            'target': 'new',
-            'context': {'default_production_id': self.id, **(
-                {'default_workorder_id': self.env.context['default_workorder_id']}
-                if self.env.context.get('default_workorder_id') else {})},
-        }
-
     def action_clasificar_empaque(self):
         """Abre la estación de Clasificación final (Empaque) de esta orden en metros (3.12.0, A3.3)."""
         self.ensure_one()

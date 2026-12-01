@@ -470,6 +470,14 @@ que **Odoo asigna el número de baño**:
 - La etiqueta final imprime el número de baño como «Lote de producción» y en el código de barras
   (metros;kg;baño;rollo). La orden se busca por número de baño.
 
+## Empaque ya no pesa desperdicio (3.29.0, junta del piloto 26-nov-2026)
+
+- Se retiraron el botón **PESAR DESPERDICIO** de la operación CLASIFICACION y su ventana (`rollo.empaque.desperdicio.wizard`).
+  El desperdicio ya sale de Rama (tejido y orillas) y de Inspección (Juntar Tramos). Lo que ya se hubiera pesado en Empaque en
+  una orden anterior se conserva (`desperdicio_empaque_kg`) y se sigue sumando al cerrar.
+- `quimibond_ficha_tecnica_tela` 2.30.0: la lista en metros que genera la ficha lleva solo el subproducto de Segunda
+  (`SALDO DE TELA TEJIDO`), sin `SALDO TEJIDO D`. Las listas ya existentes no se tocan: quitarles el subproducto a mano.
+
 ## Juntar Tramos en varios rollos (3.28.0, junta del piloto 26-nov-2026)
 
 - Los tramos de un baño no se juntan por fuerza en un solo rollo: en **JUNTAR TRAMOS** se eligen los tramos de ESTE rollo
