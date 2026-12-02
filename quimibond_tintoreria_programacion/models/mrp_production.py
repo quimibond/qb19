@@ -241,6 +241,24 @@ class MrpProduction(models.Model):
         return self.move_raw_ids.filtered(
             lambda m: m.state != 'cancel' and m.product_uom._has_common_reference(kg) and self._es_tejido(m.product_id))
 
+    def _tintoreria_reqs_sin_ligar(self, move):
+        """1.10.4: requisiciones (de la Ubic. 5 a la Ubic. 2) del crudo de esta orden que Odoo no ligó al movimiento de
+        consumo (``move_orig_ids`` vacío). La regla de surtido ``mts_else_mto`` genera la requisición al confirmar la
+        orden pero no siempre la encadena. Se reconocen por origen (nombre de la orden), producto y destino (la ubicación
+        de origen del consumo), y solo las que no alimentan otro movimiento."""
+        self.ensure_one()
+        if not self.name:
+            return self.env['stock.move']
+        return self.env['stock.move'].search([
+            ('origin', '=', self.name),
+            ('product_id', '=', move.product_id.id),
+            ('location_dest_id', '=', move.location_id.id),
+            ('state', '!=', 'cancel'),
+            ('raw_material_production_id', '=', False),
+            ('production_id', '=', False),
+            ('move_dest_ids', '=', False),
+        ])
+
     def _tintoreria_rollos_crudo(self):
         """1.9.0 (Dirección, 2026-11-11): los rollos de crudo que ya se surtieron a la Ubic. 2 para esta orden, en orden de
         lote y número de rollo: lista de ``{'lote', 'kg', 'move', 'ubicacion'}``. Son la base de la programación: los baños
@@ -251,7 +269,8 @@ class MrpProduction(models.Model):
         kg = self._kg_uom()
         rollos = []
         for move in self._tintoreria_movs_crudo():
-            pendientes = move.move_orig_ids.filtered(lambda m: m.state not in ('done', 'cancel'))
+            origen = move.move_orig_ids or self._tintoreria_reqs_sin_ligar(move)
+            pendientes = origen.filtered(lambda m: m.state not in ('done', 'cancel'))
             if pendientes:
                 raise UserError(_(
                     "Falta surtir el crudo %(p)s de la orden %(o)s: valida primero la requisición %(r)s (de la Ubic. 5 a "
@@ -262,7 +281,7 @@ class MrpProduction(models.Model):
             # si la requisición trajo el lote entero (p. ej. 400.76 kg) y la orden pidió 381 kg, Odoo reserva 381 y recorta
             # el último rollo; programar con eso partiría un rollo. Sin requisición (existencia cargada directo) se usan las
             # líneas de la propia orden.
-            surtidas = move.move_orig_ids.filtered(lambda m: m.state == 'done').move_line_ids.filtered(
+            surtidas = origen.filtered(lambda m: m.state == 'done').move_line_ids.filtered(
                 lambda ml: ml.lot_id and ml.quantity > 0)
             lineas = surtidas or move.move_line_ids.filtered(lambda ml: ml.lot_id and ml.quantity > 0)
             if not lineas:

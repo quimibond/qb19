@@ -28,7 +28,18 @@ Programación de Tintorería (Odoo SH 19) — diseño técnico v5.3, §17.
 - El jet debe tener configuración vigente en las fichas de máquina (capacidad general y/o por banda).
 - El asistente ofrece los jets (tipo de máquina «Tintorería») que están **operando**; uno en montaje, en pruebas o fuera de servicio no se ofrece y, si ya estaba escogido, no se confirma (1.7.1).
 
-## Cambios 19.0.1.10.4 (2026-12-01): sin avisos de traducción en el build
+## Cambios 19.0.1.10.4 (2026-12-02): los rollos surtidos se toman de la requisición aunque no esté ligada
+
+- **Corrección:** en `qbtesting` la ruta de surtido de crudo (182, regla `mts_else_mto`) crea la requisición REQ-MP al
+  confirmar la orden pero no la liga al movimiento de consumo (`move_orig_ids` vacío). La programación caía al respaldo
+  (líneas reservadas de la orden) y, si se surtía un baño mayor a lo pedido, mostraba los kg reservados (p. ej. 477 en
+  vez de 569.9) y no ajustaba la orden al baño surtido.
+- Ahora, sin vínculo, se buscan las requisiciones de la orden por origen (nombre de la orden), producto y destino
+  (`_tintoreria_reqs_sin_ligar`). Si alguna no está hecha, pide surtir primero; si todas están hechas, los rollos son los
+  que surtieron (rollos completos) y la orden se ajusta a su suma. Con vínculo nativo el comportamiento no cambia.
+- Pruebas: `test_requisicion_sin_ligar_manda_sobre_lo_reservado`, `test_requisicion_sin_ligar_pendiente_bloquea`.
+
+## Cambios 19.0.1.10.4 en main (2026-12-01): sin avisos de traducción en el build
 
 - `repartir_rollos` recibe `env` para traducir sus errores (una función suelta no sabe el idioma y `_()` dejaba un WARNING) y el detalle de baños del asistente usa `self.env._`. Sin cambio de comportamiento.
 
