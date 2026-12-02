@@ -477,6 +477,79 @@ class TestProgramacionTintoreria(TransactionCase):
         with self.assertRaisesRegex(UserError, 'Falta surtir el crudo'):
             mo._tintoreria_rollos_crudo()
 
+    def _requisicion_con_rollos(self, kgs, demanda, tejido=True, prefijo='HRC', sequence_code='REQ-MP'):
+        """Requisición interna (tipo con código de secuencia ``sequence_code``) de un producto por lote, con un rollo por
+        cada kg de ``kgs`` en la ubicación de origen. Devuelve (movimiento, producto, origen)."""
+        almacen = self.env['stock.warehouse'].search([], limit=1)
+        categoria = self.env['product.category'].search([('name', '=', 'TEJIDO PRUEBA PROGRAMACION')], limit=1) \
+            or self.env['product.category'].create({'name': 'TEJIDO PRUEBA PROGRAMACION'})
+        producto = self.env['product.product'].create({
+            'name': 'CRUDO-%s' % prefijo, 'default_code': 'CRUDO-%s' % prefijo, 'type': 'consu', 'is_storable': True,
+            'tracking': 'lot', 'uom_id': self.kg.id, 'categ_id': (categoria if tejido else self.env.ref(
+                'product.product_category_goods')).id})
+        origen = self.env['stock.location'].create({
+            'name': 'Ubic 5 %s' % prefijo, 'usage': 'internal', 'location_id': almacen.lot_stock_id.id})
+        destino = self.env['stock.location'].create({
+            'name': 'Ubic 2 %s' % prefijo, 'usage': 'internal', 'location_id': almacen.lot_stock_id.id})
+        tipo = self.env['stock.picking.type'].create({
+            'name': 'Requisición prueba %s' % prefijo, 'code': 'internal', 'sequence_code': sequence_code,
+            'warehouse_id': almacen.id, 'default_location_src_id': origen.id, 'default_location_dest_id': destino.id})
+        for numero, kg in enumerate(kgs, 1):
+            lote = self.env['stock.lot'].create({
+                'name': '%s-%04d' % (prefijo, numero), 'product_id': producto.id, 'company_id': self.env.company.id})
+            self.env['stock.quant']._update_available_quantity(producto, origen, kg, lot_id=lote)
+        picking = self.env['stock.picking'].create({
+            'picking_type_id': tipo.id, 'location_id': origen.id, 'location_dest_id': destino.id,
+            'move_ids': [Command.create({
+                'product_id': producto.id, 'product_uom_qty': demanda, 'product_uom': self.kg.id,
+                'location_id': origen.id, 'location_dest_id': destino.id})]})
+        picking.action_confirm()
+        picking.action_assign()
+        return picking.move_ids, producto, origen
+
+    def test_requisicion_de_crudo_completa_el_rollo_cortado(self):
+        """1.10.5: la demanda es 100 kg y hay rollos de 40, 40 y 45: Odoo reservaba 40 + 40 + 20 y el último rollo quedaba
+        a medias (saldo de 25 kg). Ahora se surten los tres rollos completos (125 kg) y no queda saldo."""
+        movimiento, producto, origen = self._requisicion_con_rollos([40.0, 40.0, 45.0], 100.0)
+        self.assertEqual(sorted(movimiento.move_line_ids.mapped('quantity')), [40.0, 40.0, 45.0])
+        self.assertEqual(self.env['stock.quant']._get_available_quantity(producto, origen), 0.0)
+        self.assertTrue(movimiento.picking_id.message_ids.filtered(lambda m: 'Rollos completados' in (m.body or '')))
+        movimiento._action_assign()  # idempotente
+        self.assertEqual(sorted(movimiento.move_line_ids.mapped('quantity')), [40.0, 40.0, 45.0])
+
+    def test_requisicion_de_crudo_con_rollos_completos_no_cambia(self):
+        """1.10.5: si la demanda ya es de rollos completos, no se toma nada de más."""
+        movimiento, producto, origen = self._requisicion_con_rollos(
+            [40.0, 40.0, 45.0], 80.0, prefijo='HRD')
+        self.assertEqual(sum(movimiento.move_line_ids.mapped('quantity')), 80.0)
+        self.assertEqual(self.env['stock.quant']._get_available_quantity(producto, origen), 45.0)
+
+    def test_completar_rollo_no_aplica_a_otros_productos_ni_tipos(self):
+        """1.10.5: un producto que no es de tejido, o un traspaso con otro tipo de operación, se reserva como siempre."""
+        movimiento, producto, origen = self._requisicion_con_rollos(
+            [40.0, 40.0, 45.0], 100.0, tejido=False, prefijo='HRE')
+        self.assertEqual(sum(movimiento.move_line_ids.mapped('quantity')), 100.0)
+        movimiento, producto, origen = self._requisicion_con_rollos(
+            [40.0, 40.0, 45.0], 100.0, prefijo='HRF', sequence_code='OTRO')
+        self.assertEqual(sum(movimiento.move_line_ids.mapped('quantity')), 100.0)
+
+    def test_completar_rollo_avisa_si_parte_esta_reservada_por_otra_orden(self):
+        """1.10.5: un solo rollo de 45 kg; otra orden ya reservó 10 kg de él. La requisición de 20 kg toma lo libre (35 kg,
+        el rollo no se puede completar) y avisa en el traspaso."""
+        movimiento, producto, origen = self._requisicion_con_rollos([45.0], 20.0, prefijo='HRG')
+        self.assertEqual(movimiento.move_line_ids.quantity, 45.0)
+        movimiento.picking_id.do_unreserve()
+        otro = self.env['stock.move'].create({
+            'product_id': producto.id, 'product_uom_qty': 10.0, 'product_uom': self.kg.id,
+            'location_id': origen.id, 'location_dest_id': origen.location_id.id})
+        otro._action_confirm()
+        otro._action_assign()
+        self.assertEqual(otro.move_line_ids.quantity, 10.0)
+        movimiento._action_assign()
+        self.assertEqual(movimiento.move_line_ids.quantity, 35.0)
+        self.assertTrue(movimiento.picking_id.message_ids.filtered(
+            lambda m: 'Atención' in (m.body or '') and 'HRG-0001' in (m.body or '')))
+
     def test_banos_con_kg_de_crudo(self):
         """1.7.0: el jet se carga con el crudo. 550 kg de tela con 1.15 kg de crudo por kg son 632.5 kg en el jet:
         en banda B (600 kg) son 2 baños. 1.9.0: con los rollos surtidos (4 rollos, 632.5 kg), cada baño lleva rollos
