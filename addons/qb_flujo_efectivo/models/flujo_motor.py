@@ -16,7 +16,7 @@ Renglones (``clave``):
   ``compra_estimada`` (proporción histórica de compras sobre esas ventas),
   ``comp_<id>`` (compromisos recurrentes), ``ajuste_entrada``, ``ajuste_salida``.
 
-Fechas de las facturas abiertas: la «Fecha esperada en el flujo» de la factura
+Fechas de las facturas abiertas: la «Fecha programada» de la factura
 si está; si no, el vencimiento más el atraso histórico del contacto (lo
 vencido que ya pasó ese atraso se reparte en las primeras semanas).
 * Informativo, no suma: ``incobrable``, ``revisar``, ``cobro_despues``,
@@ -201,6 +201,8 @@ class QbFlujoMotor(models.AbstractModel):
         con_facturas = set().union(*res['_compromiso_facturas'].values()) if res['_compromiso_facturas'] else set()
         revisar = set(config.partner_revisar_ids.commercial_partner_id.ids)
         limite_incobrable = hoy - timedelta(days=config.dias_incobrable or 0)
+        # «Proponer fechas de pago» calcula el saldo base sin las facturas que va a programar
+        excluir_moves = set(self.env.context.get('qb_flujo_excluir_moves') or ())
         lines = self.env['account.move.line'].search([
             ('company_id', '=', company.id),
             ('parent_state', '=', 'posted'),
@@ -216,6 +218,8 @@ class QbFlujoMotor(models.AbstractModel):
             if company.currency_id.is_zero(importe):
                 continue
             move = line.move_id
+            if move.id in excluir_moves:
+                continue
             partner = line.partner_id.commercial_partner_id
             vence = line.date_maturity or move.invoice_date_due or move.date
             esperada = move.qb_fecha_flujo

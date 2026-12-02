@@ -169,3 +169,32 @@ class TestFlujo13Semanas(AccountTestInvoicingCommon):
         linea.llenar_real()
         self.assertTrue(linea.real_listo)
         self.assertAlmostEqual(linea.desviacion_neto, linea.neto_real - linea.neto_proy)
+
+    # 1.2.0 ---------------------------------------------------------------
+    def test_proponer_fechas_de_pago(self):
+        self.env['qb.flujo.ajuste'].create({'config_id': self.config.id, 'fecha': HOY, 'name': 'Caja',
+                                            'tipo': 'entrada', 'importe': 1000})
+        vieja = self._factura(self.proveedor, 600, date(2026, 9, 1), date(2026, 10, 1), 'in_invoice')
+        media = self._factura(self.proveedor, 300, date(2026, 10, 1), date(2026, 11, 1), 'in_invoice')
+        nueva = self._factura(self.proveedor, 500, date(2026, 10, 15), date(2026, 11, 15), 'in_invoice')
+        vigente = self._factura(self.proveedor, 100, date(2026, 11, 10), date(2026, 12, 10), 'in_invoice')
+        wizard = self.env['qb.flujo.programar'].create({'fecha': HOY})
+        wizard.action_proponer()
+        # vigente se queda viva (en su vencimiento resta 100 en la semana 3)
+        self.assertFalse(vigente.qb_fecha_flujo)
+        self.assertEqual(vieja.qb_fecha_flujo, date(2026, 11, 27))
+        self.assertEqual(media.qb_fecha_flujo, date(2026, 11, 27))
+        self.assertEqual(vieja.qb_programa_estado, 'propuesta')
+        # la tercera ya no alcanza: no hay abonos parciales
+        self.assertFalse(nueva.qb_fecha_flujo)
+        self.assertIn('no alcanza', nueva.qb_programa_motivo)
+
+        vieja.action_qb_programa_aprobar()
+        self.assertEqual(vieja.qb_programa_estado, 'aprobada')
+        self.env['qb.flujo.programar'].create({'fecha': HOY}).action_proponer()
+        self.assertEqual(vieja.qb_programa_estado, 'aprobada')
+        self.assertEqual(media.qb_fecha_flujo, date(2026, 11, 27))
+        # mover la fecha a mano la regresa a propuesta
+        vieja.qb_fecha_flujo = date(2026, 12, 4)
+        self.assertEqual(vieja.qb_programa_estado, 'propuesta')
+        self.assertFalse(vieja.qb_programa_aprobo_id)
