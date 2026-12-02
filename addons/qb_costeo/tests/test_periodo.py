@@ -3,6 +3,7 @@ from datetime import date
 
 from odoo.exceptions import UserError
 from odoo.tests import tagged
+from odoo.tools import mute_logger
 
 from .common import CosteoCase
 
@@ -182,6 +183,7 @@ class TestPeriodo(CosteoCase):
         Periodo.create({'period': date(2026, 10, 1)})
         self.assertEqual(Periodo.para_cotizar(), self.periodo)
 
+    @mute_logger('odoo.addons.qb_costeo.models.cuenta_clase')
     def test_crons_solo_companias_con_centros(self):
         """1.6.1: una compañía sin centros directos no entra a los crons
         (antes tumbaba el cálculo de las demás con «No hay centros

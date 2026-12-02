@@ -9,6 +9,7 @@ necesitan se saltan cuando falta; el resto (ingesta, hallazgos, ligado manual,
 comparación, webhook) corre siempre.
 """
 from odoo import Command, fields
+from odoo.tools import mute_logger
 from odoo.addons.account.tests.common import AccountTestInvoicingCommon
 
 RFC_QUIMIBOND = 'PNT920218IW5'
@@ -49,6 +50,14 @@ def syntage_invoice(uuid, **overrides):
 
 class SatCommon(AccountTestInvoicingCommon):
     chart_template = 'generic_coa'
+
+    def setUp(self):
+        super().setUp()
+        # Sin API key de Syntage ni l10n_mx_edi en el build, la descarga del XML/PDF y la factura desde
+        # el XML avisan con WARNING (es lo esperado y lo prueban los asserts); en las pruebas se callan para
+        # que el build de Odoo.sh no salga naranja.
+        self.enterContext(mute_logger('odoo.addons.quimibond_sat.models.sat_cfdi',
+                                      'odoo.addons.quimibond_sat.models.sat_cfdi_factura'))
 
     @classmethod
     def setUpClass(cls):

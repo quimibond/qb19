@@ -28,6 +28,10 @@ Programación de Tintorería (Odoo SH 19) — diseño técnico v5.3, §17.
 - El jet debe tener configuración vigente en las fichas de máquina (capacidad general y/o por banda).
 - El asistente ofrece los jets (tipo de máquina «Tintorería») que están **operando**; uno en montaje, en pruebas o fuera de servicio no se ofrece y, si ya estaba escogido, no se confirma (1.7.1).
 
+## Cambios 19.0.1.10.4 (2026-12-01): sin avisos de traducción en el build
+
+- `repartir_rollos` recibe `env` para traducir sus errores (una función suelta no sabe el idioma y `_()` dejaba un WARNING) y el detalle de baños del asistente usa `self.env._`. Sin cambio de comportamiento.
+
 ## Cambios 19.0.1.10.3 (2026-11-20): la Rama elegida sí se fija
 
 - **Corrección:** en la ventana, la orden y el número de baño de cada renglón de «Rama por baño» son de solo lectura y no

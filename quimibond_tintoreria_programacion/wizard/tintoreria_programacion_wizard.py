@@ -154,7 +154,7 @@ class TintoreriaProgramacionWizardLine(models.TransientModel):
                     if plan['banos']:
                         linea.detalle_banos = Markup('<br/>').join(
                             Markup('%s: %s kg · %s (%s rollos)') % (
-                                _('Baño %s', numero), '{:,.2f}'.format(bano['kg']), escape(bano['texto']),
+                                self.env._('Baño %s', numero), '{:,.2f}'.format(bano['kg']), escape(bano['texto']),
                                 bano['n_rollos'])
                             for numero, bano in enumerate(plan['banos'], 1))
                 else:

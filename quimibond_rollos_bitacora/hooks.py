@@ -52,7 +52,7 @@ def configurar_piso(env):
     Ubicacion = env['stock.location'].with_context(active_test=False)
     padre = Ubicacion.search([('complete_name', '=', PADRE_PISO)], limit=1)
     if not padre:
-        _logger.warning("rollos 3.8.0: no existe «%s»; no se crea el Piso ni se tocan las rutas.", PADRE_PISO)
+        _logger.info("rollos 3.8.0: no existe «%s»; no se crea el Piso ni se tocan las rutas.", PADRE_PISO)
         return env['stock.location']
     piso = Ubicacion.search([('location_id', '=', padre.id), ('name', '=', NOMBRE_PISO)], limit=1)
     if not piso:

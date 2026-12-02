@@ -56,18 +56,24 @@ def rango_rollos(nombres):
     return ' / '.join(textos)
 
 
-def repartir_rollos(kgs, capacidad):
+def repartir_rollos(kgs, capacidad, env=None):
     """1.9.0: reparte rollos completos y consecutivos en baños sin pasar la capacidad del jet y con los kg lo más parejos
     posible. ``kgs`` son los kg de crudo de cada rollo en orden de número. Empieza con el mínimo de baños (kg totales ÷
     capacidad) y sube uno si con rollos completos no cabe. Devuelve la lista de ``(inicio, fin)`` (fin excluido) de cada
-    baño. Criterio: primero el baño más cargado lo menor posible y, a igualdad, la menor suma de cuadrados."""
+    baño. Criterio: primero el baño más cargado lo menor posible y, a igualdad, la menor suma de cuadrados.
+
+    1.10.4: los mensajes se traducen con ``env`` (una función suelta no tiene de dónde sacar el idioma y ``_()``
+    dejaba un WARNING); sin ``env`` salen en español."""
+    def _t(texto, **valores):
+        return env._(texto, **valores) if env else (texto % valores if valores else texto)
+
     if not kgs:
-        raise UserError(_("No hay rollos que repartir."))
+        raise UserError(_t("No hay rollos que repartir."))
     if capacidad <= 0:
-        raise UserError(_("La capacidad del jet debe ser mayor que cero."))
+        raise UserError(_t("La capacidad del jet debe ser mayor que cero."))
     mayor = max(kgs)
     if float_compare(mayor, capacidad, precision_digits=4) > 0:
-        raise UserError(_(
+        raise UserError(_t(
             "Un rollo de crudo pesa %(kg)s kg y la capacidad del jet es de %(cap)s kg: los rollos no se cortan, así que "
             "no cabe en ningún baño de ese jet.", kg=round(mayor, 3), cap=round(capacidad, 3)))
     acumulado = [0.0]
@@ -99,7 +105,7 @@ def repartir_rollos(kgs, capacidad):
             cortes.append((inicio, fin))
             fin = inicio
         return cortes[::-1]
-    raise UserError(_(
+    raise UserError(_t(
         "Con rollos completos no cabe el crudo (%(kg)s kg en %(r)s rollos) en baños de %(cap)s kg.",
         kg=round(total, 3), r=rollos, cap=round(capacidad, 3)))
 
@@ -408,7 +414,7 @@ class MrpProduction(models.Model):
         if rollos:
             # 1.9.0: el baño se arma con rollos completos y consecutivos; sus kg son la suma de los suyos.
             kgs = [r['kg'] for r in rollos]
-            for inicio, fin in repartir_rollos(kgs, capacidad):
+            for inicio, fin in repartir_rollos(kgs, capacidad, env=self.env):
                 grupo = rollos[inicio:fin]
                 kg_bano_real = uom.round(sum(r['kg'] for r in grupo))
                 banos.append({

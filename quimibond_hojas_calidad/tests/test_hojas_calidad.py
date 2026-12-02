@@ -3,6 +3,7 @@ from odoo import Command
 from odoo.exceptions import UserError, ValidationError
 from odoo.tests import tagged
 from odoo.tests.common import TransactionCase
+from odoo.tools import mute_logger
 
 
 @tagged('post_install', '-at_install', 'quimibond_hojas_calidad')
@@ -52,6 +53,7 @@ class TestHojasCalidad(TransactionCase):
             self.env['mrp.hoja.calidad.plantilla'].create(
                 {'articulo': 'WJ038Q22JNT160', 'tipo': 'rama', 'plantilla_id': self.blanco_rama.id})
 
+    @mute_logger('odoo.addons.documents.models.documents_document')
     def test_02_registro_rama_crea_libro_desde_plantilla(self):
         self.wo_rama.state = 'progress'
         accion = self._rama()
@@ -63,6 +65,7 @@ class TestHojasCalidad(TransactionCase):
         self.assertNotEqual(libro.documento_id, self.blanco_rama)
         self.assertEqual(libro.documento_id.access_internal, 'edit')
 
+    @mute_logger('odoo.addons.documents.models.documents_document')
     def test_03_segundo_clic_abre_el_mismo_libro(self):
         self.wo_rama.state = 'progress'
         a = self._rama()
@@ -70,6 +73,7 @@ class TestHojasCalidad(TransactionCase):
         self.assertEqual(a['params']['spreadsheet_id'], b['params']['spreadsheet_id'])
         self.assertEqual(self.env['mrp.hoja.calidad'].search_count([('tipo', '=', 'rama')]), 1)
 
+    @mute_logger('odoo.addons.documents.models.documents_document')
     def test_04_revision_usa_el_libro_de_inspeccion(self):
         wiz = self.env['mrp.hoja.revision.wizard'].create({'production_id': self.orden_m.id})
         accion = wiz.action_abrir()
@@ -106,6 +110,7 @@ class TestHojasCalidad(TransactionCase):
         wiz = self.env['mrp.hoja.rama.wizard'].create({'production_id': self.orden_kg.id})
         self.assertNotIn(self.orden_kg, wiz.production_domain_ids)
 
+    @mute_logger('odoo.addons.documents.models.documents_document')
     def test_07_cerrar_y_abrir_nuevo(self):
         self.wo_rama.state = 'progress'
         self._rama()

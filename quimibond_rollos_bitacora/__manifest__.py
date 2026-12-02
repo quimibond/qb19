@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Quimibond - Taras y Bitácora de Rollos (Tela Acabada)',
-    'version': '19.0.3.31.2',
+    'version': '19.0.3.31.3',
     'category': 'Manufacturing',
     'summary': 'Tabla de taras por producto y operación, bitácora de rollos y pesaje en Rama de la MO en kg',
     'description': """
@@ -65,6 +65,7 @@ Diseño técnico v5.4, §8, §9, §12.1 y §13.
   en órdenes anteriores se conserva y se sigue sumando al cerrar. La ficha (2.30.0) deja de poner SALDO TEJIDO D en la lista en metros.
 * 3.30.0: los rollos clasificados entran todos a Toluca/Stock/Liberación (sin transferencias 10 → 14/15/16/17); el lote de cada
   rollo guarda su clasificación y las siglas de sus defectos. Interruptor en Ajustes para volver al flujo anterior.
+* 3.31.3: sin «Toluca/Stock» (base nueva del build) el aviso del Piso queda en INFO, no WARNING.
 """,
     'author': 'Jose Sacramento Consolti',
     'license': 'LGPL-3',
