@@ -77,7 +77,7 @@ class TestRetenciones(TransactionCase):
         semana42 = self._semana(empleado, 42, state='draft')
         self.assertEqual(semana42._qb_fonacot_retencion(0.0), 0.0)
         self.assertEqual(semana42._qb_infonavit_retencion(0.0), 0.0)
-        self.assertAlmostEqual(semana42._qb_fonacot_retencion(2375.94), 1939.56 / 5, places=2)
+        self.assertAlmostEqual(semana42._qb_fonacot_retencion(2375.94), 387.91, places=2)
 
     # --- Sin faltantes, la cuota de siempre -----------------------------
     def test_sin_faltante_cuota_normal(self):
@@ -85,7 +85,7 @@ class TestRetenciones(TransactionCase):
         for n in range(37, 43):
             self._semana(empleado, n, {'INFONAVIT': -239.86, 'FONACOT': -387.91 if n >= 41 else -484.89})
         semana43 = self._semana(empleado, 43, state='draft')
-        self.assertAlmostEqual(semana43._qb_fonacot_retencion(2935.98), 1939.56 / 5, places=4)
+        self.assertAlmostEqual(semana43._qb_fonacot_retencion(2935.98), 387.91, places=2)
         self.assertAlmostEqual(semana43._qb_infonavit_retencion(2935.98), 2158.72 / 9, places=4)
 
     # --- Filiberta Florentino: incapacidad en la semana 42 --------------
@@ -126,14 +126,14 @@ class TestRetenciones(TransactionCase):
         self._semana(empleado, 42, {'INFONAVIT': 0.0, 'FONACOT': 0.0})
         semana43 = self._semana(empleado, 43, state='draft')
         self.assertAlmostEqual(semana43._qb_infonavit_retencion(2935.98), 2158.72 / 9, places=4)
-        self.assertAlmostEqual(semana43._qb_fonacot_retencion(2935.98), 1939.56 / 5, places=4)
+        self.assertAlmostEqual(semana43._qb_fonacot_retencion(2935.98), 387.91, places=2)
 
     def test_previo_en_borrador_cuota_normal_salvo_piloto(self):
         empleado = self._empleado('S-87', date(2021, 11, 16), fonacot=(450.09, 1489.47))
         self._semana(empleado, 41, {'FONACOT': -387.91})
         self._semana(empleado, 42, {'FONACOT': 0.0}, state='draft')
         semana43 = self._semana(empleado, 43, state='draft')
-        self.assertAlmostEqual(semana43._qb_fonacot_retencion(2935.98), 1939.56 / 5, places=4)
+        self.assertAlmostEqual(semana43._qb_fonacot_retencion(2935.98), 387.91, places=2)
         self.Param.set_param('quimibond_nomina.isr_mensual_incluye_borrador', '1')
         self.assertAlmostEqual(semana43._qb_fonacot_retencion(2935.98), (1939.56 - 387.91) / 3, places=4)
 
@@ -155,3 +155,40 @@ class TestRetenciones(TransactionCase):
             'struct_id': self.struct.id, 'date_from': date(2026, 10, 16), 'date_to': date(2026, 10, 31),
         })
         self.assertAlmostEqual(segunda._qb_fonacot_retencion(8000.0), 1354.0, places=2)
+
+    # --- Centavos como NOI (1.34.0) ---------------------------------------
+    def test_cuota_en_centavos_y_resto_en_la_ultima(self):
+        """S-7: 2,795.58 en las cuatro semanas de noviembre (viernes 6 a 27):
+        NOI retiene 698.90 tres veces y 698.88 en la última. Octubre paga cinco
+        (semanas 41 a 45): 1,939.56 ÷ 5 = 387.912 -> 387.91 y la 45 lleva 387.92."""
+        from ..models.retenciones import _qb_fonacot_cuota, _qb_fonacot_ultima
+        self.assertEqual(_qb_fonacot_cuota(2795.58, 4, 'weekly'), 698.90)
+        self.assertEqual(_qb_fonacot_ultima(2795.58, 4, 698.90), 698.88)
+        empleado = self._empleado('S-87', date(2021, 11, 16), fonacot=(450.09, 1489.47))
+        for n in range(41, 45):
+            self._semana(empleado, n, {'FONACOT': -387.91})
+        semana45 = self._semana(empleado, 45, state='draft')
+        self.assertAlmostEqual(semana45._qb_fonacot_retencion(2935.98), 387.92, places=2)
+
+    def test_quincenal_hacia_abajo_y_resto(self):
+        """Quincena 22 de Toluca: Q-24, 2,280.89 al mes; NOI 1,140.44 y 1,140.45."""
+        from ..models.retenciones import _qb_fonacot_cuota
+        self.assertEqual(_qb_fonacot_cuota(2280.89, 2, 'bi-weekly'), 1140.44)
+        self.assertEqual(_qb_fonacot_cuota(1420.65, 2, 'bi-weekly'), 710.32)
+        empleado = self._empleado('S-87', date(2021, 11, 16), fonacot=(2280.89,))
+        empleado.version_id.write({'schedule_pay': 'bi-weekly'})
+        primera = self.env['hr.payslip'].create({
+            'name': 'Primera de noviembre', 'employee_id': empleado.id, 'version_id': empleado.version_id.id,
+            'struct_id': self.struct.id, 'date_from': date(2026, 11, 1), 'date_to': date(2026, 11, 15),
+        })
+        self.assertAlmostEqual(primera._qb_fonacot_retencion(8000.0), 1140.44, places=2)
+        self.env['hr.payslip.line'].create({
+            'slip_id': primera.id, 'salary_rule_id': self.rules['FONACOT'].id, 'name': 'FONACOT',
+            'amount': -1140.44, 'quantity': 1.0, 'rate': 100.0, 'total': -1140.44, 'sequence': 5,
+        })
+        primera.write({'state': 'validated'})
+        segunda = self.env['hr.payslip'].create({
+            'name': 'Segunda de noviembre', 'employee_id': empleado.id, 'version_id': empleado.version_id.id,
+            'struct_id': self.struct.id, 'date_from': date(2026, 11, 16), 'date_to': date(2026, 11, 30),
+        })
+        self.assertAlmostEqual(segunda._qb_fonacot_retencion(8000.0), 1140.45, places=2)
