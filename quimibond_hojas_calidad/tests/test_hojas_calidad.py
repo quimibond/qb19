@@ -162,6 +162,7 @@ class TestHojasCalidad(TransactionCase):
         with self.assertRaisesRegex(UserError, 'ya no está abierta'):
             wiz.action_abrir()
 
+    @mute_logger('odoo.addons.documents.models.documents_document')
     def test_12_listas_de_ordenes_abren_el_libro(self):
         """3.2.0: Registro Rama y Revisión muestran la lista de órdenes abiertas; el botón de la fila abre el libro."""
         self.wo_rama.state = 'progress'

@@ -861,7 +861,10 @@ class TestInspeccionEstacion(TransactionCase):
         self.assertFalse(orden_kg.roll_count if 'roll_count' in orden_kg._fields else 0,
                          'El historial no mueve el contador de rollos de Tejido')
         # El baño de prueba no trae subproducto de desperdicio: aquí solo importa la copia en el historial.
-        with patch.object(type(orden_kg), '_rama_registrar_desperdicio', lambda *args, **kwargs: None):
+        # Devuelve lo mismo que el método real con desperdicio de tejido: sin bolsa (recordset vacío); con None el
+        # asistente revienta al leer ``bolsa.name`` (desde 3.27.0).
+        sin_bolsa = self.env['mrp.desperdicio.bolsa']
+        with patch.object(type(orden_kg), '_rama_registrar_desperdicio', lambda *args, **kwargs: sin_bolsa):
             self.env['rollo.desperdicio.rama.wizard'].create({
                 'production_id': orden_kg.id, 'workorder_id': wo_rama.id, 'empleado_numero': '1',
                 'weighing_mode': 'manual', 'motivo_manual': 'Prueba', 'kg_desperdicio': 1.2}).action_confirmar()

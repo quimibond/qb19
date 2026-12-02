@@ -152,6 +152,7 @@ class TestCfdiValues(TransactionCase):
         slip._qb_nomina_patch_cfdi_values(cv, slip._qb_nomina_cfdi_values())
         self.assertEqual(cv, {'salario_diario_integrado': '889.43', 'salario_base_cot_apor': '889.43'})
 
+    @mute_logger('odoo.addons.quimibond_nomina.models.hr_payslip')
     def test_fecha_pago_es_la_nominal_no_la_del_timbrado(self):
         """FechaPago del complemento = fecha de pago nominal del recibo
         (``_qb_nomina_fecha_pago``), no el día en que se timbra."""
