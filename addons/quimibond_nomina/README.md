@@ -1154,6 +1154,42 @@ Odoo (S-323, S-325, S-328) y diferencias de un centavo en el neto de 3 recibos.
 Las pensiones alimenticias (archivos aparte de RH, a la cuenta del
 beneficiario) no están: Odoo no tiene la cuenta de los beneficiarios.
 
+### 29. Centavos de la quincenal y de FONACOT, como NOI (1.34.0)
+
+Comparado contra los reportes de NOI de las quincenas 22 y 23 de Toluca de 2026.
+
+**En las reglas de la base** (2 de diciembre, en producción; respaldo de los textos
+anteriores en los archivos del proyecto, `nomina/redondeo/`):
+
+- **Salario diario de la quincenal con 2 decimales.** NOI guarda el SD (525.00) y
+  paga sueldo = SD × 15.20833, redondeado; Odoo guardaba la quincena (SD ×
+  15.2083) y pagaba eso, de 1 a 4 centavos abajo. `BASIC` paga ahora
+  `float_round(SD × 15.20833)` cuando la quincena va completa (Q23: 50 de 50 al
+  centavo), y `DESC_FALTAS`, `HE_EXEMPT`, `HE_TAX`, `H_SENC`, `PDOM_*` y
+  `FEST_*` usan el SD de 2 decimales (`wage / 15.2083` redondeado) en lugar de
+  `wage / 15.208333`.
+- **ISR de la primera quincena con la tarifa mensual.** Como la semanal (sección
+  18): gravable ÷ 15.2083 × 30.4, tarifa mensual, de vuelta × 15.2083 ÷ 30.4.
+  Quincena 22: 50 de 50 sin subsidio al centavo (con la tarifa diaria eran 0 de
+  54). La segunda quincena sigue con el ajuste mensual.
+- **Subsidio quincenal** = 535.65 ÷ 30.4 × 15.2083 = 267.97 (NOI), no la mitad
+  (267.82).
+- **Premios de asistencia y puntualidad y fondo de ahorro patrón redondeados a
+  centavos** en su regla: el gravable de NOI suma los montos ya redondeados
+  (Q-22, quincena 22: 813.144 × 2 dejaba el ISR 1 centavo arriba).
+
+**En código** (`models/retenciones.py`): la cuota de FONACOT de cada nómina va
+en centavos, semanal a la mitad hacia arriba y quincenal hacia abajo, y la
+última nómina del mes lleva el resto (S-7: 698.90 × 3 + 698.88 = 2,795.58;
+Q-24: 1,140.44 + 1,140.45). Antes el mes pasaba la cédula por 1 a 3 centavos.
+Con alta a media mes no hay resto.
+
+Resultado en las corridas piloto (borrador): quincena 22, 45 de 53 recibos al
+centavo o a 1 centavo; quincena 23, 35 de 53. Lo que queda son diferencias de
+contenido ya conocidas (festivo, Zaira, finiquitos, prima dominical) y el
+Infonavit de Q-20 (NOI retiene 1,002.79 = 4,011.16 ÷ 4; la ficha de Odoo dice
+4,011.10).
+
 ## Qué escribe el módulo en la base (inventario completo)
 
 Para revisar el riesgo antes de instalarlo en producción. Todo lo demás es
