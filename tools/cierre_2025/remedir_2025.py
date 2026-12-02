@@ -593,5 +593,139 @@ print('=== A6. PRODUCTOS CON DIFERENCIA ODOO CONTRA CONTEO > 50,000 (cantidad) =
 for t in sorted(DIF, key=lambda t: -abs(t[4])):
     if abs(t[4]) > 50000:
         print(' ', t[0], '| Odoo', '{:.1f}'.format(t[1]), '| conteo', '{:.1f}'.format(t[2]), '| dif kg/u', '{:.1f}'.format(t[1] - t[2]), '| valor', f(t[4]))
+# ================= v7: CRUCES (solo lectura) =================
+ACX = set(PORCOD.get('PET15X51MMRELLENO', []))
+def u0(p):
+    return PV0[p] if p in PV0 else (PRIM.get(p) or PRE.get(p) or STD.get(p, 0.0))
+def grp(p):
+    l = linea(p)
+    if l == 'Materia Prima': return 'MP'
+    if l == 'Producto en Proceso': return 'PEP'
+    if l in ('Refacciones y Consumibles', 'Servicios y Gastos', 'Sin categoria'): return 'REF/OTRO'
+    return 'PT'
+# costo Odoo de la ultima entrada de 2025 (value/qty)
+cr.execute("""SELECT DISTINCT ON (m.product_id) m.product_id, m.value, m.quantity, m.product_uom FROM stock_move m
+              JOIN stock_location ls ON ls.id = m.location_id JOIN stock_location ld ON ld.id = m.location_dest_id
+              WHERE m.state = 'done' AND m.company_id = 1 AND m.date >= '2025-01-01 06:00:00' AND m.date < '2026-01-01 06:00:00'
+                AND ls.usage IN ('supplier', 'production') AND ld.usage = 'internal' AND m.value > 0 AND m.quantity > 0
+              ORDER BY m.product_id, m.date DESC, m.id DESC""")
+PV1 = {}
+for p, v, qm, um in cr.fetchall():
+    if p in P:
+        u = v / (qm * factor(um, P[p]['uom']))
+        ref = STD.get(p, 0.0) or PRIM.get(p) or 0.0
+        if ref > 0 and ref / 20 < u < 20 * ref:
+            PV1[p] = u
+print('=== C1. CONTEO 31-DIC-2025 VALUADO DE TRES FORMAS (sin Acretex) ===')
+print('grupo | cantidad remedida a costo remedido | conteo a costo remedido | conteo a ultima entrada Odoo 2025 | conteo a costo Odoo hoy')
+C1 = collections.defaultdict(lambda: [0.0, 0.0, 0.0, 0.0]); C1T = []
+for code, qc in CONT.items():
+    ps = PORCOD.get(code)
+    if not ps: continue
+    p = max(ps, key=lambda z: abs(finq.get(z, (0, 0))[0]))
+    if p in ACX: continue
+    ur = unit_fin(p); u1 = PV1.get(p) or STD.get(p, 0.0); us = STD.get(p, 0.0)
+    g = C1[grp(p)]; g[0] += finq.get(p, (0, 0))[1]; g[1] += qc * ur; g[2] += qc * u1; g[3] += qc * us
+    C1T.append((P[p]['code'], qc, ur, u1, us, qc * (ur - u1)))
+for k in sorted(C1): print(k, '|', ' | '.join(f(z) for z in C1[k]))
+print('TOTAL |', ' | '.join(f(sum(C1[k][i] for k in C1)) for i in range(4)))
+print('Acretex en conteo:', [(P[p]['code'], CONT.get(P[p]['code']), f((CONT.get(P[p]['code']) or 0) * unit_fin(p))) for p in ACX])
+print('mayor diferencia de unitario remedido contra Odoo (top 30): codigo | cant conteo | unit remedido | unit ultima entrada Odoo 2025 | unit Odoo hoy | dif valor (remedido - Odoo)')
+for t in sorted(C1T, key=lambda t: -abs(t[5]))[:30]:
+    print(' ', t[0], '|', '{:.1f}'.format(t[1]), '|', '{:.2f}'.format(t[2]), '|', '{:.2f}'.format(t[3]), '|', '{:.2f}'.format(t[4]), '|', f(t[5]))
+print('=== C2. INICIAL 1-ENE-2025: remedido por grupo contra libros 31-dic-2024 ===')
+cr.execute("""SELECT aa.code_store->>'1', SUM(l.balance) FROM account_move_line l JOIN account_move am ON am.id = l.move_id JOIN account_account aa ON aa.id = l.account_id
+              WHERE am.state = 'posted' AND l.company_id = 1 AND l.date <= '2024-12-31' AND aa.code_store->>'1' LIKE '115%%' GROUP BY 1 ORDER BY 1""")
+print('libros:', [(a, f(b)) for a, b in cr.fetchall()])
+C2 = collections.defaultdict(lambda: [0.0, 0.0]); C2T = []
+for p, x in Q0.items():
+    if x <= 0 or p not in P: continue
+    u = u0(p); g = C2[grp(p)]; g[0] += x * u; g[1] += x * STD.get(p, 0.0)
+    C2T.append((P[p]['code'], x, u, STD.get(p, 0.0), 'ult. entrada 2024' if p in PV0 else ('primer costo 2025' if PRIM.get(p) else ('factura 2024' if PRE.get(p) else 'costo hoy')), x * u))
+print('grupo | inicial remedido | mismas cantidades a costo Odoo hoy')
+for k in sorted(C2): print(k, '|', ' | '.join(f(z) for z in C2[k]))
+print('top 30 inicial: codigo | cant | unit usado | unit Odoo hoy | fuente | valor')
+for t in sorted(C2T, key=lambda t: -t[5])[:30]:
+    print(' ', t[0], '|', '{:.1f}'.format(t[1]), '|', '{:.2f}'.format(t[2]), '|', '{:.2f}'.format(t[3]), '|', t[4], '|', f(t[5]))
+print('=== C3. COMPRAS 2025 A TRES VIAS: factura | recepcion (valor Odoo) | remedido ===')
+cr.execute("""SELECT l.product_id, l.product_uom_id, COALESCE(l.quantity, 0) * CASE WHEN am.move_type = 'in_refund' THEN -1 ELSE 1 END, l.balance, aa.code_store->>'1'
+              FROM account_move_line l JOIN account_move am ON am.id = l.move_id JOIN account_account aa ON aa.id = l.account_id
+              WHERE am.state = 'posted' AND am.company_id = 1 AND am.move_type IN ('in_invoice', 'in_refund') AND l.display_type = 'product'
+                AND l.date >= '2025-01-01' AND l.date <= '2025-12-31' AND l.product_id IS NOT NULL""")
+FI = collections.defaultdict(lambda: [0.0, 0.0]); FCTA = collections.defaultdict(float)
+for p, um, q, b, cta in cr.fetchall():
+    if p not in P: continue
+    FI[p][0] += q * factor(um, P[p]['uom']); FI[p][1] += b or 0; FCTA[(cta or '')[:6]] += b or 0
+cr.execute("""SELECT m.product_id, SUM(CASE WHEN ls.usage = 'supplier' THEN m.quantity ELSE -m.quantity END), SUM(CASE WHEN ls.usage = 'supplier' THEN COALESCE(m.value, 0) ELSE -COALESCE(m.value, 0) END)
+              FROM stock_move m JOIN stock_location ls ON ls.id = m.location_id JOIN stock_location ld ON ld.id = m.location_dest_id
+              WHERE m.state = 'done' AND m.company_id = 1 AND m.date >= '2025-01-01 06:00:00' AND m.date < '2026-01-01 06:00:00'
+                AND ((ls.usage = 'supplier' AND ld.usage = 'internal') OR (ls.usage = 'internal' AND ld.usage = 'supplier')) GROUP BY 1""")
+RC = {p: (q or 0, v or 0) for p, q, v in cr.fetchall() if p in P}
+print('facturas por cuenta (6 digitos):', [(k, f(v)) for k, v in sorted(FCTA.items(), key=lambda t: -abs(t[1]))[:12]])
+C3 = collections.defaultdict(lambda: [0.0, 0.0, 0.0]); C3T = []
+for p in set(FI) | set(RC) | set(k for k in ENTR if 'compra' in ENTR[k]):
+    if p not in P: continue
+    fv = FI[p][1] if p in FI else 0.0; rv = RC.get(p, (0, 0))[1]
+    mv = ENTR[p]['compra'][1] if 'compra' in ENTR[p] else 0.0
+    mv -= SALR[p]['devol_prov'][1] if 'devol_prov' in SALR[p] else 0.0
+    g = C3[grp(p)]; g[0] += fv; g[1] += rv; g[2] += mv
+    C3T.append((P[p]['code'], FI[p][0] if p in FI else 0, RC.get(p, (0, 0))[0], fv, rv, mv))
+print('grupo | facturado (lineas de producto) | recibido (valor movimiento) | remedido neto de devoluciones')
+for k in sorted(C3): print(k, '|', ' | '.join(f(z) for z in C3[k]))
+print('TOTAL |', ' | '.join(f(sum(C3[k][i] for k in C3)) for i in range(3)))
+print('top 25 facturado - recibido: codigo | cant fact | cant recib | facturado | recibido | remedido')
+for t in sorted(C3T, key=lambda t: -abs(t[3] - t[4]))[:25]:
+    print(' ', t[0], '|', '{:.0f}'.format(t[1]), '|', '{:.0f}'.format(t[2]), '|', f(t[3]), '|', f(t[4]), '|', f(t[5]))
+print('=== C4. VENTAS 2025: entregado | facturado | costo remedido | costo Odoo en movimiento | costo de venta en factura ===')
+cr.execute("""SELECT m.product_id, SUM(CASE WHEN ld.usage = 'customer' THEN m.quantity ELSE -m.quantity END), SUM(CASE WHEN ld.usage = 'customer' THEN COALESCE(m.value, 0) ELSE -COALESCE(m.value, 0) END)
+              FROM stock_move m JOIN stock_location ls ON ls.id = m.location_id JOIN stock_location ld ON ld.id = m.location_dest_id
+              WHERE m.state = 'done' AND m.company_id = 1 AND m.date >= '2025-01-01 06:00:00' AND m.date < '2026-01-01 06:00:00'
+                AND ((ls.usage = 'internal' AND ld.usage = 'customer') OR (ls.usage = 'customer' AND ld.usage = 'internal')) GROUP BY 1""")
+EN = {p: (q or 0, v or 0) for p, q, v in cr.fetchall() if p in P}
+cr.execute("""SELECT l.product_id, l.product_uom_id, COALESCE(l.quantity, 0) * CASE WHEN am.move_type = 'out_refund' THEN -1 ELSE 1 END, -l.balance
+              FROM account_move_line l JOIN account_move am ON am.id = l.move_id
+              WHERE am.state = 'posted' AND am.company_id = 1 AND am.move_type IN ('out_invoice', 'out_refund') AND l.display_type = 'product'
+                AND l.date >= '2025-01-01' AND l.date <= '2025-12-31' AND l.product_id IS NOT NULL""")
+FV = collections.defaultdict(lambda: [0.0, 0.0])
+for p, um, q, b in cr.fetchall():
+    if p in P: FV[p][0] += q * factor(um, P[p]['uom']); FV[p][1] += b or 0
+cr.execute("""SELECT l.product_id, SUM(l.balance) FROM account_move_line l JOIN account_move am ON am.id = l.move_id JOIN account_account aa ON aa.id = l.account_id
+              WHERE am.state = 'posted' AND am.company_id = 1 AND am.move_type IN ('out_invoice', 'out_refund') AND l.display_type = 'cogs'
+                AND l.date >= '2025-01-01' AND l.date <= '2025-12-31' AND l.balance > 0 GROUP BY 1""")
+CG = {p: v or 0 for p, v in cr.fetchall()}
+C4 = collections.defaultdict(lambda: [0.0, 0.0, 0.0, 0.0, 0.0]); C4T = []
+for p in set(EN) | set(FV) | set(CP):
+    if p not in P: continue
+    eq, ev = EN.get(p, (0, 0)); fq, fv = FV[p] if p in FV else (0, 0)
+    u = (CP[p] / CQ[p]) if CQ.get(p) else STD.get(p, 0.0)
+    g = C4[grp(p) if not es_sub(p) else 'SUBPROD']; g[0] += fv; g[1] += CP.get(p, 0); g[2] += ev; g[3] += CG.get(p, 0); g[4] += (eq - fq) * u
+    C4T.append((P[p]['code'], eq, fq, u, (eq - fq) * u, CP.get(p, 0), ev, CG.get(p, 0)))
+print('grupo | venta facturada | costo remedido | costo Odoo movimiento | costo de venta en facturas | (entregado - facturado) a costo remedido')
+for k in sorted(C4): print(k, '|', ' | '.join(f(z) for z in C4[k]))
+print('TOTAL |', ' | '.join(f(sum(C4[k][i] for k in C4)) for i in range(5)))
+print('top 25 entregado distinto de facturado: codigo | entregado | facturado | unit | valor dif | costo remedido | costo mov Odoo | costo en factura')
+for t in sorted(C4T, key=lambda t: -abs(t[4]))[:25]:
+    print(' ', t[0], '|', '{:.0f}'.format(t[1]), '|', '{:.0f}'.format(t[2]), '|', '{:.2f}'.format(t[3]), '|', f(t[4]), '|', f(t[5]), '|', f(t[6]), '|', f(t[7]))
+print('top 15 costo de venta en factura - costo remedido:', [(t[0], f(t[7] - t[5])) for t in sorted(C4T, key=lambda t: -abs(t[7] - t[5]))[:15]])
+print('=== C6. SUBPRODUCTO 2025: entradas y salidas por origen (costo remedido) ===')
+SE = collections.defaultdict(lambda: [0.0, 0.0]); SS = collections.defaultdict(lambda: [0.0, 0.0])
+for p in ENTR:
+    if es_sub(p):
+        for k, (a, b) in ENTR[p].items(): SE[k][0] += a; SE[k][1] += b
+        for k, (a, b) in SALR[p].items(): SS[k][0] += a; SS[k][1] += b
+print('entra:', {k: ('{:.0f}'.format(a), f(b)) for k, (a, b) in SE.items()})
+print('sale:', {k: ('{:.0f}'.format(a), f(b)) for k, (a, b) in SS.items()})
+print('=== C7. ENLACE 2026: existencia del conteo 31-dic-2025 dada de baja en 2026 con valor 0 (a costo remedido) ===')
+cr.execute("""SELECT m.product_id, SUM(m.quantity), SUM(COALESCE(m.value, 0)), COUNT(*) FROM stock_move m
+              JOIN stock_location ls ON ls.id = m.location_id JOIN stock_location ld ON ld.id = m.location_dest_id
+              WHERE m.state = 'done' AND m.company_id = 1 AND m.date >= '2026-01-01 06:00:00'
+                AND ls.usage = 'internal' AND ld.usage = 'inventory' AND COALESCE(m.value, 0) = 0 GROUP BY 1""")
+C7 = []
+for p, q, v, n in cr.fetchall():
+    if p in P and q:
+        C7.append((P[p]['code'], q, n, q * unit_fin(p), grp(p)))
+print('total a costo remedido:', f(sum(t[3] for t in C7)), '| por grupo:', {g: f(sum(t[3] for t in C7 if t[4] == g)) for g in ('MP', 'PEP', 'PT', 'REF/OTRO')})
+for t in sorted(C7, key=lambda t: -t[3])[:25]:
+    print(' ', t[0], '| cant', '{:.0f}'.format(t[1]), '| mov', t[2], '|', f(t[3]))
 env.cr.rollback()
 print('FIN')
