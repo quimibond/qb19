@@ -28,6 +28,23 @@ Programación de Tintorería (Odoo SH 19) — diseño técnico v5.3, §17.
 - El jet debe tener configuración vigente en las fichas de máquina (capacidad general y/o por banda).
 - El asistente ofrece los jets (tipo de máquina «Tintorería») que están **operando**; uno en montaje, en pruebas o fuera de servicio no se ofrece y, si ya estaba escogido, no se confirma (1.7.1).
 
+## Cambios 19.0.1.10.5 (2026-12-02): la requisición del crudo surte rollos completos
+
+- **Corrección (Dirección: los rollos no se cortan):** Odoo reserva exactamente la demanda de la requisición, así que el último
+  rollo quedaba a medias (J00022: H14089-0012 con 31.56 de 36.22 kg y 4.66 kg de saldo en la Ubic. 5).
+- Ahora, al reservar la requisición del crudo (traspaso interno con un tipo de operación de código `REQ-MP`, producto de
+  categoría de tejido y por lote), cada rollo reservado a medias se completa con lo que quede libre de ese lote en su
+  ubicación. La requisición surte un poco más que la demanda y la programación ajusta la orden a lo surtido (rollos
+  completos). El traspaso deja nota «Rollos completados al reservar el crudo: …».
+- Si parte del rollo la reservó otra orden, solo se toma lo libre y el traspaso avisa «Atención: estos rollos quedaron
+  incompletos …».
+- No toca consumos de órdenes ni traspasos de otros tipos. Los códigos de tipo de operación se cambian con el parámetro
+  `quimibond_tintoreria_programacion.tipos_requisicion_crudo` (separados por coma; por defecto `REQ-MP`).
+- Pruebas: `test_requisicion_de_crudo_completa_el_rollo_cortado`, `test_requisicion_de_crudo_con_rollos_completos_no_cambia`,
+  `test_completar_rollo_no_aplica_a_otros_productos_ni_tipos`, `test_completar_rollo_avisa_si_parte_esta_reservada_por_otra_orden`.
+- Los rollos que ya se surtieron cortados antes de esta versión no se corrigen solos: se regresan o se completan con un
+  traspaso que lleve la orden en «Documento origen».
+
 ## Cambios 19.0.1.10.4 (2026-12-02): los rollos surtidos se toman de la requisición aunque no esté ligada
 
 - **Corrección:** en `qbtesting` la ruta de surtido de crudo (182, regla `mts_else_mto`) crea la requisición REQ-MP al
