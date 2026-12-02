@@ -198,6 +198,18 @@ class TestCfdiValues(TransactionCase):
         self.assertEqual((cv['subtotal'], cv['descuento'], cv['total']), (3260.51, 929.07, 2331.44))
         self.assertEqual(cv['concepto'], {'valor_unitario': 3260.51, 'importe': 3260.51, 'descuento': 929.07})
 
+    @mute_logger(LOG)
+    def test_conceptos_del_ajuste_no_se_traducen(self):
+        """El catálogo trae otra «D103» (jubilación, >100 caracteres): el
+        concepto del ajuste se queda como lo timbra NOI."""
+        slip = self._recibo({'SUBSIDY': -123.34})
+        cv = self._cv_subsidio_negativo()
+        slip._qb_ajuste_subsidio(cv)
+        slip._qb_conceptos_en_espanol(cv)
+        d103 = [d for d in cv['deduccion_list'] if d['clave'] == 'D103']
+        self.assertEqual(d103[0]['concepto'], 'AJUSTE AL SUBSIDIO CAUSADO')
+        self.assertEqual(cv['otro_pago_list'][0]['concepto'], 'ISR AJUSTADO POR SUBSIDIO')
+
     def test_subsidio_positivo_no_se_toca(self):
         slip = self._recibo({'SUBSIDY': 50.0})
         cv = self._cv_subsidio_negativo()
