@@ -29,7 +29,7 @@ class TestSatSgi(SatCommon):
         process = cls.env['sgi.process'].sudo().create({'name': 'Compra a pago (prueba)', 'code': 'S1T',
                                                  'company_id': cls.company.id})
         cls.activity = cls.env['sgi.process.activity'].sudo().create({
-            'name': 'Registrar la factura del proveedor desde el SAT', 'number': 'S1.21',
+            'name': 'Registrar la factura del proveedor desde el SAT', 'number_label': 'S1.21',
             'process_id': process.id, 'company_id': cls.company.id,
             'role_ids': [Command.create({'role': 'ejecuta', 'job_id': cls.job.id})],
         })

@@ -39,6 +39,10 @@ class TestSalesBudget(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        # Tarifas activas, como en producción (sin datos demo vienen apagadas y
+        # property_product_pricelist sale vacío).
+        cls.env.ref('base.group_user').sudo().write(
+            {'implied_ids': [(4, cls.env.ref('product.group_product_pricelist').id)]})
         # 3.32.0: estas pruebas aprueban presupuestos de uno o dos renglones; el aviso de meses sin
         # renglones tiene su propia prueba (test_25).
         cls.env = cls.env(context=dict(cls.env.context, qb_approve_exception=True))
@@ -298,6 +302,10 @@ class TestSalesBudgetStep2(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        # Tarifas activas, como en producción (sin datos demo vienen apagadas y
+        # property_product_pricelist sale vacío).
+        cls.env.ref('base.group_user').sudo().write(
+            {'implied_ids': [(4, cls.env.ref('product.group_product_pricelist').id)]})
         cls.Budget = cls.env['sgi.sales.budget']
         cls.Line = cls.env['sgi.sales.budget.line']
         cls.team = cls.env['crm.team'].create({'name': 'Mercado Confección PPV'})
@@ -381,6 +389,10 @@ class TestSalesBudgetStep3(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        # Tarifas activas, como en producción (sin datos demo vienen apagadas y
+        # property_product_pricelist sale vacío).
+        cls.env.ref('base.group_user').sudo().write(
+            {'implied_ids': [(4, cls.env.ref('product.group_product_pricelist').id)]})
         cls.Budget = cls.env['sgi.sales.budget']
         cls.Line = cls.env['sgi.sales.budget.line']
         cls.Indicator = cls.env['sgi.indicator']
@@ -505,6 +517,10 @@ class TestSalesBudgetClient(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        # Tarifas activas, como en producción (sin datos demo vienen apagadas y
+        # property_product_pricelist sale vacío).
+        cls.env.ref('base.group_user').sudo().write(
+            {'implied_ids': [(4, cls.env.ref('product.group_product_pricelist').id)]})
         cls.Budget = cls.env['sgi.sales.budget']
         cls.Line = cls.env['sgi.sales.budget.line']
         cls.team = cls.env['crm.team'].create({'name': 'Mercado cliente PPV'})
@@ -609,6 +625,10 @@ class TestSalesBudgetOnlyQty(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        # Tarifas activas, como en producción (sin datos demo vienen apagadas y
+        # property_product_pricelist sale vacío).
+        cls.env.ref('base.group_user').sudo().write(
+            {'implied_ids': [(4, cls.env.ref('product.group_product_pricelist').id)]})
         cls.Budget = cls.env['sgi.sales.budget']
         cls.Line = cls.env['sgi.sales.budget.line']
         cls.Param = cls.env['ir.config_parameter'].sudo()
@@ -735,6 +755,10 @@ class TestSalesBudgetImport(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        # Tarifas activas, como en producción (sin datos demo vienen apagadas y
+        # property_product_pricelist sale vacío).
+        cls.env.ref('base.group_user').sudo().write(
+            {'implied_ids': [(4, cls.env.ref('product.group_product_pricelist').id)]})
         cls.Budget = cls.env['sgi.sales.budget']
         cls.Wizard = cls.env['sgi.sales.budget.import']
         cls.team = cls.env['crm.team'].create({'name': 'Mercado import PPV'})
@@ -846,6 +870,10 @@ class TestSalesBudgetTemplate(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        # Tarifas activas, como en producción (sin datos demo vienen apagadas y
+        # property_product_pricelist sale vacío).
+        cls.env.ref('base.group_user').sudo().write(
+            {'implied_ids': [(4, cls.env.ref('product.group_product_pricelist').id)]})
         cls.Budget = cls.env['sgi.sales.budget']
         cls.team = cls.env['crm.team'].create({'name': 'Mercado plantilla'})
         _market_teams(cls.env, cls.team)
@@ -1005,6 +1033,10 @@ class TestSalesBudgetAnalysis(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        # Tarifas activas, como en producción (sin datos demo vienen apagadas y
+        # property_product_pricelist sale vacío).
+        cls.env.ref('base.group_user').sudo().write(
+            {'implied_ids': [(4, cls.env.ref('product.group_product_pricelist').id)]})
         cls.Budget = cls.env['sgi.sales.budget']
         cls.Line = cls.env['sgi.sales.budget.line']
         cls.Cron = cls.env['sgi.cron']
@@ -1075,6 +1107,10 @@ class TestSalesBudgetAnalysisViews(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        # Tarifas activas, como en producción (sin datos demo vienen apagadas y
+        # property_product_pricelist sale vacío).
+        cls.env.ref('base.group_user').sudo().write(
+            {'implied_ids': [(4, cls.env.ref('product.group_product_pricelist').id)]})
         cls.Budget = cls.env['sgi.sales.budget']
         cls.Line = cls.env['sgi.sales.budget.line']
         cls.team = cls.env['crm.team'].create({'name': 'Mercado analisis 53'})
@@ -1139,6 +1175,10 @@ class TestSalesBudgetPriceControl(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        # Tarifas activas, como en producción (sin datos demo vienen apagadas y
+        # property_product_pricelist sale vacío).
+        cls.env.ref('base.group_user').sudo().write(
+            {'implied_ids': [(4, cls.env.ref('product.group_product_pricelist').id)]})
         # 3.32.0: estas pruebas aprueban presupuestos de uno o dos renglones; el aviso de meses sin
         # renglones tiene su propia prueba (test_25).
         cls.env = cls.env(context=dict(cls.env.context, qb_approve_exception=True))
@@ -1327,6 +1367,10 @@ class TestSalesBudgetLifecycle55(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        # Tarifas activas, como en producción (sin datos demo vienen apagadas y
+        # property_product_pricelist sale vacío).
+        cls.env.ref('base.group_user').sudo().write(
+            {'implied_ids': [(4, cls.env.ref('product.group_product_pricelist').id)]})
         # 3.32.0: estas pruebas aprueban presupuestos de uno o dos renglones; el aviso de meses sin
         # renglones tiene su propia prueba (test_25).
         cls.env = cls.env(context=dict(cls.env.context, qb_approve_exception=True))
@@ -1410,6 +1454,10 @@ class TestSalesBudgetImportPartner(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        # Tarifas activas, como en producción (sin datos demo vienen apagadas y
+        # property_product_pricelist sale vacío).
+        cls.env.ref('base.group_user').sudo().write(
+            {'implied_ids': [(4, cls.env.ref('product.group_product_pricelist').id)]})
         cls.Budget = cls.env['sgi.sales.budget']
         cls.Wizard = cls.env['sgi.sales.budget.import']
         cls.team = cls.env['crm.team'].create({'name': 'Mercado import cli'})
@@ -1490,6 +1538,10 @@ class TestSalesBudgetPricePlausibility(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        # Tarifas activas, como en producción (sin datos demo vienen apagadas y
+        # property_product_pricelist sale vacío).
+        cls.env.ref('base.group_user').sudo().write(
+            {'implied_ids': [(4, cls.env.ref('product.group_product_pricelist').id)]})
         cls.Budget = cls.env['sgi.sales.budget']
         cls.Line = cls.env['sgi.sales.budget.line']
         cls.Param = cls.env['ir.config_parameter'].sudo()
@@ -1569,6 +1621,10 @@ class TestSalesBudgetBudgetPricelist(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        # Tarifas activas, como en producción (sin datos demo vienen apagadas y
+        # property_product_pricelist sale vacío).
+        cls.env.ref('base.group_user').sudo().write(
+            {'implied_ids': [(4, cls.env.ref('product.group_product_pricelist').id)]})
         cls.Budget = cls.env['sgi.sales.budget']
         cls.Line = cls.env['sgi.sales.budget.line']
         cls.Param = cls.env['ir.config_parameter'].sudo()
@@ -1630,6 +1686,10 @@ class TestSalesBudgetReviewedGovernance(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        # Tarifas activas, como en producción (sin datos demo vienen apagadas y
+        # property_product_pricelist sale vacío).
+        cls.env.ref('base.group_user').sudo().write(
+            {'implied_ids': [(4, cls.env.ref('product.group_product_pricelist').id)]})
         cls.Budget = cls.env['sgi.sales.budget']
         cls.Line = cls.env['sgi.sales.budget.line']
         cls.team = cls.env['crm.team'].create({'name': 'Mercado gob'})
@@ -1688,6 +1748,10 @@ class TestSalesBudgetReconcile(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        # Tarifas activas, como en producción (sin datos demo vienen apagadas y
+        # property_product_pricelist sale vacío).
+        cls.env.ref('base.group_user').sudo().write(
+            {'implied_ids': [(4, cls.env.ref('product.group_product_pricelist').id)]})
         cls.Budget = cls.env['sgi.sales.budget']
         cls.Line = cls.env['sgi.sales.budget.line']
         cls.team = cls.env['crm.team'].create({'name': 'Mercado concilia'})
@@ -1785,6 +1849,10 @@ class TestSalesBudgetMultiCompany(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        # Tarifas activas, como en producción (sin datos demo vienen apagadas y
+        # property_product_pricelist sale vacío).
+        cls.env.ref('base.group_user').sudo().write(
+            {'implied_ids': [(4, cls.env.ref('product.group_product_pricelist').id)]})
         cls.Budget = cls.env['sgi.sales.budget']
         cls.Line = cls.env['sgi.sales.budget.line']
         cls.company_a = cls.env.company
