@@ -8,6 +8,7 @@ No corre en el CI (depende de Enterprise); se corre en el shell de Odoo.sh:
 ``odoo-bin ... --test-tags /quimibond_nomina --stop-after-init``."""
 from datetime import date, datetime as dt, timedelta
 
+from odoo.exceptions import UserError
 from odoo.tests.common import TransactionCase
 
 from ..models import incidencias_calculo as calc
@@ -486,7 +487,7 @@ class TestIncidenciasGenerar(TransactionCase):
         lista.action_generar()
         self.assertEqual(linea.he_autorizadas, 4)
         self.assertEqual(linea.he_dobles, 4)
-        # 1.35.0: arriba de 9 son triples (LFT art. 68); las sencillas a mano van aparte y se pueden editar.
+        # 1.37.0: arriba de 9 son triples (LFT art. 68); las sencillas a mano van aparte y se pueden editar.
         linea.write({'he_autorizadas': 12, 'sencillas_extra': 5})
         self.assertEqual((linea.he_dobles, linea.he_triples, linea.he_sencillas), (9, 3, 5))
 
@@ -611,3 +612,104 @@ class TestIncidenciasGenerar(TransactionCase):
         yo = r['personas'][self.empleado.id]
         self.assertEqual((yo['retardos'], yo['semanas'], yo['pct']), (2, 3, 4.5))
         self.assertIsNone(r['personas'][otro.id]['pct'], 'una semana sin checadas: no hay con qué calificar')
+
+
+class TestIncidenciasPasarARecibos(TransactionCase):
+    """«Pasar a recibos» arma la corrida (1.36.0): la crea si no hay, crea los recibos que faltan con la versión
+    vigente, cambia la versión vieja de un recibo en borrador y no pasa nada si un recibo sale en cero.
+    Semana 50 de 2026: la lista se pasó a una corrida con un solo recibo y dos recibos salieron con básico en
+    cero porque el aumento (versión nueva desde el 30-nov) se capturó después de armar la corrida."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        env = cls.env
+        tipo = env['hr.payroll.structure.type'].create({
+            'name': 'QB Incidencias semanal', 'country_id': env.ref('base.mx').id, 'default_schedule_pay': 'weekly'})
+        cls.struct = env['hr.payroll.structure'].create({'name': 'QB Incidencias prueba', 'code': 'QB_INC',
+                                                         'type_id': tipo.id})
+        tipo.default_struct_id = cls.struct
+        env['hr.salary.rule'].create({
+            'name': 'Básico', 'code': 'BASIC', 'struct_id': cls.struct.id,
+            'category_id': env.ref('hr_payroll.BASIC').id, 'condition_select': 'none',
+            'amount_select': 'code', 'amount_python_compute': 'result = version.wage',
+        })
+        InputType = env['hr.payslip.input.type']
+        for code in ('FALTAS', 'HE_DOBLE', 'H_SENCILLA', 'DOM', 'HE_DIAS', 'FESTIVO'):
+            if not InputType.search([('code', '=', code)], limit=1):
+                InputType.create({'name': code, 'code': code})
+        cls.calendario = env['resource.calendar'].create({'name': 'Planta prueba pasar', 'tz': 'America/Mexico_City'})
+        liberar_referencias(env, 'S-905')
+        cls.empleado = env['hr.employee'].create({'name': 'Prueba Pasar a Recibos', 'registration_number': 'S-905'})
+        cls.empleado.version_id.write({
+            'schedule_pay': 'weekly', 'contract_date_start': date(2026, 1, 1), 'date_version': date(2026, 1, 1),
+            'resource_calendar_id': cls.calendario.id, 'structure_type_id': tipo.id, 'wage': 2506.77,
+        })
+        cls.tipo = tipo
+
+    def _lista(self, **vals):
+        lista = self.env['qb.nomina.incidencias'].create(dict({'fecha_inicio': LUNES}, **vals))
+        self.env['qb.nomina.incidencias.linea'].create({
+            'incidencias_id': lista.id, 'employee_id': self.empleado.id, 'version_id': self.empleado.version_id.id,
+            'falta_horas': 12.0,
+        })
+        lista.state = 'revisada'
+        return lista
+
+    def _entrada(self, recibo, codigo):
+        return sum(recibo.input_line_ids.filtered(lambda i: i.input_type_id.code == codigo).mapped('amount'))
+
+    def test_sin_corrida_la_crea_con_los_recibos(self):
+        lista = self._lista()
+        lista.action_pasar_a_recibos()
+        corrida = lista.payslip_run_id
+        self.assertTrue(corrida, 'sin corrida elegida, la crea')
+        self.assertEqual((corrida.date_start, corrida.date_end), (LUNES, LUNES + timedelta(days=6)))
+        recibo = corrida.slip_ids
+        self.assertEqual(len(recibo), 1)
+        self.assertEqual(recibo.version_id, self.empleado.version_id)
+        self.assertEqual(recibo.struct_id, self.struct)
+        self.assertAlmostEqual(self._entrada(recibo, 'FALTAS'), 1.5)
+        self.assertEqual(lista.state, 'pasada')
+
+    def test_corrida_incompleta_crea_los_que_faltan(self):
+        liberar_referencias(self.env, 'S-906')
+        otro = self.env['hr.employee'].create({'name': 'Prueba Ya Tenía Recibo', 'registration_number': 'S-906'})
+        otro.version_id.write({'schedule_pay': 'weekly', 'contract_date_start': date(2026, 1, 1),
+                               'resource_calendar_id': self.calendario.id, 'structure_type_id': self.tipo.id,
+                               'wage': 2000.0})
+        corrida = self.env['hr.payslip.run'].create({'name': 'Semana de prueba', 'date_start': LUNES,
+                                                     'date_end': LUNES + timedelta(days=6)})
+        self.env['hr.payslip'].create({
+            'name': 'Ya estaba', 'employee_id': otro.id, 'version_id': otro.version_id.id, 'struct_id': self.struct.id,
+            'date_from': LUNES, 'date_to': LUNES + timedelta(days=6), 'payslip_run_id': corrida.id})
+        lista = self._lista(payslip_run_id=corrida.id)
+        lista.action_pasar_a_recibos()
+        self.assertEqual(set(corrida.slip_ids.employee_id.ids), {otro.id, self.empleado.id},
+                         'crea el recibo que faltaba y deja el que ya estaba')
+
+    def test_aumento_despues_de_armar_la_corrida_usa_la_version_nueva(self):
+        corrida = self.env['hr.payslip.run'].create({'name': 'Semana de prueba', 'date_start': LUNES,
+                                                     'date_end': LUNES + timedelta(days=6)})
+        vieja = self.empleado.version_id
+        recibo = self.env['hr.payslip'].create({
+            'name': 'Semana de prueba - Prueba', 'employee_id': self.empleado.id, 'version_id': vieja.id,
+            'struct_id': self.struct.id, 'date_from': LUNES, 'date_to': LUNES + timedelta(days=6),
+            'payslip_run_id': corrida.id})
+        nueva = self.env['hr.version'].create({
+            'employee_id': self.empleado.id, 'date_version': LUNES, 'schedule_pay': 'weekly',
+            'contract_date_start': date(2026, 1, 1), 'resource_calendar_id': self.calendario.id,
+            'structure_type_id': self.tipo.id, 'wage': 2635.57,
+        })
+        lista = self._lista(payslip_run_id=corrida.id)
+        lista.action_pasar_a_recibos()
+        self.assertEqual(recibo.version_id, nueva)
+        self.assertEqual(recibo.name, 'Semana de prueba - Prueba', 'el nombre no cambia')
+        self.assertAlmostEqual(recibo.basic_wage, 2635.57)
+
+    def test_basico_en_cero_no_pasa_nada(self):
+        self.empleado.version_id.wage = 0.0
+        lista = self._lista()
+        with self.assertRaises(UserError):
+            lista.action_pasar_a_recibos()
+        self.assertEqual(lista.state, 'revisada')

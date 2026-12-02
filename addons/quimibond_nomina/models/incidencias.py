@@ -12,7 +12,7 @@ El supervisor o RH revisan y capturan lo que no sale del reloj: las horas extra
 son dobles y las demás triples, LFT art. 67 y 68) y las horas sencillas a mano
 (bono rama, pendientes de la nómina anterior). «Pasar a recibos» escribe las
 incidencias en los recibos en borrador de la corrida elegida: ``FALTAS``,
-``HE_DOBLE``, ``HE_TRIPLE`` (1.35.0), ``H_SENCILLA``, ``DOM``, ``HE_DIAS`` y ``FESTIVO`` (días festivos trabajados, 1.26.0).
+``HE_DOBLE``, ``HE_TRIPLE`` (1.37.0), ``H_SENCILLA``, ``DOM``, ``HE_DIAS`` y ``FESTIVO`` (días festivos trabajados, 1.26.0).
 Nunca valida ni timbra.
 
 Las ausencias aprobadas en Odoo (incapacidad, permiso sin goce) se ven en la
@@ -78,7 +78,7 @@ class QbNominaIncidencias(models.Model):
                                  default=lambda self: self.env.company)
     payslip_run_id = fields.Many2one(
         'hr.payslip.run', string="Corrida de nómina", tracking=True,
-        help="Corrida de la semana. «Pasar a recibos» escribe las incidencias en sus recibos en borrador.")
+        help="Corrida de la semana. Si se deja vacía, «Pasar a recibos» la crea con los recibos de la lista.")
     state = fields.Selection([('borrador', "Borrador"), ('revisada', "Revisada"), ('pasada', "Pasada a recibos")],
                              string="Estado", default='borrador', required=True, tracking=True)
     linea_ids = fields.One2many('qb.nomina.incidencias.linea', 'incidencias_id', string="Personas")
@@ -443,10 +443,50 @@ class QbNominaIncidencias(models.Model):
     def action_borrador(self):
         self.write({'state': 'borrador'})
 
-    def action_pasar_a_recibos(self):
+    def _preparar_recibos(self):
+        """Deja la corrida lista antes de escribir las incidencias: la crea si la lista no tiene, crea el recibo
+        de quien está en la lista y no lo tiene, y pone en cada recibo en borrador la versión del contrato
+        vigente en la semana (un aumento capturado después de armar la corrida dejaba el recibo con la versión
+        vieja, sin días trabajados y con básico en cero; semana 50, 2-dic-2026). Devuelve los recibos nuevos."""
         self.ensure_one()
         if not self.payslip_run_id:
-            raise UserError(_("Elija la corrida de nómina de la semana."))
+            self.payslip_run_id = self.env['hr.payslip.run'].create({
+                'name': _("Semana del %(ini)s al %(fin)s", ini=self.fecha_inicio.strftime('%d/%m'),
+                          fin=self.fecha_fin.strftime('%d/%m/%Y')),
+                'date_start': self.fecha_inicio, 'date_end': self.fecha_fin,
+                'company_id': self.company_id.id, 'schedule_pay': 'weekly',
+            })
+        corrida = self.payslip_run_id
+        vigente = {v.employee_id.id: v for v in self._contratos()}
+        recibos = corrida.slip_ids.filtered(lambda s: s.state in ('draft', 'verify'))
+        for recibo in recibos:
+            version = vigente.get(recibo.employee_id.id)
+            if version and recibo.version_id != version:
+                nombre = recibo.name
+                recibo.version_id = version
+                recibo.name = nombre        # cambiar la versión le recalcula el nombre
+        con_recibo = set(corrida.slip_ids.filtered(lambda s: s.state != 'cancel').employee_id.ids)
+        vals = []
+        for linea in self.linea_ids:
+            emp = linea.employee_id
+            version = vigente.get(emp.id) or linea.version_id
+            if emp.id in con_recibo or not version:
+                continue
+            estructura = version.structure_type_id.default_struct_id
+            vals.append({
+                'name': _("%(corrida)s - %(nombre)s", corrida=corrida.name, nombre=emp.name),
+                'employee_id': emp.id, 'version_id': version.id,
+                'struct_id': estructura.id or False,
+                'date_from': corrida.date_start or self.fecha_inicio,
+                'date_to': corrida.date_end or self.fecha_fin,
+                'payslip_run_id': corrida.id, 'company_id': self.company_id.id,
+            })
+            con_recibo.add(emp.id)
+        return self.env['hr.payslip'].create(vals) if vals else self.env['hr.payslip']
+
+    def action_pasar_a_recibos(self):
+        self.ensure_one()
+        nuevos = self._preparar_recibos()
         tipos = self.env['hr.payslip.input.type'].search([('code', 'in', [c for c, _f in ENTRADAS_RECIBO])])
         tipo_por_codigo = {t.code: t for t in tipos}
         faltan = [c for c, _f in ENTRADAS_RECIBO if c not in tipo_por_codigo]
@@ -470,11 +510,20 @@ class QbNominaIncidencias(models.Model):
             if nuevas:
                 self.env['hr.payslip.input'].create(nuevas)
             pasados += 1
+        if sin_recibo:
+            raise UserError(_("Estas personas de la lista no tienen recibo en borrador en la corrida (¿recibo ya "
+                              "validado o sin contrato?): %s. No se pasó nada.", ', '.join(sin_recibo)))
         recibos.compute_sheet()
+        en_cero = recibos.filtered(
+            lambda s: s.employee_id.id in set(self.linea_ids.employee_id.ids) and s.basic_wage <= 0)
+        if en_cero:
+            raise UserError(_("Estos recibos salen con salario básico en cero; revise su contrato (versión, "
+                              "horario, fechas) antes de pasar las incidencias: %s. No se pasó nada.",
+                              ', '.join(en_cero.employee_id.mapped('name'))))
         self.state = 'pasada'
         cuerpo = _("Pasada a %(n)s recibos de %(run)s.", n=pasados, run=self.payslip_run_id.display_name)
-        if sin_recibo:
-            cuerpo += ' ' + _("Sin recibo en la corrida: %s.", ', '.join(sin_recibo))
+        if nuevos:
+            cuerpo += ' ' + _("Se crearon %s recibos que faltaban en la corrida.", len(nuevos))
         self.message_post(body=cuerpo)
         self.payslip_run_id.message_post(body=_("Incidencias tomadas de «%s».", self.display_name))
         return True
