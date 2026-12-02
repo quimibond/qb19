@@ -287,6 +287,19 @@ class MrpRolloFinal(models.Model):
         de Rama («J00002-0001»), que es del mismo producto."""
         return '%s-F%03d' % ((orden_kg.numero_bano if orden_kg else False) or _('(baño)'), secuencia)
 
+    @api.model
+    def _nombre_desperdicio_tramos(self, orden_kg):
+        """3.32.4: el rollo de Desperdicio de JUNTAR TRAMOS no es un rollo de tela: ya es el subproducto DESPERDICIO TEJIDO. No
+        toma número del consecutivo de rollos finales (F001, F002, …), que queda continuo; lleva su propio código
+        «<baño>-D001»."""
+        base = (orden_kg.numero_bano if orden_kg else False) or _('(baño)')
+        usados = set(self.search([('production_id', '=', orden_kg.id), ('es_tramos', '=', True),
+                                  ('clasificacion', '=', 'DESP')]).mapped('name')) if orden_kg else set()
+        numero = 1
+        while '%s-D%03d' % (base, numero) in usados:
+            numero += 1
+        return '%s-D%03d' % (base, numero)
+
     # ------------------------------------------------------------------ anular (3.3.0)
     def _revertir_rama(self):
         """Deja pendientes de inspección los rollos de Rama de estos rollos finales, quitando lo que la estación les
