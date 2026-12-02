@@ -214,6 +214,8 @@ class SgiActivityRoleStudio(models.Model):
                 rule.write(vals)
             else:
                 role.approval_rule_id = Rule.create(vals)
+        # El estado se calcula al leerlo y no depende de la regla: sin esto quedaba el de antes de sincronizar.
+        self.invalidate_recordset(['approval_state', 'approval_user_ids'])
         return True
 
     def action_sgi_adopt_rule(self):

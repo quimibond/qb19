@@ -31,7 +31,9 @@ class TestSenalesFinanzas(SenalesCommon):
         self.assertEqual(f['payload']['dias_max'], 40)
         self.assertEqual(f['vence'], str(self.hace(40)))
         self.assertIn('2 facturas', f['valor_texto'])
-        self.assertEqual(len(filas), 1)
+        # La base puede traer otras facturas vencidas (datos demo, copia de producción): solo se revisa que el
+        # contacto no salga aparte de su empresa.
+        self.assertNotIn('cartera_vencida:partner:%d' % contacto.id, [x['clave'] for x in filas])
 
     def test_cxp_vencida_es_positiva_y_por_proveedor(self):
         self._factura(self.proveedor, 'in_invoice', 300, 3)
