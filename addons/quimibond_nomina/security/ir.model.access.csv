@@ -19,3 +19,4 @@ access_qb_nomina_cuadrilla_user,qb.nomina.cuadrilla user,model_qb_nomina_cuadril
 access_qb_nomina_cuadrilla_manager,qb.nomina.cuadrilla manager,model_qb_nomina_cuadrilla,hr_payroll.group_hr_payroll_manager,1,1,1,1
 access_qb_nomina_festivo_user,qb.nomina.festivo user,model_qb_nomina_festivo,hr_payroll.group_hr_payroll_user,1,1,1,0
 access_qb_nomina_festivo_manager,qb.nomina.festivo manager,model_qb_nomina_festivo,hr_payroll.group_hr_payroll_manager,1,1,1,1
+access_qb_nomina_dispersion_user,qb.nomina.dispersion user,model_qb_nomina_dispersion,hr_payroll.group_hr_payroll_user,1,1,1,1

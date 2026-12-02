@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- 1.33.0: archivos de dispersión para BBVA net cash, desde el lote de nómina. -->
+    <record id="view_qb_nomina_dispersion_form" model="ir.ui.view">
+        <field name="name">qb.nomina.dispersion.form</field>
+        <field name="model">qb.nomina.dispersion</field>
+        <field name="arch" type="xml">
+            <form>
+                <p>Los dos archivos que se suben a BBVA net cash para pagar el lote, con el mismo formato que
+                   los de NOI: <strong>mismo banco</strong> (cuentas BBVA) e <strong>interbancario</strong>
+                   (CLABE de otro banco). El importe es el neto menos lo que se paga en especie (vales).
+                   Sólo lee los recibos: no valida, no paga ni crea asientos.</p>
+                <group>
+                    <field name="payslip_run_id" options="{'no_create': true}"/>
+                    <field name="incluir_borrador"/>
+                </group>
+                <field name="generado" invisible="1"/>
+                <group invisible="not generado">
+                    <field name="archivo_bbva_nombre" invisible="1"/>
+                    <field name="archivo_interbancario_nombre" invisible="1"/>
+                    <field name="archivo_bbva" filename="archivo_bbva_nombre" invisible="not archivo_bbva"/>
+                    <field name="archivo_interbancario" filename="archivo_interbancario_nombre"
+                           invisible="not archivo_interbancario"/>
+                </group>
+                <field name="resumen" invisible="not generado" nolabel="1"/>
+                <footer>
+                    <button name="action_generar" type="object" string="Generar archivos" class="btn-primary"/>
+                    <button string="Cerrar" class="btn-secondary" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <!-- Desde el lote: menú Acción → Dispersión BBVA, con el lote ya elegido. -->
+    <record id="action_qb_nomina_dispersion_lote" model="ir.actions.act_window">
+        <field name="name">Dispersión BBVA</field>
+        <field name="res_model">qb.nomina.dispersion</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+        <field name="binding_model_id" ref="hr_payroll.model_hr_payslip_run"/>
+        <field name="binding_view_types">form</field>
+    </record>
+</odoo>
