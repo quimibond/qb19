@@ -594,7 +594,7 @@ parámetro `quimibond_nomina.incidencias_comida_max` en minutos (60 si no
 está). **Solo se anota, no se descuenta** (Dirección, 19-nov-2026). Pendiente
 que RH diga cuánto dura la comida permitida en cada turno.
 
-«Marcar revisada» y «Pasar a recibos» (elegir la corrida) escriben `FALTAS`,
+«Marcar revisada» y «Pasar a recibos» (la corrida se crea sola si no hay, 1.36.0) escriben `FALTAS`,
 `HE_DOBLE`, `H_SENCILLA`, `DOM` y `HE_DIAS` en los recibos en borrador o por
 verificar de esa persona (borra antes las suyas de esos tipos) y los
 recalculan. **Nunca valida ni timbra.** Mientras la nómina salga del Excel de
@@ -1190,6 +1190,27 @@ contenido ya conocidas (festivo, Zaira, finiquitos, prima dominical) y el
 Infonavit de Q-20 (NOI retiene 1,002.79 = 4,011.16 ÷ 4; la ficha de Odoo dice
 4,011.10).
 
+### 31. «Pasar a recibos» arma la corrida (1.36.0)
+
+Semana 50 (2-dic-2026): RH pasó la lista a una corrida que solo tenía un
+recibo, y dos recibos salieron con básico en cero porque RH capturó un aumento
+(versión nueva del contrato desde el 30-nov) después de armar la corrida.
+
+Ahora «Pasar a recibos», antes de escribir las incidencias:
+
+- **Crea la corrida** de la semana («Semana del 30/11 al 06/12/2026») si la
+  lista no tiene una elegida.
+- **Crea el recibo en borrador** de cada persona de la lista que no lo tiene,
+  con la versión del contrato vigente en la semana (`_contratos`, la misma que
+  usa la lista) y la estructura por omisión de su tipo.
+- **Cambia la versión** de los recibos en borrador que tienen una vieja.
+- **No pasa nada** (deshace todo) si alguien de la lista sigue sin recibo en
+  borrador (por ejemplo, un recibo ya validado) o si algún recibo sale con
+  salario básico en cero, y dice quiénes.
+
+Así RH no depende del orden: puede pasar la lista sin que nadie haya armado la
+corrida, o volver a pasarla después de un cambio de contrato.
+
 ## Qué escribe el módulo en la base (inventario completo)
 
 Para revisar el riesgo antes de instalarlo en producción. Todo lo demás es
@@ -1211,6 +1232,7 @@ lectura o valores en memoria del CFDI de cada recibo.
 | Parámetro `quimibond_nomina.idse_guia.<registro>` (1.9.0) | al generar un lote | la guía capturada, para proponerla la próxima vez |
 | Modelos `qb.nomina.incidencias` y `qb.nomina.incidencias.linea` (tablas nuevas) y menú «Incidencias» en la raíz de Nómina (1.13.0) | al instalar y en cada actualización (menú) | nacen vacías |
 | Entradas `FALTAS`, `HE_DOBLE`, `H_SENCILLA`, `DOM`, `HE_DIAS`, `FESTIVO` (`hr.payslip.input`) de los recibos en borrador de una corrida, y su recálculo (1.13.0) | sólo al pulsar «Pasar a recibos» en una lista revisada | nunca valida, contabiliza ni timbra |
+| Corrida (`hr.payslip.run`) de la semana si la lista no tiene, recibos en borrador (`hr.payslip`) de quien está en la lista y no lo tiene, y la versión vigente del contrato en los recibos en borrador (1.36.0) | sólo al pulsar «Pasar a recibos» | nunca valida, contabiliza ni timbra; si alguien queda sin recibo o con básico en cero, no pasa nada |
 | Campo `qb_dias_aguinaldo` en `hr.payroll.structure.type` (1.18.0) | al instalar y al actualizar a 1.18.0 | columna nueva; se siembra 16 en «Mexico: Employee» y 25 en los tipos semanales de México solo donde está en cero; nunca pisa lo capturado |
 | Modelo `qb.nomina.concepto.noi` (tabla nueva, 18 conceptos de NOI con `noupdate`), asistente `qb.nomina.reporte`, dos reportes PDF, dos formatos de papel y menú «Reportes NOI» en la raíz de Nómina (1.23.0) | al instalar y en cada actualización (menú) | sólo lee recibos; el Excel queda en el asistente (transitorio) |
 | Asistente `qb.nomina.dispersion` y acción «Dispersión BBVA» en el lote (1.33.0) | al instalar y en cada actualización | sólo lee recibos y cuentas bancarias; los `.txt` quedan en el asistente (transitorio) |
