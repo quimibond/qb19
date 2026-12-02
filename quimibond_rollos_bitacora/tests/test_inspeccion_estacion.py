@@ -2121,7 +2121,7 @@ class TestInspeccionEstacion(TransactionCase):
         self.assertFalse(otro.tara_faltante)
         self.assertEqual(otro.kg_neto, 2.0, 'Sin tara el neto es el bruto')
         otro.action_confirmar()
-        finales = orden_kg.rollo_final_kg_ids.filtered('es_tramos').sorted('secuencia')
+        finales = orden_kg.rollo_final_kg_ids.filtered('es_tramos').sorted('id')
         self.assertEqual(finales.mapped('clasificacion'), ['FE', 'DESP'])
         self.assertEqual(finales[1].tara, 0.0)
         self.assertEqual(len(set(finales.mapped('name'))), 2, 'Cada grupo con su número de rollo')
@@ -2158,6 +2158,12 @@ class TestInspeccionEstacion(TransactionCase):
         self.assertEqual((rollo.estado, rollo.product_id), ('registrado', desp))
         self.assertAlmostEqual(sum(movimiento.move_line_ids.mapped('quantity')), 2.0)
         self.assertTrue(movimiento.picked)
+        # 3.32.4: el desperdicio no gasta número del consecutivo de rollos finales (queda continuo) y lleva su código «-D001».
+        self.assertEqual(rollo.secuencia, 0)
+        self.assertTrue(rollo.name.endswith('-D001'), rollo.name)
+        siguiente = self.env['mrp.rollo.final']._siguiente_secuencia(orden_m, orden_kg)
+        otros = orden_kg.rollo_final_kg_ids.filtered(lambda r: not (r.es_tramos and r.clasificacion == 'DESP'))
+        self.assertEqual(siguiente, max(otros.mapped('secuencia') or [0]) + 1, 'Sin huecos en el consecutivo')
         # No pasa a la orden en metros ni a Empaque: ya es subproducto de la orden en kg.
         self.assertFalse(orden_kg.rollo_final_kg_ids.filtered(lambda r: r.estado in ('inspeccionado', 'clasificado')
                                                               and r.es_tramos))

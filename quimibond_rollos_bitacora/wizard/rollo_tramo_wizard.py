@@ -205,12 +205,15 @@ class RolloTramosJuntarWizard(models.TransientModel):
         self.metros = sum(self.tramo_ids.mapped('metros'))
         self.defecto_ids = self.tramo_ids.defecto_ids
 
-    @api.depends('production_id')
+    @api.depends('production_id', 'clasificacion')
     def _compute_lote(self):
         Final = self.env['mrp.rollo.final']
         for wiz in self:
             orden_kg = wiz.production_id
             orden_m = orden_kg._insp_orden_metros() if orden_kg else self.env['mrp.production']
+            if wiz.clasificacion == 'DESP' and orden_kg:  # 3.32.4: no toma número del consecutivo de rollos
+                wiz.lote_name = Final._nombre_desperdicio_tramos(orden_kg)
+                continue
             wiz.lote_name = Final._nombre_lote(orden_m, Final._siguiente_secuencia(orden_m, orden_kg), orden_kg) \
                 if orden_kg else False
 
@@ -281,7 +284,11 @@ class RolloTramosJuntarWizard(models.TransientModel):
         emp = self._validar()
         Final = self.env['mrp.rollo.final']
         orden_kg._asignar_numero_bano()
-        secuencia = Final._siguiente_secuencia(orden_m, orden_kg)
+        es_desp = self.clasificacion == 'DESP'
+        # 3.32.4: el Desperdicio no gasta un número del consecutivo de rollos finales (queda continuo): secuencia 0 y su
+        # propio código «<baño>-D001».
+        secuencia = 0 if es_desp else Final._siguiente_secuencia(orden_m, orden_kg)
+        nombre = Final._nombre_desperdicio_tramos(orden_kg) if es_desp else Final._nombre_lote(orden_m, secuencia, orden_kg)
         ahora = fields.Datetime.now()
         operador = ' - '.join(filter(None, [self.empleado_numero, emp.name or False]))
         # 3.31.4: el Desperdicio se registra como el del botón de Rama: kg al subproducto DESPERDICIO TEJIDO de la orden en kg.
@@ -291,7 +298,7 @@ class RolloTramosJuntarWizard(models.TransientModel):
             subproducto = {'estado': 'registrado', 'product_id': producto.id, 'lot_id': lote.id or False,
                            'location_dest_id': Final._ubicacion_almacen('DESP').id}
         rollo = Final.create(dict(subproducto, **{
-            'name': Final._nombre_lote(orden_m, secuencia, orden_kg),
+            'name': nombre,
             'secuencia': secuencia,
             'production_id': orden_kg.id,
             'production_m_id': orden_m.id or False,

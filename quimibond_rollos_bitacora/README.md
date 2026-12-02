@@ -718,6 +718,18 @@ botón de Rama.
 - Vista de JUNTAR TRAMOS: «Lleva tara (tubo o empaque)» ahora tiene etiqueta y está junto a la tara y el peso.
 - Pruebas: `test_83b` (ampliada) y `test_83e`.
 
+## 3.32.4 (consecutivo de rollos finales continuo, 1-dic-2026)
+
+Prueba del piloto (J00011-003): el rollo de Desperdicio de JUNTAR TRAMOS tomaba el F005 y el consecutivo quedaba con un hueco
+(F004, F006).
+
+- El rollo de Desperdicio de Juntar Tramos ya no gasta un número del consecutivo de rollos finales: lleva `secuencia` 0 y su
+  propio código `<baño>-D001`, `-D002`… El siguiente rollo de tela toma el siguiente número sin hueco. La ventana de Juntar
+  Tramos muestra ese código al elegir Desperdicio.
+- Lo ya capturado no se renumera: el F005 de la orden de prueba se queda; aplica a los desperdicios que se capturen en
+  adelante.
+- Prueba: `test_83e` ampliada.
+
 ## 3.32.3 (Empaque: rollos pendientes de liberar y desperdicio fuera de la lista, 1-dic-2026)
 
 Prueba del piloto con la orden TL/OP-M/J00011-003 (hojas_calidad 3.2.5):
