@@ -44,6 +44,11 @@
                         <div class="alert alert-danger" role="alert" invisible="not codigo_error">
                             El rollo <field name="codigo_error" readonly="1" class="oe_inline"/> no está en esta orden.
                         </div>
+                        <field name="pendiente_lab" invisible="1"/>
+                        <div class="alert alert-danger" role="alert" invisible="not pendiente_lab">
+                            Este rollo PQ está pendiente de liberar por laboratorio: no se clasifica hasta que Calidad lo
+                            libere (Calidad → Laboratorio tela acabada → Órdenes en liberación).
+                        </div>
                         <field name="es_correccion" invisible="1"/>
                         <field name="puede_corregir" invisible="1"/>
                         <div class="alert alert-danger" role="alert" invisible="not es_correccion or puede_corregir">
@@ -116,7 +121,7 @@
                 <footer>
                     <button name="action_confirmar" type="object" string="CLASIFICAR E IMPRIMIR ETIQUETA FINAL"
                             class="btn-primary btn-lg"
-                            invisible="not empleado_numero or not rollo_id or tara_faltante or (es_correccion and not puede_corregir)"/>
+                            invisible="not empleado_numero or not rollo_id or tara_faltante or (es_correccion and not puede_corregir) or pendiente_lab"/>
                     <button string="CANCELAR" class="btn-secondary btn-lg" special="cancel"/>
                 </footer>
             </form>

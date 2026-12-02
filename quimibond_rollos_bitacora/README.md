@@ -714,6 +714,19 @@ botón de Rama.
 - Vista de JUNTAR TRAMOS: «Lleva tara (tubo o empaque)» ahora tiene etiqueta y está junto a la tara y el peso.
 - Pruebas: `test_83b` (ampliada) y `test_83e`.
 
+## 3.32.3 (Empaque: rollos pendientes de liberar y desperdicio fuera de la lista, 1-dic-2026)
+
+Prueba del piloto con la orden TL/OP-M/J00011-003 (hojas_calidad 3.2.5):
+
+- **Rollo PQ sin liberar:** el asistente de Clasificar en Empaque ya lo avisa en rojo en cuanto se escanea y oculta el botón
+  CLASIFICAR E IMPRIMIR ETIQUETA FINAL (antes lo dejaba elegir y solo rechazaba al confirmar). «Rollos por clasificar» no
+  cuenta los PQ pendientes de liberar, y así debe ser.
+- **Desperdicio de Juntar Tramos:** el rollo que ya es subproducto registrado (con su traspaso) no sale en «Rollos finales:
+  Clasificación final en Empaque» ni suma kg o metros a la orden en metros (campo `rollo_final_m_empaque_ids`).
+- **hojas_calidad 3.2.5:** se quita el menú «Liberar para Empaque» de Calidad → Laboratorio tela acabada; se libera con el botón
+  LIBERAR de «Órdenes en liberación».
+- Pruebas: `test_83d` ampliada; hojas `test_11` (menús).
+
 ## 3.32.2 (códigos de barras de las etiquetas, 1-dic-2026)
 
 Prueba del piloto: ninguna etiqueta impresa se leyó con el escáner. Los códigos salían muy anchos, cortados por la derecha y con
