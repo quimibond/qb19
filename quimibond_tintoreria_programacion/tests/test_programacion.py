@@ -435,6 +435,48 @@ class TestProgramacionTintoreria(TransactionCase):
         plan = mo._calcular_plan_tintoreria(self._jet_de(200.0))
         self.assertEqual((plan['n_banos'], plan['kg_total']), (1, 169.0))
 
+    def _requisicion_sin_ligar(self, mo, crudo, kgs, prefijo, hecha=True):
+        """Requisición del crudo como la deja la ruta 182 (mts_else_mto): origen = la orden, pero sin ligar al consumo."""
+        movimiento = mo.move_raw_ids.filtered(lambda m: m.product_id == crudo)
+        origen = self.env['stock.location'].create({
+            'name': 'Origen REQ sin ligar %s' % prefijo, 'usage': 'internal',
+            'location_id': movimiento.location_id.location_id.id})
+        requisicion = self.env['stock.move'].create({
+            'product_id': crudo.id, 'product_uom_qty': sum(kgs), 'product_uom': self.kg.id, 'origin': mo.name,
+            'location_id': origen.id, 'location_dest_id': movimiento.location_id.id})
+        requisicion._action_confirm()
+        if hecha:
+            for numero, kg in enumerate(kgs, 1):
+                lote = self.env['stock.lot'].search([('name', '=', '%s-%04d' % (prefijo, numero)),
+                                                     ('product_id', '=', crudo.id)])
+                self.env['stock.quant']._update_available_quantity(crudo, origen, kg, lot_id=lote)
+                self.env['stock.move.line'].create({
+                    'move_id': requisicion.id, 'product_id': crudo.id, 'lot_id': lote.id, 'quantity': kg,
+                    'product_uom_id': self.kg.id, 'location_id': origen.id,
+                    'location_dest_id': movimiento.location_id.id})
+            requisicion.picked = True
+            requisicion._action_done()
+        return requisicion
+
+    def test_requisicion_sin_ligar_manda_sobre_lo_reservado(self):
+        """1.10.4: la ruta de surtido deja la requisición sin ligar al consumo. La orden es de 160 kg (Odoo reservó 160) pero
+        se surtieron 4 rollos completos (169 kg): la programación usa los rollos de la requisición (por origen), no lo
+        reservado, y la orden queda con los 169 kg surtidos."""
+        mo, crudo, _rollos = self._crudo_con_rollos(kg_orden=160.0, kgs=[40.0, 40.0, 45.0, 35.0], prefijo='HSIN')
+        self.assertFalse(mo.move_raw_ids.filtered(lambda m: m.product_id == crudo).move_orig_ids)
+        self._requisicion_sin_ligar(mo, crudo, [40.0, 40.0, 45.0, 44.0], 'HSIN')
+        rollos = mo._tintoreria_rollos_crudo()
+        self.assertEqual(sorted(r['kg'] for r in rollos), [40.0, 40.0, 44.0, 45.0], "Rollos completos, no lo reservado")
+        plan = mo._calcular_plan_tintoreria(self._jet_de(200.0))
+        self.assertEqual((plan['n_banos'], plan['kg_total']), (1, 169.0))
+
+    def test_requisicion_sin_ligar_pendiente_bloquea(self):
+        """1.10.4: con la requisición sin ligar todavía sin validar, la programación pide surtir primero."""
+        mo, crudo, _rollos = self._crudo_con_rollos(kg_orden=160.0, kgs=[40.0, 40.0, 45.0, 35.0], prefijo='HPEN')
+        self._requisicion_sin_ligar(mo, crudo, [40.0, 40.0, 45.0, 44.0], 'HPEN', hecha=False)
+        with self.assertRaisesRegex(UserError, 'Falta surtir el crudo'):
+            mo._tintoreria_rollos_crudo()
+
     def test_banos_con_kg_de_crudo(self):
         """1.7.0: el jet se carga con el crudo. 550 kg de tela con 1.15 kg de crudo por kg son 632.5 kg en el jet:
         en banda B (600 kg) son 2 baños. 1.9.0: con los rollos surtidos (4 rollos, 632.5 kg), cada baño lleva rollos
