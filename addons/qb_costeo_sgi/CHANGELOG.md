@@ -5,6 +5,9 @@
 - **Pruebas del puente** (`test_bridge`): el proyecto de prueba se crea sin cargar las características del tipo
   (`sgi_dev_no_autoload`). En la base nueva de Odoo.sh se cargaban solas con masa y ancho en cero, la cotización
   tomaba esos renglones y no podía convertir el costo de m a kg. Sin cambio de código.
+- `test_02` y `test_06` cotizan en metros, como el costo de la tela de prueba (con el volumen en kg del proyecto el
+  precio de 14 quedaba debajo del costo variable y nadie de la prueba la podía aprobar); `test_07` dice cómo mide
+  horas el centro de costo directo (`driver`), que `qb_costeo` exige.
 
 ## 19.0.1.9.0 — 2026-11-04
 

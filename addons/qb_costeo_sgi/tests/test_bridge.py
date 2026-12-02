@@ -62,7 +62,7 @@ class TestBridge(CotizadorCase):
         self.assertEqual(cot.state, 'por_aprobar')
 
     def test_02_revision_recalcula_y_detiene(self):
-        cot = self._presentada(project_id=self.project.id, product_id=self.tela.id)
+        cot = self._presentada(project_id=self.project.id, product_id=self.tela.id, volumen_uom='m')
         self.assertEqual(cot.project_revision, 0)
         self.project.action_sgi_dev_new_revision()
         self.assertEqual(cot.state, 'presentada', 'Mismo costo: pasa')
@@ -224,7 +224,7 @@ class TestBridge(CotizadorCase):
         Project = self.env['project.project']
         dev = Project.create({'name': 'Desarrollo sin tarifa', 'sgi_is_ft': True, 'partner_id': self.partner.id,
                               'sgi_dev_product_name': 'Jersey sin tarifa'})
-        self._presentada(project_id=dev.id, product_id=self.tela.id)
+        self._presentada(project_id=dev.id, product_id=self.tela.id, volumen_uom='m')
         liberado = Project._sgi_dev_stage('liberado')
         if not liberado:
             self.skipTest('Sin etapa Liberado en la base')
@@ -242,7 +242,7 @@ class TestBridge(CotizadorCase):
         Wc = self.env['mrp.workcenter']
         wc_tejido = Wc.create({'name': 'Circular prueba capacidad'})
         wc_rama = Wc.create({'name': 'Rama prueba capacidad'})
-        centro = self.env['qb.centro'].create({'code': 'TEJCAPZ', 'name': 'Tejido prueba capacidad',
+        centro = self.env['qb.centro'].create({'code': 'TEJCAPZ', 'name': 'Tejido prueba capacidad', 'driver': 'workorder',
                                                'workcenter_ids': [(6, 0, wc_tejido.ids)]})
         product = self.env['product.product'].create({'name': 'tela capacidad prueba', 'type': 'consu'})
         self.env['mrp.bom'].create({
