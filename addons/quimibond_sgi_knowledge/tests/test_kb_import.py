@@ -83,9 +83,10 @@ class TestKbImport(KbCase):
     def test_05_restringido_no_se_copia(self):
         restricted = self._doc('IT-ZK2-02', 'instructivo', 'Restringido')
         restricted.sudo().write({'access_internal': 'none'})
-        # En la base nueva el Jefe MAST no lee un documento restringido ni para elegirlo: lo elige el sistema.
+        # En la base nueva el Jefe MAST no lee un documento restringido ni para elegirlo: lo corre él (sigue
+        # siendo el usuario de la sesión) con sudo.
         with patch.object(type(self.env['sgi.knowledge.import']), '_sgi_pdf_text', _fake_text):
-            wizard = self.env['sgi.knowledge.import'].sudo().create({
+            wizard = self.env['sgi.knowledge.import'].with_user(self.mast).sudo().create({
                 'preset': 'manual', 'document_ids': [(6, 0, restricted.ids)]})
             wizard.action_import()
         self.assertFalse(self._article('IT-ZK2-02'))

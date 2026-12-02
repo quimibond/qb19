@@ -1,5 +1,11 @@
 # Changelog — qb_costeo_sgi
 
+## 19.0.1.9.2 — 2026-12-02
+
+- **Corregido: aprobar una cotización que detuvo el desarrollo** tronaba con «AccessError» si quien aprueba
+  (Finanzas) no escribe en Proyectos: quitar el candado del proyecto y dejar la nota se hace con sudo, a su nombre.
+- `test_07` captura el consumo anual (el mensual se calcula de él y se recalculaba en cero).
+
 ## 19.0.1.9.1 — 2026-12-01
 
 - **Pruebas del puente** (`test_bridge`): el proyecto de prueba se crea sin cargar las características del tipo

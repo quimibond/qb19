@@ -31,7 +31,7 @@ class TestSatSgi(SatCommon):
         cls.activity = cls.env['sgi.process.activity'].sudo().create({
             'name': 'Registrar la factura del proveedor desde el SAT', 'number': 'S1.21',
             'process_id': process.id, 'company_id': cls.company.id,
-            'responsible_job_ids': [Command.set(cls.job.ids)],
+            'role_ids': [Command.create({'role': 'ejecuta', 'job_id': cls.job.id})],
         })
 
     def _notices(self):

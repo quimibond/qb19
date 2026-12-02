@@ -334,8 +334,9 @@ class QbCotizadorCotizacionSgi(models.Model):
                 return True
         res = super().action_aprobar()
         for rec in self.filtered(lambda r: r.project_id and r.project_id.qb_costo_bloqueado):
-            rec.project_id.write({'qb_costo_bloqueado': False, 'qb_costo_bloqueo_nota': False})
-            rec.project_id.message_post(body='Cotización %s aprobada tras la revisión: el desarrollo sigue.'
+            # 1.9.2: con sudo; quien aprueba (Finanzas) no siempre escribe en Proyectos. Sigue a su nombre.
+            rec.project_id.sudo().write({'qb_costo_bloqueado': False, 'qb_costo_bloqueo_nota': False})
+            rec.project_id.sudo().message_post(body='Cotización %s aprobada tras la revisión: el desarrollo sigue.'
                                         % rec.folio)
         return res
 

@@ -250,7 +250,7 @@ class TestBridge(CotizadorCase):
             'operation_ids': [(0, 0, {'name': 'Tejer', 'workcenter_id': wc_tejido.id}),
                               (0, 0, {'name': 'Ramear', 'workcenter_id': wc_rama.id})]})
         self.project.write({'sgi_dev_product_id': product.id, 'sgi_dev_sample_kg': 10,
-                            'sgi_dev_consumption_monthly': 1000, 'sgi_dev_consumption_uom': 'kg'})
+                            'sgi_dev_consumption_annual': 12000, 'sgi_dev_consumption_uom': 'kg'})
         resources = self.project._sgi_dev_capacity_resources()
         self.assertEqual([r['name'] for r in resources], ['Tejido prueba capacidad', wc_rama.display_name])
         self.assertEqual(resources[0]['operations'], ['Tejer'])
