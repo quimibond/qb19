@@ -37,6 +37,7 @@ el total de las líneas ``FONACOT`` o ``INFONAVIT`` de esos recibos, incluido
 el ajuste manual ``AJ_INFONAVIT``."""
 import logging
 from datetime import timedelta
+from decimal import ROUND_DOWN, ROUND_HALF_UP, Decimal
 
 from odoo import models
 
@@ -47,6 +48,28 @@ _logger = logging.getLogger(__name__)
 # Centavos por periodo que se toleran al comparar lo retenido con lo que tocaba
 # (las líneas van redondeadas a centavos; la cuota no).
 TOLERANCIA = 0.01
+
+
+def _qb_fonacot_cuota(importe, periodos, periodicidad):
+    """Cuota de FONACOT de cada nómina del mes, en centavos, como NOI (1.34.0).
+
+    Semanal, a la mitad hacia arriba (S-7, 2,795.58 ÷ 4 = 698.895: NOI 698.90 en
+    las tres primeras semanas de noviembre; igual S-9, S-18, S-35 y S-111).
+    Quincenal, hacia abajo (quincena 22 de Toluca: Q-24 2,280.89 ÷ 2 = 1,140.44,
+    Q-32 710.32, Q-124 613.44). Antes Odoo retenía la cuota sin redondear y la
+    línea salía a la mitad hacia arriba en cada nómina: el mes pasaba la cédula
+    por 1 a 3 centavos."""
+    if not importe or not periodos:
+        return 0.0
+    modo = ROUND_DOWN if periodicidad == 'bi-weekly' else ROUND_HALF_UP
+    return float((Decimal(repr(importe)) / Decimal(periodos)).quantize(Decimal('0.01'), rounding=modo))
+
+
+def _qb_fonacot_ultima(importe, periodos, cuota):
+    """La última nómina del mes: la cédula menos lo de las anteriores (S-7:
+    2,795.58 − 3 × 698.90 = 698.88; Q-24: 2,280.89 − 1,140.44 = 1,140.45)."""
+    resto = Decimal(repr(importe)) - Decimal(repr(cuota)) * (periodos - 1)
+    return float(resto.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP))
 
 
 class HrPayslip(models.Model):
@@ -115,14 +138,20 @@ class HrPayslip(models.Model):
         if not importe:
             return 0.0
         periodos = self._qb_nomina_periodos_del_mes() or (4 if version.schedule_pay == 'weekly' else 2)
-        cuota = importe / periodos
+        cuota = _qb_fonacot_cuota(importe, periodos, version.schedule_pay)
         pago = self._qb_nomina_fecha_pago()
         if not pago:
             return cuota
         n_previos, n_restantes = self._qb_fonacot_periodos()
+        # La última nómina del mes lleva el resto, como NOI: el mes suma la cédula al centavo.
+        # Con alta a media mes no hay resto: cada nómina lleva la cuota.
+        ultima = cuota
+        if n_previos + n_restantes == periodos:
+            ultima = _qb_fonacot_ultima(importe, periodos, cuota)
+        debe = cuota * (n_previos + n_restantes - 1) + ultima
         inicio_contrato = version.contract_date_start or version.date_start
         inicio_mes = pago.replace(day=1)
         desde = max(inicio_mes, inicio_contrato) if inicio_contrato else inicio_mes
         return self._qb_retencion_recuperada(
-            'FONACOT', inicio_mes, desde, cuota, cuota * n_previos, cuota * (n_previos + n_restantes),
+            'FONACOT', inicio_mes, desde, ultima if n_restantes == 1 else cuota, cuota * n_previos, debe,
             n_previos, n_restantes)
