@@ -544,7 +544,9 @@ class QbBuildLimpio(models.AbstractModel):
                 padre = padre.folder_id
             try:
                 with self.env.cr.savepoint():
-                    cadena.write({'active': True})
+                    # Documentos no deja escribir `active` (UserError «use action_archive»): se restaura
+                    # con su propio botón.
+                    cadena.action_unarchive()
                 hechos.append('carpeta %d "%s" restaurada de la papelera (la usa %s)' % (
                     carpeta.id, carpeta.name, ', '.join(sorted(usadas[carpeta.id]))))
             except Exception as exc:  # noqa: BLE001

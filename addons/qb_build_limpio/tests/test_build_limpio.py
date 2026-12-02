@@ -230,7 +230,9 @@ class TestBuildLimpioDocumentos(TransactionCase):
         if not campo:
             self.skipTest("Ninguna app instalada guarda una carpeta en la empresa")
         company[campo] = carpeta
-        (carpeta | padre).write({'active': False})
+        padre.action_archive()   # Documentos no deja escribir `active`; la carpeta hija va con él
+        (carpeta | padre).invalidate_recordset()
+        self.assertFalse(carpeta.active)
 
         hechos = self.Limpio._carpetas_de_apps_en_papelera()
 
