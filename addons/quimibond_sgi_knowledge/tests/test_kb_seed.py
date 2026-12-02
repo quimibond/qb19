@@ -4,7 +4,7 @@ import ast
 from unittest.mock import patch
 
 from odoo.tests import tagged
-from odoo.tools import file_open
+from odoo.tools import file_open, mute_logger
 
 from odoo.addons.quimibond_sgi_knowledge.models.sgi_knowledge_article import (
     SGI_KB_MANUALS, SGI_KB_OLD_ROOT_NAME, SGI_KB_VERSION, sgi_kb_hash)
@@ -71,6 +71,7 @@ class TestKbSeed(KbCase):
         self.assertTrue(manifest['version'].endswith('.' + SGI_KB_VERSION),
                         "SGI_KB_VERSION debe ser la versión del manifest.")
 
+    @mute_logger('odoo.addons.quimibond_sgi_knowledge.models.sgi_knowledge_article')
     def test_04_opcion_a(self):
         self.Article._sgi_kb_seed()
         untouched = self._find('manual:glosario')

@@ -1098,6 +1098,35 @@ juntaban en un «turno de noche» fuera de su turno, y las 11.6 horas de 19:00 a
   sin checar a la comida sigue siendo un turno del 4, 5 o 6. Con esto la
   salida suelta queda como «una sola checada» y el supervisor la corrige.
 
+### 27. Finiquito: nómina extraordinaria, exentos y separación (1.32.0)
+
+El finiquito de Ivi Zavala (Q-111) timbrado en la base de pruebas el 2-dic-2026
+salió como nómina ordinaria (`TipoNomina="O"`, `PeriodicidadPago="04"`, 15 días
+pagados) y con la prima vacacional exenta (579.09) y el aguinaldo exento
+(3,519.30) como **gravados**: Odoo decide gravado o exento por el concepto de
+CFDI de la regla (`l10n_mx_concept.is_taxable`) y en la estructura
+`MX_SEPARATION` la regla exenta y la gravada comparten concepto (P21, P02, P22,
+P25, todos gravables).
+
+`hr.payslip._qb_finiquito_cfdi` (lógica pura en `models/finiquito_cfdi.py`,
+pruebas en `tests_puros/nomina/test_finiquito_cfdi.py`) corrige el CFDI cuando
+la estructura del recibo es `MX_SEPARATION`, sin tocar reglas ni conceptos de
+la base:
+
+- `TipoNomina` **E** y `PeriodicidadPago` **99** (la única que el SAT acepta con E).
+  `NumDiasPagados` = días de la entrada `FIN_SUELDO`, mínimo 1.
+- La lista de percepciones se arma otra vez desde las líneas del recibo: la
+  regla cuyo código termina en `_EX` o `_EXEMPT` es exenta, y la exenta y la
+  gravada del mismo tipo SAT salen en **una** percepción con los dos importes.
+- Prima de antigüedad (022) e indemnización (025) salen de `TotalSueldos`, y
+  la plantilla heredada agrega `TotalSeparacionIndemnizacion` y el nodo
+  `SeparacionIndemnizacion` (`UltimoSueldoMensOrd` = salario diario × 30,
+  `IngresoAcumulable` = el menor entre lo pagado y ese sueldo, `IngresoNoAcumulable`
+  = el resto; `NumAñosServicio` de la línea `ANTIG_ANOS`).
+
+Pendiente de cotejar contra un XML de finiquito timbrado por NOI (pedido a
+Lorena el 2-dic): `NumDiasPagados`, `FechaPago` y si NOI parte el aguinaldo.
+
 ### 28. Dispersión BBVA desde el lote (1.33.0)
 
 En el lote de nómina, menú **Acción → Dispersión BBVA**: los dos archivos `.txt`

@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 from odoo.exceptions import UserError
 from odoo.tests import TransactionCase, tagged
+from odoo.tools import mute_logger
 
 COMPANY = {'id': 6031, 'name': 'SHAWMUT LLC', 'odoo_partner_id': 0, 'rfc': 'SHA010101AAA',
            'relationship_summary': 'Cliente clave de entretela.', 'strategic_notes': None,
@@ -139,6 +140,7 @@ class TestMemoria(TransactionCase):
         self.assertIn('Confirmar fecha de entrega', html)
         self.assertIn('1 resumidas, 1 abiertas', html)
 
+    @mute_logger('odoo.addons.qb_memoria.models.res_partner')
     def test_brief_failure_is_soft(self):
         company = dict(COMPANY, odoo_partner_id=self.partner.id)
         get = fake_get({'companies': lambda params: [company] if 'odoo_partner_id' in params else [],
@@ -162,6 +164,7 @@ class TestMemoria(TransactionCase):
             other.action_memoria_refresh()
         self.assertIn('no conoce', other.memoria_html)
 
+    @mute_logger('odoo.addons.qb_memoria.models.res_partner')
     def test_errors_do_not_break_the_form(self):
         with patch.object(self.Client, 'get', side_effect=UserError('La memoria respondió 500')):
             self.partner.action_memoria_refresh()

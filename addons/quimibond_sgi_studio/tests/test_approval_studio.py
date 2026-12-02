@@ -6,6 +6,7 @@ Studio. Pruebas mudadas de quimibond_sgi/tests/test_approval_native.py
 test_06 la de Mis pendientes (antes quimibond_sgi test_bandeja.test_07)."""
 from odoo.exceptions import UserError
 from odoo.tests import TransactionCase, tagged, new_test_user
+from odoo.tools import mute_logger
 
 
 @tagged('post_install', '-at_install')
@@ -103,6 +104,7 @@ class TestApprovalStudio(TransactionCase):
         self.assertTrue([r for r in rows if r['kind'] == 'aprobacion' and r['res_model'] == 'purchase.order'
                          and r['res_id'] == order.id])
 
+    @mute_logger('odoo.addons.quimibond_sgi_studio.models.sgi_approval_studio')
     def test_07_nunca_una_condicion_invalida_en_la_regla(self):
         """1.0.3: la regla de Studio nunca guarda un campo que su documento no
         tiene (producción 2026-09-30, reglas 65 a 67), y la migración limpia
@@ -219,6 +221,7 @@ class TestApprovalStudioPause(TransactionCase):
         cls.role.action_sgi_sync_approval()
         cls.rule = cls.role.approval_rule_id
 
+    @mute_logger('odoo.domains')
     def test_01_archivar_a_mano_pausa_y_el_cron_no_reactiva(self):
         self.assertTrue(self.rule.active)
         self.assertEqual(self.role.approval_state, 'activa')
@@ -236,6 +239,7 @@ class TestApprovalStudioPause(TransactionCase):
         self.assertFalse(self.role.approval_paused)
         self.assertEqual(self.role.approval_state, 'activa')
 
+    @mute_logger('odoo.domains')
     def test_02_pausar_desde_el_sgi_archiva_la_regla_y_reanudar_la_regresa(self):
         self.role.sudo().action_sgi_pause_approval(reason="Contabilidad en pausa")
         self.assertFalse(self.rule.active)
