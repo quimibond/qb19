@@ -232,7 +232,7 @@ class TestBuildLimpioDocumentos(TransactionCase):
         company[campo] = carpeta
         # Documentos no deja escribir `active` ni archivar una carpeta que usa una app; en producción
         # quedó así de antes. Se reproduce por SQL.
-        (carpeta | padre).flush_recordset()
+        self.env.flush_all()   # la carpeta de la empresa también: la revisión lee las columnas por SQL
         self.env.cr.execute("UPDATE documents_document SET active = false WHERE id IN %s",
                             (tuple((carpeta | padre).ids),))
         (carpeta | padre).invalidate_recordset()
