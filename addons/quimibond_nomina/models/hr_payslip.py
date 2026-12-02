@@ -38,6 +38,7 @@ from lxml import etree
 from odoo import _, api, models
 from odoo.exceptions import AccessError, UserError
 
+from . import finiquito_cfdi as fin
 from . import horas_extra as he
 
 _logger = logging.getLogger(__name__)
@@ -431,6 +432,49 @@ class HrPayslip(models.Model):
                      '(se quitaron %d otros pagos 002 por %.2f)', self.id, reversa, len(quitar), otros_viejos)
         return reversa
 
+    # ------------------------------------------------------------------
+    # Finiquito: nómina extraordinaria, exentos y separación (1.32.0)
+    # ------------------------------------------------------------------
+    ESTRUCTURA_FINIQUITO = 'MX_SEPARATION'
+    INPUT_DIAS_FINIQUITO = 'FIN_SUELDO'
+
+    def _qb_es_finiquito(self):
+        self.ensure_one()
+        return (self.struct_id.code or '') == self.ESTRUCTURA_FINIQUITO
+
+    def _qb_finiquito_lineas(self):
+        """Líneas del recibo con concepto de CFDI de percepción, como las
+        espera ``finiquito_cfdi.percepciones_finiquito``."""
+        self.ensure_one()
+        lineas = []
+        for line in self.line_ids.sorted(lambda l: (l.sequence, l.id)):
+            concepto = line.salary_rule_id.l10n_mx_concept if 'l10n_mx_concept' in line.salary_rule_id._fields else False
+            if not concepto or concepto.cfdi_type != 'perception' or not line.total:
+                continue
+            lineas.append({'codigo': line.code, 'total': line.total, 'tipo': concepto.sat_code,
+                           'clave': concepto.payroll_code, 'concepto': concepto.name})
+        return lineas
+
+    def _qb_finiquito_cfdi(self, cfdi_values):
+        """En un recibo de finiquito (estructura ``MX_SEPARATION``) corrige el
+        CFDI con ``finiquito_cfdi.aplicar``: ``TipoNomina`` E, periodicidad 99,
+        exentos de prima vacacional, aguinaldo, prima de antigüedad e
+        indemnización como exentos, y nodo ``SeparacionIndemnizacion``.
+        Devuelve el nodo (o False); en un recibo ordinario no toca nada."""
+        self.ensure_one()
+        if not self._qb_es_finiquito():
+            return False
+        dias = sum(inp.amount for inp in self.input_line_ids
+                   if inp.input_type_id.code == self.INPUT_DIAS_FINIQUITO and inp.amount)
+        anios = self._qb_nomina_line_total('ANTIG_ANOS')
+        if anios is None:
+            anios = self.l10n_mx_years_worked if 'l10n_mx_years_worked' in self._fields else 0
+        separacion = fin.aplicar(cfdi_values, self._qb_finiquito_lineas(), self.l10n_mx_daily_salary or 0.0,
+                                 anios, dias)
+        _logger.info('quimibond_nomina: recibo %s: CFDI de finiquito (TipoNomina E, periodicidad 99, '
+                     'separación %s)', self.id, separacion and separacion['total_pagado'])
+        return separacion or False
+
     def _l10n_mx_edi_add_payslip_cfdi_values(self, cfdi_values, *args, **kwargs):
         res = super()._l10n_mx_edi_add_payslip_cfdi_values(cfdi_values, *args, **kwargs)
         if len(self) == 1:
@@ -446,6 +490,9 @@ class HrPayslip(models.Model):
             # Sin try: si el ajuste falla, mejor que el CFDI no salga a que
             # salga con el subsidio al revés (el PAC lo rechaza igual).
             self._qb_ajuste_subsidio(cfdi_values)
+            # Sin try: un finiquito con el exento como gravado o como nómina
+            # ordinaria es un CFDI fiscalmente mal hecho; mejor que no salga.
+            vals['separacion'] = self._qb_finiquito_cfdi(cfdi_values)
             try:
                 self._qb_conceptos_en_espanol(cfdi_values)
             except Exception:  # noqa: BLE001 — los conceptos en inglés no invalidan el CFDI
