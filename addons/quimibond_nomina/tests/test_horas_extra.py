@@ -269,13 +269,15 @@ class TestHorasExtraRecibo(TransactionCase):
         self.assertEqual(round(sum(float(n['importe_pagado']) for n in nodos), 2), 1000.0)
 
     def test_conceptos_en_espanol(self):
-        if 'es_MX' not in [c for c, _ in self.env['res.lang'].get_installed()]:
-            self.skipTest('es_MX no está instalado')
+        # La base nueva del build no trae es_MX: se activa y se le da al concepto un nombre en
+        # español propio de la prueba (antes se saltaba en cada build).
+        self.env['res.lang']._activate_lang('es_MX')
         Concept = self.env['l10n.mx.concept']
         concept = Concept.search([('payroll_code', '=', 'P19')], limit=1)
         if not concept:
             self.skipTest('no hay concepto P19')
-        esperado = concept.with_context(lang='es_MX').name
+        esperado = 'Horas extra (prueba es_MX)'
+        concept.with_context(lang='es_MX').name = esperado
         slip = self._recibo()
         cv = {'percepcion_list': [{'tipo_percepcion': '019', 'clave': 'P19', 'concepto': 'Overtime',
                                    'importe_gravado': 1.0, 'importe_exento': 0.0}],

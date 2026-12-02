@@ -3,10 +3,13 @@
 (turnos de 12 horas, horario de Toluca)."""
 from datetime import datetime
 
+from odoo.tests import tagged
 from odoo.tests.common import TransactionCase
 from odoo.tools import mute_logger
 
 
+# post_install: la Referencia de empleado es de hr_payroll, que at_install aún no está cargado.
+@tagged('post_install', '-at_install')
 class TestChecadas(TransactionCase):
 
     @classmethod

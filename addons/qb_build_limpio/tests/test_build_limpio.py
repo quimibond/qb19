@@ -5,6 +5,7 @@ limpieza y comprueba que el aviso ya no tiene de dónde salir."""
 import json
 import uuid
 
+from odoo.tests import tagged
 from odoo.tests.common import TransactionCase
 from odoo.tools import mute_logger
 
@@ -178,28 +179,6 @@ class TestBuildLimpio(TransactionCase):
         self.assertEqual([h for h in self.Limpio._atributos_obsoletos()
                           if str(lista.id) in h or str(calendario.id) in h], [])
 
-    def test_carpetas_de_apps_en_papelera(self):
-        if 'documents.document' not in self.env:
-            self.skipTest("Documentos (Enterprise) no está instalado")
-        Doc = self.env['documents.document'].with_context(active_test=False)
-        padre = Doc.create({'name': 'Padre QBL', 'type': 'folder'})
-        carpeta = Doc.create({'name': 'Nómina QBL', 'type': 'folder', 'folder_id': padre.id})
-        company = self.env.company
-        campo = next((n for n, f in company._fields.items()
-                      if f.type == 'many2one' and f.comodel_name == 'documents.document' and f.store), None)
-        if not campo:
-            self.skipTest("Ninguna app instalada guarda una carpeta en la empresa")
-        company[campo] = carpeta
-        (carpeta | padre).write({'active': False})
-
-        hechos = self.Limpio._carpetas_de_apps_en_papelera()
-
-        self.assertTrue([h for h in hechos if 'Nómina QBL' in h], hechos)
-        (carpeta | padre).invalidate_recordset()
-        self.assertTrue(carpeta.active)
-        self.assertTrue(padre.active, 'se restaura también la carpeta que la contiene')
-        self.assertEqual([h for h in self.Limpio._carpetas_de_apps_en_papelera() if 'QBL' in h], [])
-
     def test_columnas_sin_not_null(self):
         # Como en producción: una columna required a la que Odoo no pudo poner
         # NOT NULL porque había filas en NULL (website.*, sale.order.template.*).
@@ -227,3 +206,36 @@ class TestBuildLimpio(TransactionCase):
             'carpetas_de_apps_en_papelera'})
         for valores in informe.values():
             self.assertNotIn('ERROR: ver log', valores)
+
+
+@tagged('post_install', '-at_install')
+class TestBuildLimpioDocumentos(TransactionCase):
+    """Documentos (Enterprise) no es dependencia del módulo: at_install todavía no está
+    cargado y la prueba se saltaba en cada build. Después de instalar todo, sí corre."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.Limpio = cls.env['qb.build.limpio']
+
+    def test_carpetas_de_apps_en_papelera(self):
+        if 'documents.document' not in self.env:
+            self.skipTest("Documentos (Enterprise) no está instalado")
+        Doc = self.env['documents.document'].with_context(active_test=False)
+        padre = Doc.create({'name': 'Padre QBL', 'type': 'folder'})
+        carpeta = Doc.create({'name': 'Nómina QBL', 'type': 'folder', 'folder_id': padre.id})
+        company = self.env.company
+        campo = next((n for n, f in company._fields.items()
+                      if f.type == 'many2one' and f.comodel_name == 'documents.document' and f.store), None)
+        if not campo:
+            self.skipTest("Ninguna app instalada guarda una carpeta en la empresa")
+        company[campo] = carpeta
+        (carpeta | padre).write({'active': False})
+
+        hechos = self.Limpio._carpetas_de_apps_en_papelera()
+
+        self.assertTrue([h for h in hechos if 'Nómina QBL' in h], hechos)
+        (carpeta | padre).invalidate_recordset()
+        self.assertTrue(carpeta.active)
+        self.assertTrue(padre.active, 'se restaura también la carpeta que la contiene')
+        self.assertEqual([h for h in self.Limpio._carpetas_de_apps_en_papelera() if 'QBL' in h], [])

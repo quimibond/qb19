@@ -39,6 +39,8 @@ class TestLectura(TransactionCase):
         self.assertLess(puntaje_nombre('PEDRO', 'MARIANO DOMINGUEZ CASTILLO'), 0.5)
 
 
+# post_install: la Referencia de empleado es de hr_payroll, que at_install aún no está cargado.
+@tagged('post_install', '-at_install')
 class TestNumeroDeChecador(TransactionCase):
 
     def setUp(self):
