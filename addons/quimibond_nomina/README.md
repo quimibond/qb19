@@ -1190,6 +1190,25 @@ contenido ya conocidas (festivo, Zaira, finiquitos, prima dominical) y el
 Infonavit de Q-20 (NOI retiene 1,002.79 = 4,011.16 ÷ 4; la ficha de Odoo dice
 4,011.10).
 
+### 30. Horas extra triples en la lista de incidencias (1.35.0)
+
+Jose, 2-dic-2026: las horas extra se pagan como dice la LFT (art. 67 y 68): las
+primeras 9 de la semana dobles y las que pasan de 9 **triples**. Hasta 1.34.0 la
+lista de incidencias pagaba el excedente de 9 como horas sencillas (al 100 %),
+igual que NOI (semana 48: P003 dobles y P017 OTRAS PERCEPCIONES; NOI no tiene
+concepto de triples).
+
+- «HE autorizadas» (las captura el supervisor) se reparte en **HE dobles** (hasta
+  9) y **HE triples** (el resto). «Pasar a recibos» escribe la entrada
+  `HE_TRIPLE` (de fábrica, id 17 en producción); las reglas `HE_TAX`/`HE_EXEMPT`
+  ya la pagaban al 300 % y gravada completa, y el CFDI ya emite el nodo
+  `HorasExtra` con `TipoHoras` 02.
+- **Las horas sencillas son solo «Sencillas a mano»**: bono rama y pendientes de
+  la nómina anterior, que no son tiempo extra legal. Es la columna que RH edita;
+  «HE sencillas» (oculta por omisión) es lo que va al recibo y es igual a ella.
+- En los reportes NOI las triples salen dentro de P003 (mismas reglas
+  `HE_TAX`/`HE_EXEMPT`, percepción SAT 019).
+
 ## Qué escribe el módulo en la base (inventario completo)
 
 Para revisar el riesgo antes de instalarlo en producción. Todo lo demás es

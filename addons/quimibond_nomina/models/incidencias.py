@@ -8,10 +8,11 @@ llena los días, faltas, incapacidades, retardos, salidas antes, tiempo extra
 según checador y prima dominical (reglas en ``incidencias_calculo.py``).
 
 El supervisor o RH revisan y capturan lo que no sale del reloj: las horas extra
-**autorizadas** (Odoo propone las del checador) y las sencillas a mano (bono
-rama, pendientes de la nómina anterior). «Pasar a recibos» escribe las
+**autorizadas** (Odoo propone las del checador; las primeras 9 de la semana
+son dobles y las demás triples, LFT art. 67 y 68) y las horas sencillas a mano
+(bono rama, pendientes de la nómina anterior). «Pasar a recibos» escribe las
 incidencias en los recibos en borrador de la corrida elegida: ``FALTAS``,
-``HE_DOBLE``, ``H_SENCILLA``, ``DOM``, ``HE_DIAS`` y ``FESTIVO`` (días festivos trabajados, 1.26.0).
+``HE_DOBLE``, ``HE_TRIPLE`` (1.35.0), ``H_SENCILLA``, ``DOM``, ``HE_DIAS`` y ``FESTIVO`` (días festivos trabajados, 1.26.0).
 Nunca valida ni timbra.
 
 Las ausencias aprobadas en Odoo (incapacidad, permiso sin goce) se ven en la
@@ -55,6 +56,7 @@ CODIGO_VACACIONES = 'LEAVE120'
 ENTRADAS_RECIBO = (
     ('FALTAS', 'faltas_dias'),
     ('HE_DOBLE', 'he_dobles'),
+    ('HE_TRIPLE', 'he_triples'),
     ('H_SENCILLA', 'he_sencillas'),
     ('DOM', 'dom_horas'),
     ('HE_DIAS', 'he_dias'),
@@ -591,9 +593,14 @@ class QbNominaIncidenciasLinea(models.Model):
     he_autorizadas = fields.Integer(string="HE autorizadas",
                                     help="Las que autoriza el supervisor. Odoo propone las horas completas del checador.")
     sencillas_extra = fields.Float(string="Sencillas a mano", digits=(6, 1),
-                                   help="Bono rama y horas pendientes de la nómina anterior.")
-    he_dobles = fields.Float(string="HE dobles", compute='_compute_recibo', store=True, digits=(6, 1))
-    he_sencillas = fields.Float(string="HE sencillas", compute='_compute_recibo', store=True, digits=(6, 1))
+                                   help="Horas sencillas que captura RH: bono rama y horas pendientes de la nómina "
+                                        "anterior. No son tiempo extra: el tiempo extra va en «HE autorizadas».")
+    he_dobles = fields.Float(string="HE dobles", compute='_compute_recibo', store=True, digits=(6, 1),
+                             help="Las primeras 9 horas extra autorizadas de la semana, al doble (LFT art. 67).")
+    he_triples = fields.Float(string="HE triples", compute='_compute_recibo', store=True, digits=(6, 1),
+                              help="Las horas extra autorizadas que pasan de 9 en la semana, al triple (LFT art. 68).")
+    he_sencillas = fields.Float(string="HE sencillas", compute='_compute_recibo', store=True, digits=(6, 1),
+                                help="Lo que va al recibo como horas sencillas: lo capturado en «Sencillas a mano».")
     dias_con_extra = fields.Integer(string="Días con extra")
     he_dias = fields.Integer(string="Días con tiempo extra", compute='_compute_recibo', store=True)
     dom_horas = fields.Float(string="Prima dominical (h)", digits=(6, 1))
@@ -624,7 +631,9 @@ class QbNominaIncidenciasLinea(models.Model):
     def _compute_recibo(self):
         for linea in self:
             linea.faltas_dias = round((linea.falta_horas or 0.0) / 8.0, 4)
-            dobles, sencillas = calc.repartir_horas_extra(linea.he_autorizadas, linea.sencillas_extra)
+            dobles, triples, sencillas = calc.repartir_horas_extra(linea.he_autorizadas, linea.sencillas_extra)
             linea.he_dobles = dobles
+            linea.he_triples = triples
             linea.he_sencillas = sencillas
-            linea.he_dias = min(linea.dias_con_extra, 3 * max(int(dobles), 0)) if dobles else 0
+            horas = dobles + triples
+            linea.he_dias = min(linea.dias_con_extra, 3 * max(int(horas), 0)) if horas else 0
