@@ -1098,6 +1098,33 @@ juntaban en un «turno de noche» fuera de su turno, y las 11.6 horas de 19:00 a
   sin checar a la comida sigue siendo un turno del 4, 5 o 6. Con esto la
   salida suelta queda como «una sola checada» y el supervisor la corrige.
 
+### 28. Dispersión BBVA desde el lote (1.33.0)
+
+En el lote de nómina, menú **Acción → Dispersión BBVA**: los dos archivos `.txt`
+que RH sube a BBVA net cash, con el mismo layout que los de NOI
+(`models/dispersion_bbva.py` trae las posiciones): **mismo banco** (`01` +
+cuenta BBVA de 10 dígitos) e **interbancario** (`40` + CLABE). 108 posiciones,
+CRLF, mayúsculas ASCII, en el orden de la referencia del trabajador (S-1, S-2…).
+
+- **Importe** = neto − lo pagado en especie (el «Total en efectivo» del
+  reporte de NOI).
+- **Cuenta**: la cuenta bancaria principal del empleado. Con CLABE, si empieza
+  en `012` va a BBVA con los dígitos 8 a 17; si no, interbancario. Sin CLABE,
+  el número de cuenta si es una CLABE de 18 dígitos o una cuenta BBVA de 10. La
+  CLABE se valida con su dígito verificador.
+- **No van** (y salen en la tabla del asistente con su motivo): sin cuenta,
+  CLABE inválida, cuenta que no se puede clasificar, importe cero.
+- **Nombre**: el nombre legal del empleado (`legal_name`, el del CFDI).
+- Por defecto sólo recibos validados; «Incluir recibos en borrador» sirve para
+  revisar antes de validar. No paga, no valida y no crea asientos.
+
+Comprobado contra los archivos de RH de la semana 48 de 2026 (lote 137 de la
+base de pruebas): el interbancario sale igual renglón por renglón (6, 20,592.54);
+en BBVA, mismo orden y cuentas, salvo los 3 trabajadores que no tienen cuenta en
+Odoo (S-323, S-325, S-328) y diferencias de un centavo en el neto de 3 recibos.
+Las pensiones alimenticias (archivos aparte de RH, a la cuenta del
+beneficiario) no están: Odoo no tiene la cuenta de los beneficiarios.
+
 ## Qué escribe el módulo en la base (inventario completo)
 
 Para revisar el riesgo antes de instalarlo en producción. Todo lo demás es
@@ -1121,6 +1148,7 @@ lectura o valores en memoria del CFDI de cada recibo.
 | Entradas `FALTAS`, `HE_DOBLE`, `H_SENCILLA`, `DOM`, `HE_DIAS`, `FESTIVO` (`hr.payslip.input`) de los recibos en borrador de una corrida, y su recálculo (1.13.0) | sólo al pulsar «Pasar a recibos» en una lista revisada | nunca valida, contabiliza ni timbra |
 | Campo `qb_dias_aguinaldo` en `hr.payroll.structure.type` (1.18.0) | al instalar y al actualizar a 1.18.0 | columna nueva; se siembra 16 en «Mexico: Employee» y 25 en los tipos semanales de México solo donde está en cero; nunca pisa lo capturado |
 | Modelo `qb.nomina.concepto.noi` (tabla nueva, 18 conceptos de NOI con `noupdate`), asistente `qb.nomina.reporte`, dos reportes PDF, dos formatos de papel y menú «Reportes NOI» en la raíz de Nómina (1.23.0) | al instalar y en cada actualización (menú) | sólo lee recibos; el Excel queda en el asistente (transitorio) |
+| Asistente `qb.nomina.dispersion` y acción «Dispersión BBVA» en el lote (1.33.0) | al instalar y en cada actualización | sólo lee recibos y cuentas bancarias; los `.txt` quedan en el asistente (transitorio) |
 | Modelos `qb.nomina.cuadrilla` y `qb.nomina.festivo` (tablas nuevas), campo `qb_cuadrilla_id` en `hr.employee` y menús «Cuadrillas de turno» y «Festivos» (1.24.0) | al instalar | nacen vacíos; la cuadrilla escribe `qb_turno` de sus integrantes sin turno fijo al cambiar su turno o sus integrantes |
 | Tipo de entrada `FESTIVO`, campo `he_fijas` en `qb.nomina.cuadrilla` y concepto NOI «FESTIVO TRABAJADO» (1.26.0) | al instalar; la entrada se liga a `MX_REGULAR` en cada actualización | registros propios del módulo (`noupdate`) |
 | Campos `en_semanal`, `en_quincenal`, `en_cdmx` en `qb.nomina.concepto.noi`, conceptos P021 OTRAS PERCEPCIONES, P014 DESPENSA (quincenales) y D008 (CDMX) y, en una base con el catálogo cargado, xmlid de P015 PREMIOS DE ASISTENCIA y P026, nóminas de P015/P017/D006/vales y clave P028 del festivo (1.29.0) | al actualizar a 1.29.0 | sólo en conceptos que siguen en las tres nóminas y el festivo sin clave; lo que RH haya cambiado se respeta |
