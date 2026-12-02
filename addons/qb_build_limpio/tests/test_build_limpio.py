@@ -230,7 +230,11 @@ class TestBuildLimpioDocumentos(TransactionCase):
         if not campo:
             self.skipTest("Ninguna app instalada guarda una carpeta en la empresa")
         company[campo] = carpeta
-        padre.action_archive()   # Documentos no deja escribir `active`; la carpeta hija va con él
+        # Documentos no deja escribir `active` ni archivar una carpeta que usa una app; en producción
+        # quedó así de antes. Se reproduce por SQL.
+        (carpeta | padre).flush_recordset()
+        self.env.cr.execute("UPDATE documents_document SET active = false WHERE id IN %s",
+                            (tuple((carpeta | padre).ids),))
         (carpeta | padre).invalidate_recordset()
         self.assertFalse(carpeta.active)
 

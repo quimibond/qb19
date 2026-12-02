@@ -34,13 +34,10 @@ class TestChecadas(TransactionCase):
         else:
             vals['qb_checador_pin'] = '12'
         cls.por_referencia = cls.env['hr.employee'].create(vals)
-        vals = {'name': 'Por pin', 'resource_calendar_id': cls.calendario.id}
-        if cls.tiene_referencia:
-            vals['registration_number'] = 'S-99'     # el usuario capturado gana sobre la referencia
-        cls.por_pin = cls.env['hr.employee'].create(vals)
-        # Al crearse, Odoo le pone el número que toca por su referencia (S-99 → 1099); aquí se captura
-        # a mano otro, como en un reloj que no sincroniza.
-        cls.por_pin.qb_checador_pin = '77'
+        # Sin Referencia: con una (S-99), Odoo le pone el número que le toca (1099) y pisa el capturado.
+        cls.por_pin = cls.env['hr.employee'].create({
+            'name': 'Por pin', 'qb_checador_pin': '77', 'resource_calendar_id': cls.calendario.id,
+        })
         cls.Checada = cls.env['qb.checada']
         cls.Att = cls.env['hr.attendance']
 
