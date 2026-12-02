@@ -864,6 +864,7 @@ class QbForecastLine(models.Model):
     @api.model
     def cron_qb_forecast_refresh(self):
         """Cron diario: zona y pedidos del pronóstico, y la Demanda de Planeación."""
+        self.env['qb.forecast.week']._qb_ensure_horizon()
         self.action_qb_refresh()
         self.env['qb.demand.line'].action_qb_rebuild()
         return True
