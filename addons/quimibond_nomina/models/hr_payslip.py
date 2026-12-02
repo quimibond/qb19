@@ -348,7 +348,7 @@ class HrPayslip(models.Model):
                 continue
             nombres = {c.payroll_code: c.name for c in Concept.search([('payroll_code', 'in', list(claves))])}
             for item in lista:
-                if not isinstance(item, dict) or 'concepto' not in item:
+                if not isinstance(item, dict) or 'concepto' not in item or item.get('qb_concepto_fijo'):
                     continue
                 nombre = nombres.get(item.get('clave'))
                 if nombre and nombre != item['concepto']:
@@ -396,7 +396,8 @@ class HrPayslip(models.Model):
         otros_viejos = round(sum(self._qb_importe(otros[i].get('importe')) for i in quitar), 2)
         for i in reversed(quitar):
             del otros[i]
-        otros.append(dict(self.AJUSTE_OTRO_PAGO, importe=reversa, saldo_a_favor=False, qb_sin_subsidio=True))
+        otros.append(dict(self.AJUSTE_OTRO_PAGO, importe=reversa, saldo_a_favor=False, qb_sin_subsidio=True,
+                           qb_concepto_fijo=True))
 
         deducciones = cfdi_values.get('deduccion_list')
         if not isinstance(deducciones, list):
@@ -406,7 +407,9 @@ class HrPayslip(models.Model):
             deducciones.append({'tipo_deduccion': '002', 'clave': 'ISR', 'concepto': 'ISR', 'importe': reversa})
         else:
             self._qb_sumar(isr, 'importe', reversa)
-        deducciones.append(dict(self.AJUSTE_DEDUCCION, importe=reversa))
+        # qb_concepto_fijo: el catálogo l10n.mx.concept trae otra «D103» (jubilación,
+        # más de 100 caracteres) y el PAC rechaza el XML (301 «XML mal formado»).
+        deducciones.append(dict(self.AJUSTE_DEDUCCION, importe=reversa, qb_concepto_fijo=True))
 
         delta_otros = round(reversa - otros_viejos, 2)
         nomina_deducciones = cfdi_values.get('nomina_deducciones')
