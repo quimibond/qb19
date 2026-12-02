@@ -65,6 +65,8 @@ class RolloEmpaqueClasificacionWizard(models.TransientModel):
     es_correccion = fields.Boolean('Es corrección', compute='_compute_correccion',
                                    help='3.32.1: el rollo ya está clasificado y con etiqueta final impresa.')
     puede_corregir = fields.Boolean('Puede corregir', compute='_compute_correccion')
+    pendiente_lab = fields.Boolean('Pendiente de liberar', compute='_compute_correccion',
+                                   help='3.32.3: PQ que laboratorio todavía no libera: Empaque no lo clasifica.')
     motivo_correccion = fields.Char('Motivo de la corrección')
 
     @api.model
@@ -163,12 +165,13 @@ class RolloEmpaqueClasificacionWizard(models.TransientModel):
                                 n=wiz.kg_neto, i=rollo.kg_neto, l=limite))
             wiz.alertas = '\n'.join(avisos) or False
 
-    @api.depends('rollo_id', 'rollo_id.estado')
+    @api.depends('rollo_id', 'rollo_id.estado', 'rollo_id.liberado_lab', 'production_id')
     def _compute_correccion(self):
         manager = self.env.user.has_group('mrp.group_mrp_manager')
         for wiz in self:
             wiz.es_correccion = bool(wiz.rollo_id) and wiz.rollo_id.estado == 'clasificado'
             wiz.puede_corregir = manager
+            wiz.pendiente_lab = bool(wiz.rollo_id and wiz.production_id) and wiz.rollo_id in wiz.production_id._rollos_pq_por_revisar()
 
     @api.depends('production_id', 'rollo_id')
     def _compute_pendientes(self):
