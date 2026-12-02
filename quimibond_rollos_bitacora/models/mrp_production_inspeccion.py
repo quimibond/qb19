@@ -45,6 +45,11 @@ class MrpProductionInspeccion(models.Model):
 
     rollo_final_kg_ids = fields.One2many('mrp.rollo.final', 'production_id', 'Rollos finales (Inspección)')
     rollo_final_m_ids = fields.One2many('mrp.rollo.final', 'production_m_id', 'Rollos finales')
+    # 3.32.3: lo que Empaque ve en la orden en metros. El rollo de Desperdicio de Juntar Tramos ya es un subproducto
+    # registrado (con su traspaso): no es un rollo por clasificar y no suma kg ni metros a la orden.
+    rollo_final_m_empaque_ids = fields.One2many(
+        'mrp.rollo.final', 'production_m_id', 'Rollos finales (Empaque)',
+        domain=['|', ('clasificacion', '!=', 'DESP'), ('estado', '!=', 'registrado')])
     # 3.3.8 (Dirección, 2026-11-05): resumen de la pestaña Rollos (sin guardar).
     rollos_rama_count = fields.Integer('Rollos pesados en Rama', compute='_compute_resumen_rollos')
     rollos_rama_kg = fields.Float('Kg pesados en Rama', digits=(12, 2), compute='_compute_resumen_rollos')

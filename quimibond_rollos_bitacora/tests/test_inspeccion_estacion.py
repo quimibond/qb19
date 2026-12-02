@@ -2224,6 +2224,18 @@ class TestInspeccionEstacion(TransactionCase):
         self.assertEqual(registro, r1)
         self.assertFalse(orden_m.liberada_lab, 'Falta un rollo: la orden no queda liberada')
         self.assertTrue(orden_m.liberacion_lab_pendiente)
+        # 3.32.3: el asistente de Empaque avisa desde que se escanea el PQ sin liberar; el liberado sí se puede clasificar.
+        Clasif = self.env['rollo.empaque.clasificacion.wizard']
+        base = {'production_id': orden_m.id, 'empleado_numero': '1'}
+        self.assertTrue(Clasif.create(dict(base, codigo=r2.name)).pendiente_lab)
+        self.assertFalse(Clasif.create(dict(base, codigo=r1.name)).pendiente_lab)
+        # 3.32.3: el rollo de Desperdicio ya registrado (Juntar Tramos) no sale en la lista de Empaque ni suma kg/metros.
+        desp = self.env['mrp.rollo.final'].create({
+            'name': 'DESPTEST-0001', 'secuencia': 99, 'production_id': orden_kg.id, 'production_m_id': orden_m.id,
+            'clasificacion': 'DESP', 'estado': 'registrado', 'kg_neto': 1.0, 'metros': 0.0, 'es_tramos': True})
+        self.assertIn(desp, orden_m.rollo_final_m_ids)
+        self.assertNotIn(desp, orden_m.rollo_final_m_empaque_ids)
+        self.assertEqual(orden_m.rollo_final_m_empaque_ids, r1 | r2)
         with self.assertRaisesRegex(UserError, 'pendiente de liberar'):
             self._clasificar_en_empaque_sin_lab(orden_m, r2)
         self._clasificar_en_empaque_sin_lab(orden_m, r1)
@@ -2506,7 +2518,7 @@ class TestInspeccionEstacion(TransactionCase):
         antes la pestaña Rollos solo traía la lista de la orden en kg y en la orden en metros quedaba vacía."""
         vista = self.env['mrp.production'].get_view(
             self.env.ref('mrp.mrp_production_form_view').id, 'form')['arch']
-        self.assertRegex(vista, r'<field name="rollo_final_m_ids"[^>]*readonly="1"')
+        self.assertRegex(vista, r'<field name="rollo_final_m_empaque_ids"[^>]*readonly="1"')
         for campo in ('clasificacion_final', 'kg_registro', 'metros_registro'):
             self.assertIn(campo, vista)
         orden_m, orden_kg, wo, rollos = self._bano((50.0,))

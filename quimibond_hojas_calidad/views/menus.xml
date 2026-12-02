@@ -11,8 +11,6 @@
     <menuitem id="menu_ordenes_liberacion" name="Órdenes en liberación"
               parent="menu_laboratorio_tela_acabada"
               action="quimibond_rollos_bitacora.action_lista_ordenes_liberacion" sequence="15"/>
-    <menuitem id="menu_liberar_empaque" name="Liberar para Empaque"
-              parent="menu_laboratorio_tela_acabada" action="rollo_liberacion_lab_menu_action" sequence="20"/>
     <menuitem id="menu_liberaciones_realizadas" name="Liberaciones realizadas"
               parent="menu_laboratorio_tela_acabada"
               action="quimibond_rollos_bitacora.action_mrp_rollo_final_liberaciones" sequence="25"/>

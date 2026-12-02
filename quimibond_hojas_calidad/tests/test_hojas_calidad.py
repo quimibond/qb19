@@ -188,5 +188,11 @@ class TestHojasCalidad(TransactionCase):
         self.assertNotIn(por_omision['id'], vistas.ids)
 
     def test_11_menus_de_calidad(self):
-        for xmlid in ('menu_registro_rama', 'menu_revision_tela_acabada', 'menu_liberar_empaque'):
+        for xmlid in ('menu_registro_rama', 'menu_revision_tela_acabada', 'menu_ordenes_liberacion',
+                      'menu_liberaciones_realizadas'):
             self.assertTrue(self.env.ref('quimibond_hojas_calidad.' + xmlid))
+        # 3.2.5: «Liberar para Empaque» ya no es menú: se libera con el botón LIBERAR de «Órdenes en liberación».
+        self.assertFalse(self.env['ir.model.data'].search_count([
+            ('module', '=', 'quimibond_hojas_calidad'),
+            ('name', '=', 'menu_liberar_empaque'),
+        ]))

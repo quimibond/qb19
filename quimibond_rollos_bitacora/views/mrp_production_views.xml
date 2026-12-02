@@ -162,8 +162,8 @@
                     <!-- 3.23.0 (Dirección, 2026-11-22): los rollos finales también se ven en la orden en metros, con su
                          calidad de Inspección, la de laboratorio y la definitiva de Empaque, en kg y en metros.
                          Antes solo se veían en la orden en kg (sección 2) y en la orden en metros no había dónde. -->
-                    <separator string="Rollos finales: Clasificación final en Empaque" invisible="not rollo_final_m_ids"/>
-                    <field name="rollo_final_m_ids" readonly="1" invisible="not rollo_final_m_ids">
+                    <separator string="Rollos finales: Clasificación final en Empaque" invisible="not rollo_final_m_empaque_ids"/>
+                    <field name="rollo_final_m_empaque_ids" readonly="1" invisible="not rollo_final_m_empaque_ids">
                         <list decoration-muted="estado == 'inspeccionado'">
                             <field name="name" string="Lote"/>
                             <field name="production_id" string="Baño (orden en kg)"/>
