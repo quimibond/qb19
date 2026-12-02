@@ -11,3 +11,4 @@ from . import imss
 from . import turnos
 from . import incidencias
 from . import reporte_nomina
+from . import incapacidad
