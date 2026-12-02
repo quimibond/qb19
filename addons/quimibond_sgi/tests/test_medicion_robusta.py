@@ -8,7 +8,7 @@ from .common_documents import sgi_hide_real_documents, sgi_new_company
 from .common_users import sgi_set_mast
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestMedicionRobusta(TransactionCase):
 
     @classmethod

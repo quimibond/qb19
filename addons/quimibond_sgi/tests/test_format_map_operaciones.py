@@ -15,7 +15,7 @@ def _doc_type(code):
     return 'formato_it' if code.startswith('F-IT-') else 'formato'
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestFormatMapOperaciones(TransactionCase):
 
     @classmethod

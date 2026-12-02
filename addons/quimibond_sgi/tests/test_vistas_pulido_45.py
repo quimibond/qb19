@@ -21,7 +21,7 @@ def _arch(env, model, view_type, view_ref=None):
     return etree.fromstring(views['views'][view_type]['arch'])
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestListasYAnalisis(TransactionCase):
     """57.80.0 (V-M05, V-M13, V-M14, V-M16, V-B11, V-B12, V-B13, V-B15, V-B18)."""
 
@@ -156,7 +156,7 @@ class TestListasYAnalisis(TransactionCase):
             _arch(self.env, action.res_model, 'activity', 'quimibond_sgi.' + view_ref)
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestTextosYPulido(TransactionCase):
     """57.81.0 (V-M12, V-B02, V-B03, V-B04, V-B05, V-B07, V-B08, V-B09, V-B10,
     V-B14, V-B17)."""

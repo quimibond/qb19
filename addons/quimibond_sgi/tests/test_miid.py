@@ -103,7 +103,7 @@ class _Case(TransactionCase):
             'quimibond_sgi.action_report_miid', self.miid.ids)[0].decode()
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestMiidSecciones(_Case):
 
     def test_01_semilla_del_borrador_noupdate(self):
@@ -164,7 +164,7 @@ class TestMiidSecciones(_Case):
             self.s_proc.with_user(director).write({'body': '<p>No</p>'})
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestMiidDatos(_Case):
 
     def test_04_foto_de_la_empresa(self):
@@ -268,7 +268,7 @@ class TestMiidDatos(_Case):
                          "El pie del MIID dice solo «Borrador — no vigente» (M-2).")
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestMiidRevision(_Case):
 
     def setUp(self):
@@ -337,7 +337,7 @@ class TestMiidRevision(_Case):
         self.assertEqual(self.miid.state, 'desactualizado')
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestMiidAviso(_Case):
 
     def _notice(self):
@@ -388,7 +388,7 @@ class TestMiidAviso(_Case):
         self.assertIn("MIID desactualizado", texts())
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestMiidPantalla(_Case):
 
     def test_16_pantalla_para_todos_y_menu(self):
@@ -406,7 +406,7 @@ class TestMiidPantalla(_Case):
         self.assertFalse(menu.group_ids, "Todo Usuario SGI y Auditor (hereda la carpeta).")
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestMiidCandados(_Case):
     """Ninguna revisión del MIID se envía ni se aprueba con secciones por
     confirmar o procesos sin publicar (Q16, Q17)."""
@@ -497,7 +497,7 @@ class TestMiidCandados(_Case):
         self.assertNotIn('Respaldo ZM', html, "Con datos, el respaldo no se imprime.")
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestMiidSiembraRev02(TransactionCase):
     """57.110.0: el texto nuevo de la siembra llega solo a las secciones que
     nadie editó, y la nota de «Por confirmar» solo si sigue como se sembró."""
@@ -549,7 +549,7 @@ class TestMiidSiembraRev02(TransactionCase):
             "Fuera de una migración la edición siempre deja su marca.")
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestMiidGenerado(_Case):
     """57.146.0: el manual deja de describir en prosa lo que el sistema ya
     muestra. Bloques nuevos (normas, roles, plazos documentales), la
@@ -624,7 +624,7 @@ class TestMiidGenerado(_Case):
         self.assertIn("Cambiaron las actividades que cumplen ZMD 7.5", text)
         self.assertNotIn("plazos documentales", text, "57.148.0: los plazos documentales son del P-G01.")
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestPg01Generado(_Case):
     """57.148.0: el P-G01 «Elaboración y control de información documentada»
     es un documento controlado propio generado con el mismo motor que el

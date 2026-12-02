@@ -4,7 +4,7 @@ punto, Matriz de cumplimiento y checklist de auditoría por requisito."""
 from odoo.tests import TransactionCase, tagged, new_test_user
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestNormCompliance(TransactionCase):
 
     @classmethod

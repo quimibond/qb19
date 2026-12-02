@@ -14,6 +14,24 @@ Secciones posibles dentro de una entrada: Agregado, Cambiado, Corregido,
 Retirado, Seguridad, Migración, Datos de producción.
 
 
+## 19.0.57.202.10 — 2026-12-01
+
+Jose (1-dic): que el build de desarrollo de Odoo.sh no corra las pruebas del SGI.
+
+### Cambiado
+
+- **Pruebas del SGI fuera del build automático**: las 278 clases de `tests/` llevan `@tagged('post_install', '-at_install', '-standard', 'qb_sgi')`. El build de dev de Odoo.sh solo corre pruebas `standard`, así que deja de correr las ~1,440 del SGI (unos 7 minutos de cada build). Se corren a mano en el shell del build de la rama con `--test-tags qb_sgi` (comando en `docs/RUNBOOK_DESPLIEGUE.md`). Los satélites (`_plm`, `_revisado`, `_knowledge`, `_studio`) y `qb_costeo_sgi`/`quimibond_sat_sgi` siguen en el build. Sin cambio de código.
+
+
+## 19.0.57.202.9 — 2026-12-01
+
+Falla del build de dev de `main` (`b3px58`, 1-dic, base nueva).
+
+### Corregido
+
+- **Pruebas de roles relativos** (`test_04`): «Responsable del área» se prueba sobre un incidente guardado y no sobre `new()`, con el que el responsable salía vacío en la base nueva de Odoo.sh. Sin cambio de código.
+
+
 ## 19.0.57.202.8 — 2026-11-30
 
 Fallas del build de dev (`iu9ip3`, 30-nov, ya con el #1165) y de la corrida completa de pruebas en el

@@ -65,7 +65,7 @@ class _NcEvidenciaCase(SgiRollbackRaisesMixin, TransactionCase):
         return alert.activity_ids.filtered(lambda a: (a.summary or '').startswith(prefix))
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestNcEficacia(_NcEvidenciaCase):
 
     def test_01_eficacia_antes_de_la_fecha_no_cierra(self):
@@ -247,7 +247,7 @@ class TestNcEficacia(_NcEvidenciaCase):
         self.assertNotEqual(dup.sgi_folio, closed.sgi_folio)
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestAccionEvidencia(_NcEvidenciaCase):
 
     def test_08_correctiva_sin_evidencia_no_se_termina(self):
@@ -282,7 +282,7 @@ class TestAccionEvidencia(_NcEvidenciaCase):
         self.assertIn(attachment, line.evidence_attachment_ids)
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestCerradoEsEvidencia(_NcEvidenciaCase):
 
     def _closed_nc(self):
@@ -392,7 +392,7 @@ class TestCerradoEsEvidencia(_NcEvidenciaCase):
         self.assertEqual(line.alert_id, other)
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestAuditoriaCierre(_NcEvidenciaCase):
 
     @classmethod
@@ -455,7 +455,7 @@ class TestAuditoriaCierre(_NcEvidenciaCase):
         self.assertFalse(program.coverage_gap_ids & (draft | old))
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestDevolucionCliente(TransactionCase):
 
     @classmethod

@@ -23,7 +23,7 @@ def _expected_tree():
     return rows
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestMenuTree(TransactionCase):
 
     def _menu_lines(self, lang='en_US'):

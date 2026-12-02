@@ -13,6 +13,9 @@ from datetime import timedelta
 from odoo import api, fields, models
 
 GRID_WEEKS = 13
+# 3.39.1: semanas que se dejan creadas de antemano (ver _qb_ensure_horizon).
+HORIZON_PAST_WEEKS = 12
+HORIZON_FUTURE_WEEKS = 104
 # 3.18.0 (Jose, 19-nov): capacidad de venta semanal que da Producción; cambia por ausencias o fallas,
 # así que cada semana la puede tener propia.
 PARAM_CAPACITY = 'quimibond_ventas_presupuesto.forecast_capacity_m'
@@ -96,3 +99,15 @@ class QbForecastWeek(models.Model):
         current = today - timedelta(days=today.weekday())
         weeks = self._qb_get([current + timedelta(weeks=i) for i in range(count)])
         return self.browse([weeks[m].id for m in sorted(weeks)])
+
+    @api.model
+    def _qb_ensure_horizon(self, past=HORIZON_PAST_WEEKS, future=HORIZON_FUTURE_WEEKS):
+        """3.39.1: crea de una vez las semanas de ``past`` atrás a ``future`` adelante.
+
+        Al instalar o actualizar y al empezar el cron diario. Con el catálogo vacío (base nueva del
+        build de Odoo.sh), dos crons creaban la misma semana a la vez y uno fallaba con
+        ``qb_forecast_week_monday_uniq``. Con las semanas ya creadas, nadie las inserta en paralelo."""
+        today = fields.Date.context_today(self)
+        current = today - timedelta(days=today.weekday())
+        self._qb_get([current + timedelta(weeks=i) for i in range(-past, future + 1)])
+        return True

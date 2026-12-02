@@ -44,14 +44,16 @@ class TestKbSeed(KbCase):
 
     def test_02_espacio_viejo(self):
         old = self.Article.create({'name': 'SGI', 'internal_permission': 'write'})
-        before = len(old.message_ids)
+        # Sin los mensajes de seguimiento (el cambio de nombre lo registra aparte en una base nueva).
+        notes = lambda: old.message_ids.filtered(lambda m: not m.tracking_value_ids)  # noqa: E731
+        before = len(notes())
         self.Article._sgi_kb_seed()
         self.assertEqual(old.name, SGI_KB_OLD_ROOT_NAME)
         self.assertTrue(old.active, "No se archiva.")
         self.assertEqual(old.internal_permission, 'write', "Su permiso no cambia.")
-        self.assertEqual(len(old.message_ids), before + 1, "Un mensaje en su chatter.")
+        self.assertEqual(len(notes()), before + 1, "Un mensaje en su chatter.")
         self.Article._sgi_kb_seed()
-        self.assertEqual(len(old.message_ids), before + 1, "La segunda siembra no agrega mensaje.")
+        self.assertEqual(len(notes()), before + 1, "La segunda siembra no agrega mensaje.")
         self.assertNotEqual(self._find('raiz'), old)
 
     def test_03_manuales(self):

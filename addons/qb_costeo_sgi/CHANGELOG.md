@@ -1,5 +1,20 @@
 # Changelog — qb_costeo_sgi
 
+## 19.0.1.9.2 — 2026-12-02
+
+- **Corregido: aprobar una cotización que detuvo el desarrollo** tronaba con «AccessError» si quien aprueba
+  (Finanzas) no escribe en Proyectos: quitar el candado del proyecto y dejar la nota se hace con sudo, a su nombre.
+- `test_07` captura el consumo anual (el mensual se calcula de él y se recalculaba en cero).
+
+## 19.0.1.9.1 — 2026-12-01
+
+- **Pruebas del puente** (`test_bridge`): el proyecto de prueba se crea sin cargar las características del tipo
+  (`sgi_dev_no_autoload`). En la base nueva de Odoo.sh se cargaban solas con masa y ancho en cero, la cotización
+  tomaba esos renglones y no podía convertir el costo de m a kg. Sin cambio de código.
+- `test_02` y `test_06` cotizan en metros, como el costo de la tela de prueba (con el volumen en kg del proyecto el
+  precio de 14 quedaba debajo del costo variable y nadie de la prueba la podía aprobar); `test_07` dice cómo mide
+  horas el centro de costo directo (`driver`), que `qb_costeo` exige.
+
 ## 19.0.1.9.0 — 2026-11-04
 
 Dirección General (2026-11-04): «necesito poder aprobar directo desde la cotización, solo lo veo en Aprobaciones».

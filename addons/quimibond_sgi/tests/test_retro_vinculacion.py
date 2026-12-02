@@ -4,7 +4,7 @@ from odoo.tests import TransactionCase, tagged
 from odoo.addons.quimibond_sgi import post_init_hook
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestRetroVinculacion(TransactionCase):
 
     def test_01_hook_safe_without_teams(self):

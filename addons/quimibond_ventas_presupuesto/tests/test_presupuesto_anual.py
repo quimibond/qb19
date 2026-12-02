@@ -16,6 +16,10 @@ class TestPresupuestoAnual(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        # Tarifas activas, como en producción (sin datos demo vienen apagadas y
+        # property_product_pricelist sale vacío).
+        cls.env.ref('base.group_user').sudo().write(
+            {'implied_ids': [(4, cls.env.ref('product.group_product_pricelist').id)]})
         # 3.32.0: estas pruebas aprueban presupuestos de uno o dos renglones; el aviso de meses sin
         # renglones tiene su propia prueba (test_25).
         cls.env = cls.env(context=dict(cls.env.context, qb_approve_exception=True))

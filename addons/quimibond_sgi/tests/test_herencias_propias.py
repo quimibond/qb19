@@ -58,7 +58,7 @@ INTEGRADAS = (
 )
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestHerenciasPropias(TransactionCase):
 
     def test_01_integradas_no_existen(self):

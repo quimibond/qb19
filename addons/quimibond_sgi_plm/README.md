@@ -27,7 +27,7 @@ Satélite de `quimibond_sgi` (`auto_install` con `mrp_plm`).
   cambia de dependencia.
 - **Depende de:** `quimibond_sgi`, `mrp_plm`.
 - **Pruebas:** `tests/test_eco_ppap.py`; corren en el build de Odoo.sh con
-  `--test-tags /quimibond_sgi_plm` (junto con `/quimibond_sgi`).
+  `--test-tags /quimibond_sgi_plm` (las del SGI, a mano con `qb_sgi`).
 
 ## Cambios
 

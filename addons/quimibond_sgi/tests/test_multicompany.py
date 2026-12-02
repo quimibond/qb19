@@ -22,7 +22,7 @@ F014_MODELS = (
 # prueban en quimibond_ventas_presupuesto/tests/test_sales_budget_sgi.py.
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestMultiCompany(TransactionCase):
 
     @classmethod

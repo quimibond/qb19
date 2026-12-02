@@ -6,7 +6,7 @@ from odoo.tests import TransactionCase, tagged
 
 from ..models.sgi_deliverable_models import SGI_DELIVERABLE_MODELS
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestEntregablesModelo(TransactionCase):
 
     @classmethod

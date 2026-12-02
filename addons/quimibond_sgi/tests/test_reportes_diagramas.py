@@ -51,7 +51,7 @@ class _Case(TransactionCase):
             indicator_id=ind.id, period_date=period, value=value, state=state, **vals))
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestCorrecciones(_Case):
     """A1 y A2."""
 
@@ -80,7 +80,7 @@ class TestCorrecciones(_Case):
         self.assertEqual(rows[:2], ['instrument', 'process_id'])
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestImpresos(_Case):
     """B1, B2 y B3."""
 
@@ -157,7 +157,7 @@ class TestImpresos(_Case):
         self.assertFalse(self.env.ref('quimibond_sgi.action_report_audit_report').attachment)
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestFichaIndicador(_Case):
     """C1."""
 
@@ -219,7 +219,7 @@ class TestFichaIndicador(_Case):
         self.assertEqual(action['report_name'], 'quimibond_sgi.report_indicator_sheet_document')
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestDiagramasYMatrices(_Case):
     """C3, C5 y C7."""
 
@@ -303,7 +303,7 @@ class TestDiagramasYMatrices(_Case):
         self.assertEqual(action['report_name'], 'quimibond_sgi.report_audit_program_document')
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestFormatoControlado(_Case):
 
     def test_16_reportes_nuevos_en_la_tabla(self):

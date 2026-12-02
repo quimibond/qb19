@@ -6,7 +6,7 @@ retiraron en 57.202.2: producción ya pasó por ella y no vuelve a correr."""
 from odoo.tests import TransactionCase, tagged
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestProcesosViejos(TransactionCase):
 
     def test_03_module_ships_no_processes(self):

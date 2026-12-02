@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Quimibond - SAT (Syntage) en Mis pendientes del SGI',
-    'version': '19.0.1.1.0',
+    'version': '19.0.1.1.1',
     'license': 'LGPL-3',
     'category': 'Accounting/Localizations',
     'summary': 'Lo que no cuadra entre el SAT y Odoo llega a Mis pendientes de quien ocupa el puesto.',

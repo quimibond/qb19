@@ -557,11 +557,13 @@ odoo-update quimibond_sgi,quimibond_sgi_plm && odoosh-restart http && odoosh-res
 ```
 
 - Verificaciones después del despliegue: `docs/RUNBOOK_DESPLIEGUE.md`, sección SGI.
-- **Pruebas:** el CI de GitHub no instala el SGI (depende de Enterprise). Se
-  corren en el build de desarrollo de Odoo.sh de la rama, **solo con
-  `--test-tags`**, porque el suite completo se detiene en las pruebas de
-  nómina:
-  `odoo-bin -u quimibond_sgi --test-tags /quimibond_sgi --stop-after-init --no-http`
+- **Pruebas:** el CI de GitHub no instala el SGI (depende de Enterprise).
+  Desde 57.202.10 llevan la etiqueta `qb_sgi` y no la `standard`, así que el
+  build automático de Odoo.sh **no las corre**; se lanzan a mano en el shell
+  del build de la rama cuando se toca el SGI:
+  `ODOO_TEST_MAX_FAILED_TESTS=100000 odoo-bin -u quimibond_sgi --test-tags qb_sgi --stop-after-init --http-interface=127.0.0.1 --http-port=8099`
+  (`qb_sgi` sin `/`; `/quimibond_sgi` ya no trae pruebas). Una prueba nueva del
+  SGI va con `@tagged('post_install', '-at_install', '-standard', 'qb_sgi')`
   (agregar `,/quimibond_sgi_plm`… para los satélites; `quimibond_sgi_pesaje` se retiró del repo el 2026-11-04, desinstalado en producción desde el 2026-09-30). Desde 57.100.0 el
   build de la rama corre `--test-tags /quimibond_sgi,/quimibond_sgi_plm`
   (`quimibond_sgi_plm` estrena pruebas; P19).

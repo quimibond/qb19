@@ -15,7 +15,7 @@ from .common_users import sgi_set_mast
 from .common_escalations import sgi_escalations_on
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestPr6External(TransactionCase):
 
     @classmethod

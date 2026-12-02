@@ -114,7 +114,7 @@ class _RendimientoCase(TransactionCase):
         self.assertEqual((notice.res_model, notice.res_id), (record._name, record.id), msg)
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestAvisosDeAcuse(_RendimientoCase):
 
     def test_01_sin_usuario_un_aviso_por_jefe_sobre_su_departamento(self):
@@ -328,7 +328,7 @@ class TestAvisosDeAcuse(_RendimientoCase):
         self.assertTrue(manual.active)
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestMiEquipoGuardado(_RendimientoCase):
 
     @classmethod
@@ -372,7 +372,7 @@ class TestMiEquipoGuardado(_RendimientoCase):
         self.assertEqual(self.own.sgi_pending_saved_total, total + 1)
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestRespaldoNocturno(_RendimientoCase):
 
     def test_10_listas_de_mi_procedimiento_cero_cambios_en_regimen(self):
@@ -409,7 +409,7 @@ class TestRespaldoNocturno(_RendimientoCase):
         self.assertEqual(cron.interval_type, 'days')
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestEntregasFacturadas(TransactionCase):
     """K-05."""
 
@@ -508,7 +508,7 @@ class TestEntregasFacturadas(TransactionCase):
         self.assertIn('invoice_date', Move._fields['sgi_payment_date'].get_depends(Move)[0])
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestEmpresaDelSgi(_RendimientoCase):
     """D-06 (datos)."""
 

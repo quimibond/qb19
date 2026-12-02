@@ -29,7 +29,7 @@ _logger = logging.getLogger(__name__)
 
 # Versión del satélite que se cita en los mensajes de la siembra (la prueba
 # test_kb_seed revisa que coincida con el manifest).
-SGI_KB_VERSION = '1.2.0'
+SGI_KB_VERSION = '1.2.32'
 
 SGI_KB_DOC_TYPES = [
     ('instructivo', "Instructivo (IT)"),

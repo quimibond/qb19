@@ -3,7 +3,7 @@ from odoo.tests import TransactionCase, tagged
 from odoo.exceptions import ValidationError, UserError
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestProcessMap(TransactionCase):
 
     @classmethod

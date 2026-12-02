@@ -3,7 +3,7 @@
 from odoo.tests import TransactionCase, tagged
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestLigasTanda5(TransactionCase):
 
     def test_01_campos_de_liga(self):

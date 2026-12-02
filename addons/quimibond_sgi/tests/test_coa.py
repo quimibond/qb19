@@ -7,7 +7,7 @@ from ..models.sgi_coa import sgi_parse_coa_filename
 from .common_documents import sgi_new_company
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestCoa(TransactionCase):
 
     @classmethod

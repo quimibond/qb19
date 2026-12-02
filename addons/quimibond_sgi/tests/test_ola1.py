@@ -13,7 +13,7 @@ from .common_users import assert_locked, sgi_set_director, sgi_set_mast, sgi_tes
 from .common_escalations import sgi_escalations_on
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestOla1RootCause(TransactionCase):
 
     @classmethod
@@ -100,7 +100,7 @@ class TestOla1RootCause(TransactionCase):
         self.assertEqual(alert.stage_id, self.stage_closed)
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestOla1Links(TransactionCase):
     """H7: ligas reales NC <-> riesgo <-> AMEF <-> documento + cierre bidireccional."""
 
@@ -173,7 +173,7 @@ class TestOla1Links(TransactionCase):
         self.assertEqual(line.state, 'terminada')
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestOla1Recurrence(TransactionCase):
     """H2: detector de reincidencia + read-across."""
 
@@ -271,7 +271,7 @@ class TestOla1Recurrence(TransactionCase):
             ('summary', 'ilike', 'read-across')]))
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestOla1Escalation(TransactionCase):
     """H12: escalamiento en 3 niveles de acciones vencidas."""
 
@@ -339,7 +339,7 @@ class TestOla1Escalation(TransactionCase):
         self.assertFalse(any('escalada' in s for s in summ))
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestOla1AuditFinding(TransactionCase):
     """Un hallazgo mayor obliga NC ligada para cerrar la auditoría."""
 

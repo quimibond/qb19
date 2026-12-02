@@ -47,7 +47,7 @@ def _note_count(note, label):
     return int(match.group(1)) if match else 0
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestSaludSgi(TransactionCase):
 
     @classmethod

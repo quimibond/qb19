@@ -8,7 +8,7 @@ from lxml import etree
 from odoo.tests import TransactionCase, tagged
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestUiEntrega3(TransactionCase):
 
     def _arch(self, xmlid):

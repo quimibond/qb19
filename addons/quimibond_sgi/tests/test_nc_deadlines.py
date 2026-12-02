@@ -13,7 +13,7 @@ from .common_calendar import sgi_test_calendar
 from .common_escalations import sgi_escalations_on
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestNcDeadlines(TransactionCase):
 
     @classmethod

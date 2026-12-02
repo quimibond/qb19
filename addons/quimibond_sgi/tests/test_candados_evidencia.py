@@ -22,7 +22,7 @@ from .common_documents import sgi_hide_real_documents
 SGI_DOC_LOGGER = 'odoo.addons.quimibond_sgi.models.sgi_document'
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestCandadosEvidencia(TransactionCase):
 
     @classmethod

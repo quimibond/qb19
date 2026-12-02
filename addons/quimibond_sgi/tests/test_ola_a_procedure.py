@@ -8,7 +8,7 @@ del proceso) sobre un procedimiento con revisión VIGENTE marca el documento com
 from odoo.tests import TransactionCase, tagged
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestOlaAProcedure(TransactionCase):
 
     @classmethod

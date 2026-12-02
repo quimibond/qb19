@@ -15,7 +15,7 @@ UPDATE_FILES = (
 )
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestUpdateRespectsMast(TransactionCase):
 
     def _reload(self):

@@ -10,7 +10,7 @@ from .common_exec import sgi_exec_start_open
 from .common_escalations import sgi_escalations_on
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestRelativeRoles(TransactionCase):
 
     @classmethod
@@ -110,13 +110,15 @@ class TestRelativeRoles(TransactionCase):
     def test_04_quien_detecta_y_area_responsable(self):
         area = self.env['sgi.area'].create({'code': 'ZQR', 'name': 'Área QR',
                                             'department_id': self.department.id})
-        incident = self.env['sgi.incident'].with_user(self.u_asker).new({
+        # Registro guardado: con new() el responsable del área salía vacío en la base nueva de Odoo.sh.
+        incident = self.env['sgi.incident'].create({
             'name': 'Detectado QR', 'reporter_id': self.u_asker.id, 'sgi_area_id': area.id})
+        self.assertEqual(area.department_id.manager_id, self.owner2, "El departamento conserva su responsable")
         role = self._relative('quien_detecta')
         self.assertEqual(role._sgi_resolve_employees(incident)[0], self.asker)
         role = self._relative('area_responsable')
-        self.assertEqual(role._sgi_resolve_employees(incident)[0], self.owner2,
-                         "El responsable del departamento del área.")
+        employees, note = role._sgi_resolve_employees(incident)
+        self.assertEqual(employees, self.owner2, "El responsable del departamento del área (%s)." % note)
         employees, note = role._sgi_resolve_employees(self.env['sgi.incident'].new({'name': 'x'}))
         self.assertFalse(employees)
         self.assertIn("área", note)

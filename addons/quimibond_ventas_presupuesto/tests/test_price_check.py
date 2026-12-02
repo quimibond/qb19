@@ -14,6 +14,10 @@ class TestPriceCheck(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        # Tarifas activas, como en producción (sin datos demo vienen apagadas y
+        # property_product_pricelist sale vacío).
+        cls.env.ref('base.group_user').sudo().write(
+            {'implied_ids': [(4, cls.env.ref('product.group_product_pricelist').id)]})
         uom_m = cls.env.ref('uom.product_uom_meter')
         uom_kg = cls.env.ref('uom.product_uom_kgm')
         cls.pricelist = cls.env['product.pricelist'].create({'name': 'Lista ZZ precios'})

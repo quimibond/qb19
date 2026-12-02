@@ -23,7 +23,7 @@ from odoo.addons.quimibond_sgi.models import sgi_format_map
 from .common_users import sgi_set_mast
 from .common_documents import sgi_new_company
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestIndicadoresSinDato(TransactionCase):
 
     @classmethod

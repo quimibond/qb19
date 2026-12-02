@@ -10,7 +10,7 @@ from odoo.tests import TransactionCase, freeze_time, tagged, new_test_user
 from .common_calendar import sgi_test_calendar
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestHseRecords(TransactionCase):
 
     @classmethod
