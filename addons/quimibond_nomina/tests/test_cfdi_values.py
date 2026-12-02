@@ -26,7 +26,7 @@ class TestCfdiValues(TransactionCase):
         cls.struct = env['hr.payroll.structure'].create({'name': 'QB CFDI prueba', 'code': 'QB_CFDI', 'type_id': stype.id})
         cat = env.ref('hr_payroll.BASIC')
         cls.rules = {}
-        for code in ('INT_DAY_WAGE_BASE', 'INT_DAY_WAGE'):
+        for code in ('INT_DAY_WAGE_BASE', 'INT_DAY_WAGE', 'SUBSIDY'):
             cls.rules[code] = env['hr.salary.rule'].create({
                 'name': code, 'code': code, 'struct_id': cls.struct.id, 'category_id': cat.id,
                 'condition_select': 'none', 'amount_select': 'code', 'amount_python_compute': 'result = 0',
@@ -152,9 +152,96 @@ class TestCfdiValues(TransactionCase):
         slip._qb_nomina_patch_cfdi_values(cv, slip._qb_nomina_cfdi_values())
         self.assertEqual(cv, {'salario_diario_integrado': '889.43', 'salario_base_cot_apor': '889.43'})
 
+    def test_fecha_pago_es_la_nominal_no_la_del_timbrado(self):
+        """FechaPago del complemento = fecha de pago nominal del recibo
+        (``_qb_nomina_fecha_pago``), no el día en que se timbra."""
+        slip = self._recibo({'INT_DAY_WAGE_BASE': 411.32, 'INT_DAY_WAGE': 411.32})
+        esperada = slip._qb_nomina_fecha_pago().isoformat()
+        cv = {'nomina': {'fecha_pago': '2026-12-01', 'tipo_nomina': 'O'}}
+        slip._qb_nomina_patch_cfdi_values(cv, slip._qb_nomina_cfdi_values())
+        self.assertEqual(cv['nomina']['fecha_pago'], esperada)
+        self.assertEqual(cv['nomina']['tipo_nomina'], 'O')
+
+    def _cv_subsidio_negativo(self):
+        """Lo que arma Odoo para S-323 Sem 45 (SUBSIDY -123.34): OtroPago 002
+        con SubsidioCausado negativo y el importe en positivo."""
+        return {
+            'subtotal': 3260.51, 'descuento': 682.39, 'total': 2578.12,
+            'concepto': {'valor_unitario': 3260.51, 'importe': 3260.51, 'descuento': 682.39},
+            'nomina': {'total_percepciones': 3137.17, 'total_deducciones': 682.39, 'total_otros_pagos': 123.34},
+            'nomina_deducciones': {'total_impuestos_retenidos': 290.67, 'total_otras_deducciones': 391.72},
+            'deduccion_list': [
+                {'tipo_deduccion': '002', 'clave': 'ISR', 'concepto': 'ISR', 'importe': 290.67},
+                {'tipo_deduccion': '001', 'clave': 'IMSS', 'concepto': 'IMSS', 'importe': 391.72},
+            ],
+            'otro_pago_list': [{'tipo_otro_pago': '002', 'clave': 'SUBSIDY', 'concepto': 'Subsidio',
+                                'importe': 123.34, 'subsidio_causado': -123.34, 'saldo_a_favor': False}],
+        }
+
+    @mute_logger(LOG)
+    def test_subsidio_negativo_como_noi(self):
+        """Subsidio negativo → OtroPago 007 P105, ISR + reversa y D103 107,
+        como el XML de NOI timbrado por el SAT; el neto no cambia."""
+        slip = self._recibo({'SUBSIDY': -123.34})
+        cv = self._cv_subsidio_negativo()
+        self.assertEqual(slip._qb_ajuste_subsidio(cv), 123.34)
+        self.assertEqual([(o['tipo_otro_pago'], o['clave'], o['importe']) for o in cv['otro_pago_list']],
+                         [('007', 'P105', 123.34)])
+        self.assertTrue(cv['otro_pago_list'][0]['qb_sin_subsidio'])
+        self.assertNotIn('subsidio_causado', cv['otro_pago_list'][0])
+        self.assertEqual([(d['tipo_deduccion'], d['clave'], d['importe']) for d in cv['deduccion_list']],
+                         [('002', 'ISR', 414.01), ('001', 'IMSS', 391.72), ('107', 'D103', 123.34)])
+        self.assertEqual(cv['nomina_deducciones'], {'total_impuestos_retenidos': 414.01,
+                                                     'total_otras_deducciones': 515.06})
+        self.assertEqual(cv['nomina']['total_deducciones'], 929.07)
+        self.assertEqual(cv['nomina']['total_otros_pagos'], 123.34)
+        self.assertEqual((cv['subtotal'], cv['descuento'], cv['total']), (3260.51, 929.07, 2331.44))
+        self.assertEqual(cv['concepto'], {'valor_unitario': 3260.51, 'importe': 3260.51, 'descuento': 929.07})
+
+    @mute_logger(LOG)
+    def test_conceptos_del_ajuste_no_se_traducen(self):
+        """El catálogo trae otra «D103» (jubilación, >100 caracteres): el
+        concepto del ajuste se queda como lo timbra NOI."""
+        slip = self._recibo({'SUBSIDY': -123.34})
+        cv = self._cv_subsidio_negativo()
+        slip._qb_ajuste_subsidio(cv)
+        slip._qb_conceptos_en_espanol(cv)
+        d103 = [d for d in cv['deduccion_list'] if d['clave'] == 'D103']
+        self.assertEqual(d103[0]['concepto'], 'AJUSTE AL SUBSIDIO CAUSADO')
+        self.assertEqual(cv['otro_pago_list'][0]['concepto'], 'ISR AJUSTADO POR SUBSIDIO')
+
+    def test_subsidio_positivo_no_se_toca(self):
+        slip = self._recibo({'SUBSIDY': 50.0})
+        cv = self._cv_subsidio_negativo()
+        antes = repr(cv)
+        self.assertEqual(slip._qb_ajuste_subsidio(cv), 0.0)
+        self.assertEqual(repr(cv), antes)
+
+    def test_plantilla_sin_subsidio_al_empleo_en_p105(self):
+        arch = self.env['ir.qweb']._get_template('l10n_mx_hr_payroll_account_edi.cfdiv40_nomina')[0]
+        nodos = [n for n in arch.iter() if isinstance(n.tag, str) and n.tag.endswith('SubsidioAlEmpleo')]
+        self.assertTrue(nodos, 'no se encontró SubsidioAlEmpleo en la plantilla')
+        self.assertIn("qb_sin_subsidio", nodos[0].get('t-if'))
+
     @mute_logger(LOG)
     def test_parche_no_inventa_llaves(self):
         slip = self._recibo({'INT_DAY_WAGE_BASE': 889.43, 'INT_DAY_WAGE': 889.43})
         cv = {'receptor': {'rfc': 'X'}}
         self.assertEqual(slip._qb_nomina_patch_cfdi_values(cv, slip._qb_nomina_cfdi_values()), [])
         self.assertEqual(cv, {'receptor': {'rfc': 'X'}})
+
+
+class TestCfdiEmisorSinLlaves(TransactionCase):
+    """La plantilla de fábrica lee ``nomina_emisor['rfc_patron_origen']`` y el
+    código de Odoo ya no pone esa llave: el timbrado tronaba con KeyError.
+    La vista heredada la lee con ``.get()``."""
+
+    def test_emisor_sin_rfc_patron_origen_no_truena(self):
+        tmpl = 'l10n_mx_hr_payroll_account_edi.cfdiv40_nomina'
+        arch = self.env['ir.qweb']._get_template(tmpl)[0]
+        emisor = [n for n in arch.iter() if isinstance(n.tag, str) and n.tag.endswith('Emisor')
+                  and 'nomina12' in n.tag]
+        self.assertTrue(emisor, 'no se encontró nomina12:Emisor en la plantilla')
+        attrs = emisor[0].attrib
+        self.assertEqual(attrs.get('t-att-RfcPatronOrigen'), "nomina_emisor.get('rfc_patron_origen')")
+        self.assertEqual(attrs.get('t-att-Curp'), "nomina_emisor.get('curp')")
