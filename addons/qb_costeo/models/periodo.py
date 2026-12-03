@@ -6,7 +6,9 @@ Por cada centro directo:
 
     pool_fijo      = gasto fijo del centro en el mayor, suavizado N meses
                      (+ su parte de la nómina de fábrica y de los indirectos)
-    pool_variable  = energía y consumibles del centro, mes real
+    pool_variable  = energía y consumibles del centro, mes real; desde
+                     1.18.0 la energía con reparto «Por metros producidos»
+                     carga $/m (gasto ÷ metros de N meses) × metros del mes
     tarifa_fija    = pool_fijo ÷ horas normales
     tarifa_var     = pool_variable ÷ horas reales
     tarifa         = tarifa_fija + tarifa_var
@@ -65,6 +67,10 @@ class QbPeriodo(models.Model):
     costos_n = fields.Integer(string='Productos costeados', readonly=True)
     # 1.11.0: capa de absorción (conversión que le falta al inventario);
     # 1.11.1: en neto por categoría.
+    energia_ids = fields.One2many(
+        'qb.periodo.energia', 'periodo_id', string='Energía por metro',
+        help='1.18.0: cómo se repartió la energía clasificada por metros '
+             'producidos: gasto, metros, $/m y lo cargado a cada centro.')
     capa_ids = fields.One2many('qb.capa.absorcion', 'periodo_id',
                                string='Capa de absorción')
     capa_categoria_ids = fields.One2many(
@@ -161,10 +167,87 @@ class QbPeriodo(models.Model):
             WHERE aml.parent_state = 'posted'
               AND aml.company_id = %s
               AND aml.date >= %s AND aml.date < %s
+              AND c.reparto = 'pct'
               AND """ + cond + """
             GROUP BY c.bucket, c.centro_id
         """, (self.company_id.id, date_from, date_to) + params)
         return {(b, cid): m or 0.0 for b, cid, m in self.env.cr.fetchall()}
+
+    def _gasto_por_cuenta(self, account_ids, date_from, date_to):
+        """1.18.0: {account_id: gasto} del mayor en la ventana, sin
+        porcentaje (para la energía repartida por metros)."""
+        self.ensure_one()
+        if not account_ids:
+            return {}
+        cond, params = self._refs_excluidas_sql()
+        self.env.flush_all()
+        self.env.cr.execute("""
+            SELECT aml.account_id, SUM(aml.balance)
+            FROM account_move_line aml
+            JOIN account_move am ON am.id = aml.move_id
+            WHERE aml.parent_state = 'posted'
+              AND aml.company_id = %s
+              AND aml.account_id IN %s
+              AND aml.date >= %s AND aml.date < %s
+              AND """ + cond + """
+            GROUP BY aml.account_id
+        """, (self.company_id.id, tuple(account_ids), date_from, date_to)
+            + params)
+        return {a: m or 0.0 for a, m in self.env.cr.fetchall()}
+
+    def _energia_por_metros(self, centros_validos):
+        """1.18.0: reparte la energía clasificada «Por metros producidos».
+
+        Por cada cuenta, $/m = gasto de la cuenta ÷ metros producidos por los
+        centros de sus filas, los dos en los últimos `energia_metros_meses`
+        meses (como la hoja de Mantenimiento: luz ÷ metros totales, gas ÷
+        metros de Acabado). Cada centro carga ese $/m × sus metros del mes,
+        así la tarifa variable de todos sale con el mismo $/m. Devuelve
+        ({centro_id: monto}, [vals de qb.periodo.energia])."""
+        self.ensure_one()
+        filas = self.env['qb.cuenta.clase'].search([
+            ('company_id', '=', self.company_id.id),
+            ('bucket', '=', 'energia'), ('reparto', '=', 'metros')])
+        if not filas:
+            return {}, []
+        meses = int(self.env['qb.parametro'].get_float(
+            'energia_metros_meses', 12)) or 1
+        d0 = self.date_from - relativedelta(months=meses - 1)
+        cuentas = filas.mapped('account_id')
+        gasto_ventana = self._gasto_por_cuenta(cuentas.ids, d0, self.date_to)
+        gasto_mes = self._gasto_por_cuenta(
+            cuentas.ids, self.date_from, self.date_to)
+        u_ventana, u_mes = {}, {}
+        for c in filas.mapped('centro_id'):
+            u_ventana[c.id] = c.produccion_unidades(d0, self.date_to)
+            u_mes[c.id] = c.produccion_unidades(self.date_from, self.date_to)
+        cargo, lineas = {}, []
+        for cuenta in cuentas:
+            mias = filas.filtered(lambda f: f.account_id == cuenta)
+            centros = mias.mapped('centro_id').filtered(
+                lambda c: c.id in centros_validos)
+            metros = sum(u_ventana[c.id] for c in centros)
+            monto = gasto_ventana.get(cuenta.id, 0.0)
+            factor = monto / metros if metros else 0.0
+            for c in mias.mapped('centro_id'):
+                valido = c.id in centros_validos
+                cargado = factor * u_mes[c.id] if valido else 0.0
+                if valido:
+                    cargo[c.id] = cargo.get(c.id, 0.0) + cargado
+                lineas.append({
+                    'periodo_id': self.id, 'account_id': cuenta.id,
+                    'centro_id': c.id, 'meses': meses,
+                    'fecha_desde': d0,
+                    'gasto_mes': gasto_mes.get(cuenta.id, 0.0),
+                    'gasto_ventana': monto,
+                    'metros_ventana': metros,
+                    'factor': factor,
+                    'metros_centro_ventana': u_ventana[c.id],
+                    'metros_mes': u_mes[c.id],
+                    'cargado': cargado,
+                    'excluido': not valido,
+                })
+        return cargo, lineas
 
     def _gasto_sin_clasificar(self, date_from, date_to):
         self.ensure_one()
@@ -277,6 +360,13 @@ class QbPeriodo(models.Model):
                     repartir(monto, 'nomina', 'fijo')
                 else:
                     repartir(monto, llave_horas, destino)
+        # 1b. 1.18.0: energía repartida por metros producidos (luz, gas).
+        cargo, lineas_energia = self._energia_por_metros(
+            {cid for cid in datos if cid in por_unidad})
+        for cid, monto in cargo.items():
+            datos[cid]['variable'] += monto
+        self.energia_ids.unlink()
+        self.env['qb.periodo.energia'].create(lineas_energia)
         # 2. Indirectos → directos con la llave de cada centro.
         for cid, monto in pools_indirectos.items():
             centro = Centro.browse(cid)
@@ -458,6 +548,17 @@ class QbPeriodo(models.Model):
             if t.horas_reales_fuente == 'ninguna':
                 out.append('El centro %s no tiene horas reales ni estándar '
                            'en el mes.' % t.centro_id.code)
+        for e in self.energia_ids.filtered(
+                lambda e: e.gasto_ventana and not e.metros_ventana):
+            out.append('La cuenta %s se reparte por metros y sus centros no '
+                       'produjeron metros en la ventana: su gasto no se '
+                       'carga.' % e.account_id.code)
+            break
+        for e in self.energia_ids.filtered('excluido'):
+            out.append('El centro %s está en el reparto por metros de la '
+                       'cuenta %s pero no es directo por unidad producida: '
+                       'no carga energía.' % (e.centro_id.code,
+                                              e.account_id.code))
         mal = self.env['qb.cuenta.clase'].cuentas_mal_repartidas(
             self.company_id)
         if mal:
@@ -692,3 +793,77 @@ class QbTarifa(models.Model):
             rec.utilizacion_pct = (100.0 * rec.horas_reales
                                    / rec.horas_normales
                                    if rec.horas_normales else 0.0)
+
+
+class QbPeriodoEnergia(models.Model):
+    """1.18.0: la fuente de la energía por metro, una fila por cuenta y
+    centro: de qué gasto y de qué metros sale el $/m que carga el centro."""
+    _name = 'qb.periodo.energia'
+    _description = 'Energía por metro del período'
+    _order = 'periodo_id desc, account_id, centro_id'
+    _rec_name = 'account_id'
+
+    periodo_id = fields.Many2one('qb.periodo', required=True,
+                                 ondelete='cascade', index=True)
+    period = fields.Date(related='periodo_id.period', store=True)
+    company_id = fields.Many2one(related='periodo_id.company_id', store=True)
+    account_id = fields.Many2one('account.account', string='Cuenta',
+                                 required=True)
+    centro_id = fields.Many2one('qb.centro', string='Centro', required=True)
+    meses = fields.Integer(string='Meses del $/m')
+    fecha_desde = fields.Date(string='Desde',
+                              help='Primer día de la ventana del $/m.')
+    gasto_mes = fields.Float(
+        string='Gasto del mes', digits=(16, 2), aggregator='max',
+        help='Saldo de la cuenta en el mes del período (referencia).')
+    gasto_ventana = fields.Float(
+        string='Gasto de la ventana', digits=(16, 2), aggregator='max',
+        help='Saldo de la cuenta en los meses de la ventana.')
+    metros_ventana = fields.Float(
+        string='Metros de la ventana', digits=(16, 0), aggregator='max',
+        help='Metros producidos en la ventana por todos los centros de la '
+             'cuenta (los tipos de operación de cada centro).')
+    factor = fields.Float(
+        string='$/m', digits=(16, 4), aggregator='avg',
+        help='Gasto de la ventana ÷ metros de la ventana.')
+    metros_centro_ventana = fields.Float(
+        string='Metros del centro (ventana)', digits=(16, 0))
+    metros_mes = fields.Float(string='Metros del centro (mes)',
+                              digits=(16, 0))
+    cargado = fields.Float(
+        string='Cargado al centro', digits=(16, 2),
+        help='$/m × metros del centro en el mes: entra al pool variable.')
+    excluido = fields.Boolean(
+        help='El centro no es directo por unidad producida (o cobra la '
+             'tarifa de otro): no carga esta energía.')
+
+    def action_ver_apuntes(self):
+        """Los apuntes contables de la cuenta en la ventana."""
+        self.ensure_one()
+        return {
+            'type': 'ir.actions.act_window',
+            'name': '%s · %s' % (self.account_id.display_name, self.period),
+            'res_model': 'account.move.line',
+            'view_mode': 'list,form',
+            'domain': [('account_id', '=', self.account_id.id),
+                       ('company_id', '=', self.company_id.id),
+                       ('parent_state', '=', 'posted'),
+                       ('date', '>=', self.fecha_desde),
+                       ('date', '<', self.periodo_id.date_to)],
+        }
+
+    def action_ver_produccion(self):
+        """Las órdenes de fabricación cuyos metros cuentan en la ventana."""
+        self.ensure_one()
+        return {
+            'type': 'ir.actions.act_window',
+            'name': 'Producción de %s' % self.centro_id.name,
+            'res_model': 'mrp.production',
+            'view_mode': 'list,form',
+            'domain': [('state', '=', 'done'),
+                       ('company_id', '=', self.company_id.id),
+                       ('picking_type_id', 'in',
+                        self.centro_id.unidad_tipo_ids.ids),
+                       ('date_finished', '>=', self.fecha_desde),
+                       ('date_finished', '<', self.periodo_id.date_to)],
+        }

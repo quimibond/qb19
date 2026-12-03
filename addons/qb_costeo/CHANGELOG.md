@@ -3,6 +3,35 @@
 Una sección por versión del manifest, la más nueva arriba. El PR que sube
 `version` en `__manifest__.py` agrega aquí su entrada.
 
+## 19.0.1.18.0 — 2026-12-03
+
+**Cambiado**
+- **La energía se reparte por metro producido**, como la hoja «Resultados de
+  Mantenimiento» (Jose, revisando la COT-2026-0050). Antes cada cuenta iba
+  100 % a un centro: la luz (504.01.0002) a Tejido Circular por hora, el gas
+  (504.01.0003) a Acabado y el agua (504.01.0004) a Tintorería por kg; a
+  Entretelas no le tocaba energía. Nuevo «Reparto» en la clasificación de
+  cuentas: «Por metros producidos» divide el gasto de la cuenta entre los
+  metros de los centros de sus filas y cada centro carga el mismo $/m × sus
+  metros del mes. El $/m usa los últimos `energia_metros_meses` (12) meses,
+  porque el agua se factura bimestral y el gas a saltos.
+- La migración deja (solo si la cuenta seguía como se importó): luz entre
+  Acabado y Entretelas, gas solo Acabado y agua solo Acabado (la entretela es
+  proceso seco; decisión de Jose, 2026-12-03).
+  Enero–octubre 2026 en el mayor y las órdenes de Odoo: luz 1,305,905 ÷
+  11,710,191 m = 0.112 $/m, gas 6,813,922 ÷ 9,382,465 m de Acabado = 0.726
+  $/m, agua 1,641,968 ÷ 9,382,465 m = 0.175 $/m. La hoja de Mantenimiento da
+  0.13, 0.65 y 0.16: usa sus recibos (luz 1.65 M, gas 6.54 M, agua 1.92 M) y
+  sus metros (Acabado 10.24 M).
+
+**Agregado**
+- **Energía por metro** (Costos → Energía por metro y pestaña del período):
+  por cuenta y centro, gasto y metros de la ventana, $/m, metros del mes y lo
+  cargado, con botones a los apuntes contables y a las órdenes de
+  fabricación de donde salen.
+- El período no cierra si una cuenta por metros tiene gasto y sus centros no
+  produjeron metros, o si un centro del reparto no absorbe por unidad.
+
 ## 19.0.1.17.1 — 2026-11-23
 
 **Corregido**

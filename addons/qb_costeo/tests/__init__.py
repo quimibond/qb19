@@ -8,3 +8,4 @@ from . import test_rentabilidad
 from . import test_flujo_kg
 from . import test_capa
 from . import test_unidad
+from . import test_energia
