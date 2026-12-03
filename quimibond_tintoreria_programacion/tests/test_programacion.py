@@ -477,7 +477,7 @@ class TestProgramacionTintoreria(TransactionCase):
         with self.assertRaisesRegex(UserError, 'Falta surtir el crudo'):
             mo._tintoreria_rollos_crudo()
 
-    def _requisicion_con_rollos(self, kgs, demanda, tejido=True, prefijo='HRC', sequence_code='REQ-MP'):
+    def _requisicion_con_rollos(self, kgs, demanda, tejido=True, prefijo='HRC', sequence_code='REQ-MP', manual=False):
         """Requisición interna (tipo con código de secuencia ``sequence_code``) de un producto por lote, con un rollo por
         cada kg de ``kgs`` en la ubicación de origen. Devuelve (movimiento, producto, origen)."""
         almacen = self.env['stock.warehouse'].search([], limit=1)
@@ -493,7 +493,8 @@ class TestProgramacionTintoreria(TransactionCase):
             'name': 'Ubic 2 %s' % prefijo, 'usage': 'internal', 'location_id': almacen.lot_stock_id.id})
         tipo = self.env['stock.picking.type'].create({
             'name': 'Requisición prueba %s' % prefijo, 'code': 'internal', 'sequence_code': sequence_code,
-            'warehouse_id': almacen.id, 'default_location_src_id': origen.id, 'default_location_dest_id': destino.id})
+            'warehouse_id': almacen.id, 'default_location_src_id': origen.id, 'default_location_dest_id': destino.id,
+            'reservation_method': 'manual' if manual else 'at_confirm'})
         for numero, kg in enumerate(kgs, 1):
             lote = self.env['stock.lot'].create({
                 'name': '%s-%04d' % (prefijo, numero), 'product_id': producto.id, 'company_id': self.env.company.id})
@@ -504,7 +505,8 @@ class TestProgramacionTintoreria(TransactionCase):
                 'product_id': producto.id, 'product_uom_qty': demanda, 'product_uom': self.kg.id,
                 'location_id': origen.id, 'location_dest_id': destino.id})]})
         picking.action_confirm()
-        picking.action_assign()
+        if not manual:
+            picking.action_assign()
         return picking.move_ids, producto, origen
 
     def test_requisicion_de_crudo_completa_el_rollo_cortado(self):
@@ -516,6 +518,24 @@ class TestProgramacionTintoreria(TransactionCase):
         self.assertTrue(movimiento.picking_id.message_ids.filtered(lambda m: 'Rollos completados' in (m.body or '')))
         movimiento._action_assign()  # idempotente
         self.assertEqual(sorted(movimiento.move_line_ids.mapped('quantity')), [40.0, 40.0, 45.0])
+
+    def test_requisicion_manual_completa_el_rollo_al_validar(self):
+        """1.10.6: el tipo reserva en manual y Almacén agrega los rollos a mano: Odoo propone para el último solo lo que falta
+        de la demanda (20 de 45 kg). Al validar se completa a rollo entero y no queda saldo."""
+        movimiento, producto, origen = self._requisicion_con_rollos(
+            [40.0, 40.0, 45.0], 100.0, prefijo='HRM', manual=True)
+        self.assertFalse(movimiento.move_line_ids)
+        for numero, kg in enumerate((40.0, 40.0, 20.0), 1):
+            lote = self.env['stock.lot'].search([('name', '=', 'HRM-%04d' % numero), ('product_id', '=', producto.id)])
+            self.env['stock.move.line'].create({
+                'move_id': movimiento.id, 'product_id': producto.id, 'lot_id': lote.id, 'quantity': kg,
+                'product_uom_id': self.kg.id, 'location_id': origen.id,
+                'location_dest_id': movimiento.location_dest_id.id, 'picked': True})
+        self.assertEqual(sum(movimiento.move_line_ids.mapped('quantity')), 100.0)
+        movimiento.picking_id.with_context(skip_backorder=True, skip_sms=True).button_validate()
+        self.assertEqual(movimiento.picking_id.state, 'done')
+        self.assertEqual(sorted(movimiento.move_line_ids.mapped('quantity')), [40.0, 40.0, 45.0])
+        self.assertEqual(self.env['stock.quant']._get_available_quantity(producto, origen), 0.0)
 
     def test_requisicion_de_crudo_con_rollos_completos_no_cambia(self):
         """1.10.5: si la demanda ya es de rollos completos, no se toma nada de más."""
