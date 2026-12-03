@@ -9,12 +9,43 @@ El diseño y la evidencia de cada decisión están en
 
 | Pestaña | Contenido |
 |---|---|
-| Encabezado | Número (`26 16 3774 6000206`, validado: año, aduana, patente, consecutivo), clave (A1, V1, V5, R1), aduana y patente (salen del número), proveedor o cliente, agencia, referencia de la agencia, fechas de cada etapa. |
+| Encabezado | Folio del expediente (`PED00001`, consecutivo como el `PV` de ventas; desde 1.4.0, antes el nombre era el número), número (`26 16 3774 6000206`, puede capturarse al final; validado: año, aduana, patente, consecutivo), clave (A1, V1, V5, R1), aduana y patente (salen del número), proveedor o cliente, agencia, referencia de la agencia, fechas de cada etapa. |
 | Documentos | Checklist según la operación: importación, exportación o virtual. Cada documento se cumple con su archivo o con «No aplica» (en uno obligatorio, con el motivo en «Folio / nota»). Los que vencen (carta encomienda, certificados de origen; columna «Tiene vigencia» en Configuración) piden «Vigente hasta» y no cuentan si vencieron antes del pago del pedimento. |
 | Ligado a | Compras, ventas, recepciones o entregas, facturas de la mercancía y facturas de la agencia (muchos a muchos). |
 | Contribuciones y partidas | Valor comercial y en aduana, tipo de cambio; DTA, IGI, IVA, PRV, IVA/PRV y multas; partidas con fracción arancelaria y tasa de IGI. |
 | Cuenta de gastos y garantías | Total de la cuenta de gastos, anticipo y saldo (negativo = a favor de Quimibond, como en el Excel); garantías navieras, depósitos y cuenta aduanera hasta que se devuelven. |
 | Embarque | Incoterm, BL o guía, booking, contenedores, COVE, DODA y Entry. |
+
+## Tipo de operación (desde 1.4.0)
+
+Cada expediente tiene un **tipo de operación** que quita del checklist lo que no se pide
+(Configuración → Tipos de operación, editable):
+
+| Tipo | No se piden |
+|---|---|
+| Compra o venta comercial | (checklist completo) |
+| Mensajería / paquetería (DHL, UPS, FedEx) | Carta encomienda, Carta 3.1.8 |
+| Muestras sin valor comercial | Carta encomienda, Carta 3.1.8 |
+
+Cambiar el tipo rehace el checklist: quita los documentos vacíos que ya no aplican (los que
+tienen archivo se quedan) y repone los que vuelven a aplicar.
+
+**Pedimento de importación del cliente.** En la venta virtual (V1) hay dos pedimentos: nuestra
+exportación y la importación del cliente. El documento «Pedimento de importación del cliente
+(virtual)» se pide solo en exportaciones virtuales a clientes con la casilla **Nos manda su
+pedimento de importación** (contacto → Ventas y compras, debajo de «Venta con pedimento
+virtual»): Lear y FXI sí, Shawmut no. Su número va en «Pedimento de importación del cliente» y,
+al cargar el expediente, el archivo que trae ese número cae en su documento y no en el
+«Pedimento pagado».
+
+## Requerimientos de la autoridad (desde 1.4.0)
+
+Cuando la Secretaría de Economía, la aduana o el SAT rechaza la operación o pide documentos, se
+registra en la pestaña **Requerimientos** del expediente: autoridad, fecha, motivo, documentos que
+piden, fecha límite, responsable, oficio, respuesta y estado (Abierto, Contestado, Resuelto,
+Rechazo definitivo). Con fecha límite deja una actividad al responsable que vence ese día. El
+expediente muestra un aviso y **no se cierra** con requerimientos abiertos o contestados sin
+resolver. Reporte: Pedimentos → Reportes → Requerimientos de la autoridad.
 
 ## Cargar el expediente completo
 
@@ -53,8 +84,9 @@ cuándo fue. Usa `quimibond_intelligence.supabase_url` y `supabase_service_key` 
 
 `Preparación → En tránsito → En aduana → Despachado → Entregado / Cruzado → Cerrado`.
 
+- El expediente nace con su folio (`PED00001`) aunque todavía no haya número: la compra, la recepción y el seguimiento avanzan sin él y se busca por folio, número o referencia de la agencia.
 - **Despachado** exige el número de pedimento.
-- **Cerrado** exige además la fecha de entrega o cruce, todos los documentos obligatorios vigentes a la fecha de pago y la cuenta de gastos (el total o la factura de la agencia).
+- **Cerrado** exige además que no haya requerimientos de la autoridad sin resolver, la fecha de entrega o cruce, todos los documentos obligatorios vigentes a la fecha de pago y la cuenta de gastos (el total o la factura de la agencia).
 - «Días hábiles a cierre» mide el indicador C2-05 (meta: 5).
 
 ## Lo que hace solo

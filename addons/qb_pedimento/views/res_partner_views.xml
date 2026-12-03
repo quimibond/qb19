@@ -7,6 +7,8 @@
         <field name="arch" type="xml">
             <xpath expr="//page[@name='sales_purchases']//group[@name='sale']" position="inside">
                 <field name="qb_pedimento_virtual" groups="qb_pedimento.group_pedimento_user"/>
+                <field name="qb_pedimento_importacion_cliente" groups="qb_pedimento.group_pedimento_user"
+                       invisible="not qb_pedimento_virtual"/>
             </xpath>
         </field>
     </record>

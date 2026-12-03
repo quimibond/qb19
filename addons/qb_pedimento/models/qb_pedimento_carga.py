@@ -54,8 +54,7 @@ class QbPedimentoCarga(models.TransientModel):
 
     def _tipos_aplicables(self):
         self.ensure_one()
-        ped = self.pedimento_id
-        return self.env['qb.pedimento.documento.tipo'].search([])._applies_to(ped.operacion, ped.virtual)
+        return self.pedimento_id._tipos_aplicables()
 
     def _expandir(self):
         """[(nombre, bytes)] de los archivos subidos, con los ZIP abiertos."""
@@ -86,13 +85,20 @@ class QbPedimentoCarga(models.TransientModel):
             raise UserError(_('Suba al menos un archivo.'))
         tipos = self._tipos_aplicables()
         propio = (self.pedimento_id.numero or '')[-7:]
+        del_cliente = (self.pedimento_id.numero_importacion_cliente or '')[-7:]
+        tipo_cliente = tipos.filtered('solo_cliente_importacion')
         lineas = [fields.Command.clear()]
         for nombre, datos in self._expandir():
             if self.expediente_unico:
                 asignados = tipos
             else:
                 asignados = tipos.filtered(lambda t: t._reconoce(nombre))
-            otros = consecutivos_en_nombre(nombre) - {propio}
+            consecutivos = consecutivos_en_nombre(nombre)
+            if del_cliente and del_cliente in consecutivos and tipo_cliente and not self.expediente_unico:
+                # El pedimento de importación del cliente trae su propio número:
+                # va a su documento, no al «Pedimento pagado» del expediente.
+                asignados = tipo_cliente
+            otros = consecutivos - {propio, del_cliente}
             aviso = False
             if propio and otros and propio not in consecutivos_en_nombre(nombre):
                 aviso = _('El nombre trae el pedimento %s, no el de este expediente.', ', '.join(sorted(otros)))

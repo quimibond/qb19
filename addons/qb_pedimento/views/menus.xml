@@ -14,6 +14,8 @@
               sequence="10" action="action_qb_pedimento_partida"/>
     <menuitem id="menu_qb_facturas_sin_pedimento" name="Facturas sin pedimento" parent="menu_qb_pedimento_reportes"
               sequence="20" action="action_qb_facturas_sin_pedimento"/>
+    <menuitem id="menu_qb_pedimento_requerimiento" name="Requerimientos de la autoridad"
+              parent="menu_qb_pedimento_reportes" sequence="30" action="action_qb_pedimento_requerimiento"/>
 
     <menuitem id="menu_qb_pedimento_config" name="Configuración" parent="menu_qb_pedimento_root" sequence="90"
               groups="qb_pedimento.group_pedimento_manager"/>
@@ -25,4 +27,6 @@
               action="action_qb_pedimento_aduana"/>
     <menuitem id="menu_qb_pedimento_documento_tipo" name="Documentos del expediente"
               parent="menu_qb_pedimento_config" sequence="30" action="action_qb_pedimento_documento_tipo"/>
+    <menuitem id="menu_qb_pedimento_modalidad" name="Tipos de operación"
+              parent="menu_qb_pedimento_config" sequence="40" action="action_qb_pedimento_modalidad"/>
 </odoo>
