@@ -198,9 +198,11 @@ class MrpRolloFinal(models.Model):
 
     @api.model
     def _ingreso_liberacion(self):
-        """3.30.0: ¿los rollos clasificados entran a Liberación? (interruptor de Ajustes; sí por defecto)."""
+        """3.30.0: ¿los rollos clasificados entran a Liberación? (interruptor de Ajustes). 3.33.0 (Dirección, 2026-12-03):
+        se retira Liberación, así que por defecto no; la tela entra a la Ubic. 10 y Almacén la pasa a su calidad con el
+        traslado ENTRADA PRODUCTO TERMINADO."""
         valor = self.env['ir.config_parameter'].sudo().get_param(PARAM_INGRESO_LIBERACION)
-        return (valor if valor is not None else '1').strip() not in ('0', 'False', 'false', '')
+        return (valor if valor not in (None, False) else '0').strip() not in ('0', 'False', 'false', '')
 
     @api.model
     def _ubicacion_liberacion(self):

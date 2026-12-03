@@ -18,6 +18,8 @@ from odoo.tests import tagged
 from odoo.tests.common import TransactionCase
 from odoo.tools import mute_logger
 
+from odoo.addons.quimibond_rollos_bitacora.models.mrp_production import TIPOS_TRASLADO
+
 
 @tagged('post_install', '-at_install', 'quimibond_rollos_bitacora')
 class TestInspeccionEstacion(TransactionCase):
@@ -90,6 +92,28 @@ class TestInspeccionEstacion(TransactionCase):
                 lambda o: o.state not in ('done', 'cancel') and o._insp_orden_m_en_empaque()):
             self._empaque_confirma_todos(orden_m)
             orden_m.button_mark_done()
+        # 3.33.0: los traslados DESPERDICIOS ACABADO y ENTRADA PRODUCTO TERMINADO quedan abiertos para Almacén. Con el
+        # parámetro en «1» (el de estas pruebas) Almacén lee y valida enseguida, para medir existencias en 14 a 17.
+        if (self.env['ir.config_parameter'].sudo().get_param('quimibond_rollos_bitacora.validar_traspasos_calidad')
+                or '').strip() == '1':
+            self._almacen_valida(orden_kg, orden_kg.rollo_final_kg_ids.production_m_id)
+
+    def _almacen_auto(self, *ordenes):
+        """Con el parámetro de estas pruebas en «1», Almacén lee y valida enseguida."""
+        if (self.env['ir.config_parameter'].sudo().get_param('quimibond_rollos_bitacora.validar_traspasos_calidad')
+                or '').strip() == '1':
+            self._almacen_valida(*ordenes)
+
+    def _almacen_valida(self, *ordenes):
+        """3.33.0: Almacén lee todas las etiquetas y valida los traslados abiertos de las órdenes."""
+        nombres = [o.name for orden in ordenes for o in orden if o]
+        traslados = self.env['stock.picking'].search([
+            ('origin', 'in', nombres), ('picking_type_id.sequence_code', 'in', [c for _n, c in TIPOS_TRASLADO.values()]),
+            ('state', 'not in', ('done', 'cancel'))])
+        for traslado in traslados:
+            traslado.move_line_ids.filtered('quantity').write({'picked': True})
+            traslado.with_context(skip_backorder=True, skip_sanity_check=True, skip_immediate=True).button_validate()
+        return traslados
 
     def _bano(self, rollos_kg=(50.0,), en_kg=False, con_crudo=True):
         """Orden en metros (2,000 m) y la orden en kg que la abastece, ligadas como el MTO, con rollos pesados en Rama."""
@@ -1356,6 +1380,7 @@ class TestInspeccionEstacion(TransactionCase):
             orden_m.button_mark_done()
         self._clasificar_en_empaque(orden_m, final)
         orden_m.button_mark_done()
+        self._almacen_auto(orden_m)
         self.assertEqual(orden_m.state, 'done')
         self.assertEqual(final.estado, 'registrado')
         self.assertAlmostEqual(orden_m.qty_produced, 585.0)
@@ -1371,6 +1396,7 @@ class TestInspeccionEstacion(TransactionCase):
         orden_kg.button_mark_done()
         final.write({'clasificacion_final': 'FE', 'metros_final': 580.0, 'estado': 'clasificado'})
         orden_m.button_mark_done()
+        self._almacen_auto(orden_m)
         self.assertEqual((orden_m.state, final.estado), ('done', 'registrado'))
         self.assertAlmostEqual(self._cantidad(self.prod_m, self.ubic['FE'], final.name), 580.0)
         self.assertAlmostEqual(self._cantidad(self.prod_m, self.ubic['PQ']), 0.0)
@@ -1386,6 +1412,7 @@ class TestInspeccionEstacion(TransactionCase):
         self.assertNotEqual(orden_m.state, 'cancel', "Con Empaque activo la orden en metros espera la clasificación")
         final.write({'clasificacion_final': 'PQ', 'metros_final': 200.0, 'estado': 'clasificado'})
         orden_m.button_mark_done()
+        self._almacen_auto(orden_m)
         self.assertEqual(orden_m.state, 'done')
         self.assertAlmostEqual(self._cantidad(self.prod_m, self.ubic['PQ'], final.name), 200.0)
 
@@ -1414,6 +1441,7 @@ class TestInspeccionEstacion(TransactionCase):
                        'estado': 'clasificado'})
         self._empaque_confirma_todos(orden_m)
         orden_m.button_mark_done()
+        self._almacen_auto(orden_m)
         self.assertAlmostEqual(self._cantidad(self.prod_m, self.ubic['SEGUNDA'], segunda.name), 120.0)
         self.assertAlmostEqual(segunda.kg_registro, 11.5)
 
@@ -1464,6 +1492,7 @@ class TestInspeccionEstacion(TransactionCase):
         self.assertEqual(final.zpl_etiqueta.count('^BCN'), 1)  # 3.25.0: un solo código de barras
         self.assertIn('Indicación de Calidad', ' '.join(orden_m.message_ids.mapped('body')))
         orden_m.button_mark_done()
+        self._almacen_auto(orden_m)
         self.assertAlmostEqual(self._cantidad(self.prod_m, self.ubic['FE'], final.name), 580.0)
 
     def test_62_peso_de_empaque_opcional_con_la_tara_compartida(self):
@@ -1538,7 +1567,7 @@ class TestInspeccionEstacion(TransactionCase):
         return {'type': 'ir.actions.report'}
 
     def test_65_desperdicio_de_empaque_se_suma_al_de_inspeccion(self):
-        """A3.3b: el peso de Empaque se suma al saldo Desperdicio de los rollos que Inspección clasificó como tal."""
+        """3.33.0: el peso de Empaque de una orden anterior se ignora; solo cuenta el desperdicio de Inspección."""
         orden_m, orden_kg, wo, rollos = self._bano((40.0,))
         self._inspeccionar(orden_kg, wo, rollos, 30.6, 320.0, 'PQ', termina=False)
         self._inspeccionar(orden_kg, wo, rollos, 9.0, 40.0, 'DESP')
@@ -1550,17 +1579,18 @@ class TestInspeccionEstacion(TransactionCase):
         self.assertEqual(orden_m.state, 'done')
         desp_rollo = orden_kg.rollo_final_kg_ids.filtered(lambda r: r.clasificacion == 'DESP')
         self.assertAlmostEqual(self._cantidad(self.saldo_d, self.ubic['DESP'], desp_rollo.name), 7.5)
-        self.assertAlmostEqual(self._cantidad(self.saldo_d, self.ubic['DESP']), 7.5 + 2.5,
-                               msg="Rollo de Desperdicio más lo pesado en Empaque, en el mismo producto y ubicación")
+        self.assertAlmostEqual(self._cantidad(self.saldo_d, self.ubic['DESP']), 7.5,
+                               msg="3.33.0: lo que traiga una orden vieja de Empaque ya no se suma al desperdicio")
 
     def test_66_desperdicio_de_empaque_sin_rollos_de_desperdicio(self):
-        """A3.3b: aunque Inspección no clasifique Desperdicio, lo que Empaque pesa sale como Saldo Desperdicio."""
+        """3.33.0: lo que traiga una orden vieja de Empaque ya no genera Saldo Desperdicio."""
         orden_m, orden_kg, final = self._bano_en_empaque()
         self._pesar_desperdicio_empaque(orden_m, 3.0)
         self._clasificar_en_empaque(orden_m, final)
         orden_m.button_mark_done()
+        self._almacen_auto(orden_m)
         self.assertEqual(orden_m.state, 'done')
-        self.assertAlmostEqual(self._cantidad(self.saldo_d, self.ubic['DESP']), 3.0)
+        self.assertAlmostEqual(self._cantidad(self.saldo_d, self.ubic['DESP']), 0.0)
         self.assertAlmostEqual(self._cantidad(self.prod_m, self.ubic['PQ'], final.name), 585.0)
 
     def test_67_desperdicio_de_empaque_con_un_bano_de_puros_saldos(self):
@@ -1572,7 +1602,7 @@ class TestInspeccionEstacion(TransactionCase):
         self._empaque_confirma_todos(orden_m)
         orden_m.button_mark_done()
         self.assertEqual(orden_m.state, 'cancel')
-        self.assertAlmostEqual(self._cantidad(self.saldo_d, self.ubic['DESP']), 19.0)
+        self.assertAlmostEqual(self._cantidad(self.saldo_d, self.ubic['DESP']), 17.0)
 
     def test_68_empaque_ya_no_pesa_desperdicio(self):
         """3.29.0 (junta del piloto): se retiró el pesaje de desperdicio de Empaque (botón y ventana)."""
@@ -1625,6 +1655,7 @@ class TestInspeccionEstacion(TransactionCase):
         self._clasificar_en_empaque(orden_m, final)
         self.assertEqual(final.estado, 'clasificado')
         orden_m.button_mark_done()
+        self._almacen_auto(orden_m)
         self.assertEqual(orden_m.state, 'done')
         self.assertEqual(wo_c.state, 'done')
         self.assertEqual(final.estado, 'registrado')
@@ -1648,6 +1679,7 @@ class TestInspeccionEstacion(TransactionCase):
         self.assertEqual(final.estado, 'inspeccionado', "3.16.0: la orden nueva espera a Empaque")
         self._empaque_confirma_todos(nueva)
         nueva.button_mark_done()
+        self._almacen_auto(nueva)
         self.assertEqual(nueva.state, 'done')
         self.assertEqual(final.estado, 'registrado')
         self.assertAlmostEqual(self._cantidad(self.prod_m, self.ubic['PQ'], final.name), 585.0)
@@ -1690,6 +1722,7 @@ class TestInspeccionEstacion(TransactionCase):
         self.assertEqual(orden_kg.state, 'done')
         self._empaque_confirma_todos(orden_m)
         orden_m.button_mark_done()
+        self._almacen_auto(orden_m)
         self.assertEqual(orden_m.state, 'done', "La Segunda es tela en metros: la orden en metros no se cancela")
         segunda = orden_kg.rollo_final_kg_ids.filtered(lambda r: r.clasificacion == 'SEGUNDA')
         self.assertEqual(segunda.product_id, self.prod_m)
@@ -1706,6 +1739,7 @@ class TestInspeccionEstacion(TransactionCase):
         final = orden_kg.rollo_final_kg_ids
         final.write({'clasificacion_final': 'SEGUNDA', 'metros_final': 580.0, 'estado': 'clasificado'})
         orden_m.button_mark_done()
+        self._almacen_auto(orden_m)
         self.assertEqual(orden_m.state, 'done')
         self.assertAlmostEqual(self._cantidad(self.prod_m, self.ubic['SEGUNDA'], final.name), 580.0)
         self.assertFalse(self._cantidad(self.prod_m, self.ubic['PQ']))
@@ -1776,6 +1810,7 @@ class TestInspeccionEstacion(TransactionCase):
         self._empaque_confirma_todos(orden_m)
         self._pesar_desperdicio_empaque(orden_m, 2.5)
         orden_m.button_mark_done()
+        self._almacen_auto(orden_m)
         self.assertEqual(orden_m.state, 'done')
         consumo = orden_m.move_raw_ids.filtered(lambda m: m.product_id == self.prod_kg).move_line_ids
         self.assertEqual(sorted(consumo.mapped('lot_id.name')), sorted([pq.name, desp.name]))
@@ -1783,11 +1818,12 @@ class TestInspeccionEstacion(TransactionCase):
         # La tela y el desperdicio quedaron en su calidad y la 10 sin saldo de lo producido.
         self.assertAlmostEqual(self._cantidad(self.prod_m, self.ubic['PQ'], pq.name), 320.0)
         self.assertFalse(self._cantidad(self.prod_m, salida))
-        self.assertAlmostEqual(self._cantidad(self.saldo_d, self.ubic['DESP']), desp.kg_neto + 2.5)
+        self.assertAlmostEqual(self._cantidad(self.saldo_d, self.ubic['DESP']), desp.kg_neto)  # 3.33.0: el peso de Empaque se ignora
         self.assertFalse(self._cantidad(self.saldo_d, salida))
         traspasos = self.env['stock.picking'].search([('origin', 'ilike', orden_m.name), ('state', '=', 'done')])
-        self.assertEqual(sorted(traspasos.mapped('location_dest_id').ids), sorted([self.ubic['PQ'].id, self.ubic['DESP'].id]))
-        self.assertEqual(set(traspasos.mapped('location_id').ids), {salida.id})
+        # 3.33.0: el destino va por línea (la cabecera es Stock) y el desperdicio sale del traslado de la orden en kg
+        self.assertEqual(set(traspasos.move_line_ids.location_dest_id.ids), {self.ubic['PQ'].id})
+        self.assertEqual(set(traspasos.move_line_ids.location_id.ids), {salida.id})
         self.assertEqual(set(traspasos.picking_type_id.mapped('code')), {'internal'})
 
     def test_77b_saldos_pasan_por_la_10_y_a_su_ubicacion(self):
@@ -1832,7 +1868,7 @@ class TestInspeccionEstacion(TransactionCase):
         self.assertEqual(traspaso.state, 'assigned', "Sin validar: Almacén la valida al recibir")
         self.assertFalse(self._cantidad(producto, self.ubic['DESP']))
         self.assertAlmostEqual(self._cantidad(producto, salida), 1.2)
-        traspaso.with_context(skip_backorder=True, skip_sanity_check=True, skip_immediate=True).button_validate()
+        self._almacen_valida(orden_kg)  # 3.33.0: Almacén lee las etiquetas y valida
         self.assertEqual(traspaso.state, 'done')
         self.assertAlmostEqual(self._cantidad(producto, self.ubic['DESP']), 1.2)
         self.assertFalse(self._cantidad(producto, salida))
@@ -1999,8 +2035,7 @@ class TestInspeccionEstacion(TransactionCase):
         self.assertEqual(set(traspasos.mapped('state')), {'assigned'}, "Sin validar: las valida Almacén")
         self.assertFalse(self._cantidad(self.prod_m, self.ubic['PQ']))
         self.assertAlmostEqual(self._cantidad(self.prod_m, salida), 460.0)
-        for traspaso in traspasos:
-            traspaso.with_context(skip_backorder=True, skip_sanity_check=True, skip_immediate=True).button_validate()
+        self._almacen_valida(orden_m)
         self.assertEqual(set(traspasos.mapped('state')), {'done'})
         self.assertAlmostEqual(self._cantidad(self.prod_m, self.ubic['PQ']), 460.0)
         self.assertFalse(self._cantidad(self.prod_m, salida))
@@ -2136,8 +2171,7 @@ class TestInspeccionEstacion(TransactionCase):
         # Al cerrar el baño, el desperdicio de tramos entra como DESPERDICIO TEJIDO (kg) a la 17.
         self.env['ir.config_parameter'].sudo().set_param('quimibond_rollos_bitacora.validar_traspasos_calidad', False)
         self._cerrar_bano(orden_kg)
-        self.env['stock.picking'].search([('origin', 'ilike', orden_m.name), ('state', '=', 'assigned')]).with_context(
-            skip_backorder=True, skip_sanity_check=True, skip_immediate=True).button_validate()
+        self._almacen_valida(orden_m, orden_kg)
         self.assertEqual(orden_kg.state, 'done')
         self.assertAlmostEqual(self._cantidad(desp, self.ubic['DESP']), 2.0)
 
@@ -2246,6 +2280,7 @@ class TestInspeccionEstacion(TransactionCase):
             self._clasificar_en_empaque_sin_lab(orden_m, r2)
         self._clasificar_en_empaque_sin_lab(orden_m, r1)
         orden_m.button_mark_done()
+        self._almacen_auto(orden_m)
         self.assertEqual(orden_m.state, 'done')
         self.assertEqual((r1.estado, r2.estado), ('registrado', 'inspeccionado'))
         self.assertAlmostEqual(self._cantidad(self.prod_m, self.ubic['PQ'], r1.lot_id.name), 585.0)
@@ -2260,6 +2295,7 @@ class TestInspeccionEstacion(TransactionCase):
         self.assertTrue(parcial.liberada_lab)
         self._clasificar_en_empaque_sin_lab(parcial, r2)
         parcial.button_mark_done()
+        self._almacen_auto(parcial)
         self.assertEqual((parcial.state, r2.estado), ('done', 'registrado'))
         self.assertAlmostEqual(self._cantidad(self.prod_m, self.ubic['PQ'], r2.lot_id.name), 470.0)
 
@@ -2473,7 +2509,7 @@ class TestInspeccionEstacion(TransactionCase):
         traspasos = self.env['stock.picking'].search([
             ('origin', 'ilike', orden_kg.name), ('location_dest_id', '=', self.ubic['DESP'].id)])
         self.assertTrue(traspasos, 'Los dos desperdicios van a la 17 en una transferencia')
-        traspasos.with_context(skip_backorder=True, skip_sanity_check=True, skip_immediate=True).button_validate()
+        self._almacen_valida(orden_kg)
         for producto, kg in ((tejido, 2.25), (orillas, 2.0)):
             self.assertAlmostEqual(self._cantidad(producto, self.ubic['DESP']), kg, msg=producto.default_code)
 
@@ -2537,3 +2573,194 @@ class TestInspeccionEstacion(TransactionCase):
         self.assertEqual(finales.clasificacion_final, 'PQ')
         self.assertAlmostEqual(finales.kg_registro, finales.kg_neto)
         self.assertAlmostEqual(finales.metros_registro, 585.0)
+
+    # ------------------------------------------------------------------ 3.33.0: traslados abiertos para Almacén
+    def _traslados_de(self, orden, clave):
+        return self.env['stock.picking'].search([
+            ('origin', '=', orden.name), ('picking_type_id.sequence_code', '=', TIPOS_TRASLADO[clave][1])])
+
+    def _leer(self, traslado, codigo):
+        """Almacén lee una etiqueta: el escáner escribe el código en «Escanear código»."""
+        traslado.barcode_scan_batch = codigo
+        return traslado._onchange_barcode_scan_batch()
+
+    def test_91_los_desperdicios_del_bano_salen_en_un_traslado_abierto_que_almacen_lee(self):
+        """3.33.0 (Dirección, 2026-12-03): al cerrar la orden en kg, DESPERDICIO TEJIDO (lote del mes de Rama y un lote por
+        rollo de Juntar Tramos) y DESPERDICIO ORILLAS (una bolsa por lote) salen en UN traslado DESPERDICIOS ACABADO de la
+        Ubic. 10 a la 17, abierto: cada etiqueta se lee y no se valida con etiquetas sin leer. La orden en metros no mueve
+        desperdicio."""
+        self.env['ir.config_parameter'].sudo().set_param('quimibond_rollos_bitacora.validar_traspasos_calidad', False)
+        tejido, orillas = self._desperdicios_de_rama()
+        orden_m, orden_kg, wo, rollos = self._bano((50.0,))
+        wo_rama = orden_kg.workorder_ids.filtered(lambda w: w.name == 'RAMA')
+        self._subproducto_rama(orden_kg, tejido)
+        self._subproducto_rama(orden_kg, orillas)
+        orden_kg._rama_registrar_desperdicio(wo_rama, 1.5, 'Operador', False, tipo='orillas')
+        orden_kg._rama_registrar_desperdicio(wo_rama, 0.5, 'Operador', False, tipo='orillas')
+        orden_kg._rama_registrar_desperdicio(wo_rama, 2.25, 'Operador', False, tipo='tejido')
+        self._registrar_con_tramo(orden_kg, wo, rollos[0], 47.0 + 1.5, 560.0, 10.0)
+        self._juntar_tramos(orden_kg, wo, 2.0, calidad='DESP', con_tara=False, metros=0.0,
+                            defecto_ids=[Command.set(self.defecto.ids)])
+        tramo = orden_kg.rollo_final_kg_ids.filtered('es_tramos')
+        self.assertEqual(tramo.lot_id.name, tramo.name, 'El rollo de tramos es su propio lote (su etiqueta), no el del mes')
+        movimiento = orden_kg.move_finished_ids.filtered(lambda m: m.product_id == tejido)
+        self.assertEqual(len(movimiento.move_line_ids), 2, 'Lote del mes de Rama y el rollo de tramos, por separado')
+        self.assertAlmostEqual(sum(movimiento.move_line_ids.mapped('quantity')), 4.25)
+        self.assertAlmostEqual(movimiento.product_uom_qty, 4.25)
+        self.assertIn(tramo.lot_id.name, tramo._zpl_etiqueta(), 'La etiqueta lleva el lote de la línea')
+        self._cerrar_bano(orden_kg)
+        traslado = self._traslados_de(orden_kg, 'DESP')
+        self.assertEqual(len(traslado), 1, 'Un solo traslado con los dos desperdicios')
+        self.assertEqual(traslado.picking_type_id.name, 'DESPERDICIOS ACABADO')
+        self.assertEqual(traslado.state, 'assigned', 'Abierto y reservado: lo valida Almacén')
+        self.assertEqual((traslado.location_id, traslado.location_dest_id), (orden_kg.location_dest_id, self.ubic['DESP']))
+        self.assertTrue(traslado.show_barcode_scan, 'Con escaneo de rollos habilitado')
+        lotes = traslado.move_line_ids.lot_id
+        self.assertEqual(len(lotes), 4, 'Lote del mes, rollo de tramos y dos bolsas de orillas')
+        self.assertIn(tramo.lot_id, lotes)
+        self.assertEqual(traslado.move_line_ids.location_dest_id, self.ubic['DESP'])
+        self.assertFalse(traslado.move_line_ids.filtered('picked'), 'Sin leer')
+        self.assertFalse(self._traslados_de(orden_m, 'DESP'), 'La orden en metros no mueve desperdicio')
+        with self.assertRaisesRegex(UserError, 'Faltan 4 etiqueta'):
+            traslado.button_validate()
+        for lote in lotes[:3]:
+            self._leer(traslado, lote.name)
+        with self.assertRaisesRegex(UserError, 'Faltan 1 etiqueta'):
+            traslado.button_validate()
+        repetida = self._leer(traslado, lotes[0].name)
+        self.assertEqual(repetida['tag'], 'display_notification', 'Una etiqueta ya leída avisa')
+        ajeno = self.env['stock.lot'].create({
+            'name': 'J99999-12-2026', 'product_id': tejido.id, 'company_id': self.env.company.id})
+        with self.assertRaisesRegex(UserError, 'no pertenece'):
+            self._leer(traslado, ajeno.name)
+        with self.assertRaisesRegex(UserError, 'no encontrado'):
+            self._leer(traslado, 'NO-EXISTE')
+        self._leer(traslado, lotes[3].name)
+        traslado.button_validate()
+        self.assertEqual(traslado.state, 'done')
+        self.assertAlmostEqual(self._cantidad(tejido, self.ubic['DESP']), 4.25)
+        self.assertAlmostEqual(self._cantidad(orillas, self.ubic['DESP']), 2.0)
+        self.assertFalse(self._cantidad(tejido, orden_kg.location_dest_id))
+
+    def test_92_la_tela_terminada_sale_en_un_traslado_de_entrada_con_el_destino_de_cada_rollo(self):
+        """3.33.0: al cerrar la orden en metros, todos los rollos (PQ, FE y Segunda) salen en UN traslado ENTRADA PRODUCTO
+        TERMINADO de la Ubic. 10 a su ubicación (14, 15 o 16, el destino va en la línea). Queda abierto; Almacén lee cada
+        rollo (con la etiqueta preliminar, la final o el lote) y valida."""
+        self.env['ir.config_parameter'].sudo().set_param('quimibond_rollos_bitacora.validar_traspasos_calidad', False)
+        orden_m, orden_kg, wo, rollos = self._bano((50.0, 40.0, 30.0))
+        self._inspeccionar(orden_kg, wo, rollos[0], 50.6, 585.0, 'PQ')
+        self._inspeccionar(orden_kg, wo, rollos[1], 40.6, 470.0, 'FE')
+        self._inspeccionar(orden_kg, wo, rollos[2], 30.6, 350.0, 'SEGUNDA')
+        salida = orden_kg.location_dest_id
+        self._cerrar_bano(orden_kg)
+        self.assertEqual(orden_m.state, 'done')
+        traslado = self._traslados_de(orden_m, 'ENT')
+        self.assertEqual(len(traslado), 1)
+        self.assertEqual(traslado.picking_type_id.name, 'ENTRADA PRODUCTO TERMINADO')
+        self.assertEqual(traslado.state, 'assigned')
+        almacen = orden_m.picking_type_id.warehouse_id
+        self.assertEqual((traslado.location_id, traslado.location_dest_id), (salida, almacen.lot_stock_id))
+        self.assertTrue(traslado.show_barcode_scan)
+        finales = orden_m.rollo_final_m_ids.sorted('secuencia')
+        self.assertEqual(len(traslado.move_ids), 1, 'Un movimiento por producto')
+        self.assertAlmostEqual(traslado.move_ids.product_uom_qty, 585.0 + 470.0 + 350.0)
+        destino_por_lote = {ml.lot_id.name: (ml.location_dest_id, ml.quantity) for ml in traslado.move_line_ids}
+        self.assertEqual(destino_por_lote, {
+            finales[0].name: (self.ubic['PQ'], 585.0), finales[1].name: (self.ubic['FE'], 470.0),
+            finales[2].name: (self.ubic['SEGUNDA'], 350.0)})
+        self.assertFalse(traslado.move_line_ids.filtered('picked'))
+        self.assertFalse(self._traslados_de(orden_m, 'DESP'), 'La orden en metros no genera traslado de desperdicio')
+        self.assertFalse(self.env['stock.picking'].search([
+            ('origin', 'ilike', orden_m.name), ('id', '!=', traslado.id), ('picking_type_code', '=', 'internal')]),
+            'Un solo traslado para todos los rollos')
+        self.assertAlmostEqual(self._cantidad(self.prod_m, salida), 585.0 + 470.0 + 350.0)
+        with self.assertRaisesRegex(UserError, 'Faltan 3 etiqueta'):
+            traslado.button_validate()
+        # Las tres formas de leer un rollo: etiqueta preliminar (lote), etiqueta final (metros-kg-baño-rollo) y el lote tal
+        # cual lo teclea el escáner sin guiones.
+        f0, f1, f2 = finales
+        self._leer(traslado, f0.name)
+        self._leer(traslado, '%.2f-%.2f-%s-%03d' % (f1.metros_registro, f1.kg_registro, f1.name.rsplit('-', 1)[0], f1.secuencia))
+        with self.assertRaisesRegex(UserError, 'Faltan 1 etiqueta'):
+            traslado.button_validate()
+        self._leer(traslado, f2.name.replace('-', '').lower())
+        self.assertTrue(all(traslado.move_line_ids.mapped('picked')))
+        traslado.button_validate()
+        self.assertEqual(traslado.state, 'done')
+        self.assertAlmostEqual(self._cantidad(self.prod_m, self.ubic['PQ'], f0.name), 585.0)
+        self.assertAlmostEqual(self._cantidad(self.prod_m, self.ubic['FE'], f1.name), 470.0)
+        self.assertAlmostEqual(self._cantidad(self.prod_m, self.ubic['SEGUNDA'], f2.name), 350.0)
+        self.assertFalse(self._cantidad(self.prod_m, salida))
+
+    def test_93_la_lectura_agrega_el_rollo_con_su_destino_si_las_lineas_se_limpiaron(self):
+        """3.33.0: si Almacén limpia las líneas del traslado de entrada y lee los rollos desde cero, cada lectura agrega la
+        línea con el destino de su clasificación (PQ → 14, FE → 15, Segunda → 16), la que quedó en el lote al confirmar."""
+        self.env['ir.config_parameter'].sudo().set_param('quimibond_rollos_bitacora.validar_traspasos_calidad', False)
+        orden_m, orden_kg, wo, rollos = self._bano((50.0, 40.0, 30.0))
+        self._inspeccionar(orden_kg, wo, rollos[0], 50.6, 585.0, 'PQ')
+        self._inspeccionar(orden_kg, wo, rollos[1], 40.6, 470.0, 'FE')
+        self._inspeccionar(orden_kg, wo, rollos[2], 30.6, 350.0, 'SEGUNDA')
+        self._cerrar_bano(orden_kg)
+        traslado = self._traslados_de(orden_m, 'ENT')
+        finales = orden_m.rollo_final_m_ids.sorted('secuencia')
+        traslado.action_prepare_for_physical_scan()
+        self.assertFalse(traslado.move_line_ids)
+        with self.assertRaisesRegex(UserError, 'no tiene rollos'):
+            traslado.button_validate()
+        for rollo in finales:
+            self._leer(traslado, rollo.name)
+        self.assertEqual({ml.lot_id.name: ml.location_dest_id for ml in traslado.move_line_ids}, {
+            finales[0].name: self.ubic['PQ'], finales[1].name: self.ubic['FE'], finales[2].name: self.ubic['SEGUNDA']})
+        self.assertTrue(all(traslado.move_line_ids.mapped('picked')))
+        traslado.button_validate()
+        self.assertEqual(traslado.state, 'done')
+        self.assertAlmostEqual(self._cantidad(self.prod_m, self.ubic['SEGUNDA'], finales[2].name), 350.0)
+
+    def test_94_los_tipos_de_operacion_se_crean_una_vez_y_liberacion_ya_no_es_el_valor_por_defecto(self):
+        """3.33.0: los dos tipos de operación son del almacén de la orden y se crean una sola vez; sin el parámetro, la tela
+        ya no entra a Liberación."""
+        orden_m, orden_kg, wo, rollos = self._bano((50.0,))
+        for clave, (nombre, codigo) in TIPOS_TRASLADO.items():
+            tipo = orden_kg._tipo_traslado(clave)
+            self.assertEqual((tipo.name, tipo.sequence_code, tipo.code), (nombre, codigo, 'internal'))
+            self.assertEqual(tipo, orden_kg._tipo_traslado(clave), 'No se duplica')
+            self.assertEqual(tipo.warehouse_id, orden_kg.picking_type_id.warehouse_id)
+        self.assertEqual(orden_kg._tipo_traslado('DESP').default_location_dest_id, self.ubic['DESP'])
+        self.assertEqual(orden_kg._tipo_traslado('ENT').default_location_dest_id,
+                         orden_kg.picking_type_id.warehouse_id.lot_stock_id)
+        self.env['ir.config_parameter'].sudo().search([
+            ('key', '=', 'quimibond_rollos_bitacora.ingreso_liberacion')]).unlink()
+        self.env.registry.clear_cache()
+        self.assertFalse(self.env['mrp.rollo.final']._ingreso_liberacion())
+
+    def test_95_solo_se_leen_rollos_de_la_orden_del_traslado(self):
+        """3.33.0: ni la entrada de producto terminado ni los desperdicios aceptan un rollo de otra orden, ni leído ni
+        agregado a mano en las líneas."""
+        self.env['ir.config_parameter'].sudo().set_param('quimibond_rollos_bitacora.validar_traspasos_calidad', False)
+        orden_m, orden_kg, wo, rollos = self._bano((50.0,))
+        self._inspeccionar(orden_kg, wo, rollos[0], 50.6, 585.0, 'PQ')
+        self._cerrar_bano(orden_kg)
+        otra_m, otra_kg, otro_wo, otros = self._bano((30.0,))
+        self._inspeccionar(otra_kg, otro_wo, otros[0], 30.6, 350.0, 'PQ')
+        self._cerrar_bano(otra_kg)
+        ajeno = otra_m.rollo_final_m_ids.lot_id[:1]
+        propio = orden_m.rollo_final_m_ids.lot_id[:1]
+        traslado = self._traslados_de(orden_m, 'ENT')
+        with self.assertRaisesRegex(UserError, 'no pertenece a la orden'):
+            self._leer(traslado, ajeno.name)
+        self.assertNotIn(ajeno, traslado.move_line_ids.lot_id)
+        self._leer(traslado, propio.name)  # el propio sí
+        # Una línea metida a mano con un rollo de otra orden detiene la validación
+        quant = self.env['stock.quant'].search([('lot_id', '=', ajeno.id), ('quantity', '>', 0)], limit=1)
+        self.env['stock.move.line'].create({
+            'picking_id': traslado.id, 'move_id': traslado.move_ids[:1].id, 'product_id': ajeno.product_id.id,
+            'lot_id': ajeno.id, 'quantity': quant.quantity or 1.0, 'picked': True,
+            'location_id': traslado.location_id.id, 'location_dest_id': self.ubic['PQ'].id})
+        with self.assertRaisesRegex(UserError, 'no son de la orden'):
+            traslado.button_validate()
+        # Desperdicios: el lote de otra orden tampoco entra
+        desp = self._traslados_de(orden_kg, 'DESP')
+        desp_ajeno = self._traslados_de(otra_kg, 'DESP').move_line_ids.lot_id[:1]
+        if desp and desp_ajeno and desp_ajeno not in desp.move_line_ids.lot_id:
+            with self.assertRaisesRegex(UserError, 'no pertenece a la orden|Lote no encontrado'):
+                self._leer(desp, desp_ajeno.name)
