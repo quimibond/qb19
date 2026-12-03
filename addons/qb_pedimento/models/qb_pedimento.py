@@ -70,7 +70,10 @@ class QbPedimento(models.Model):
     _order = 'fecha_pago desc, id desc'
 
     # ── identidad ────────────────────────────────────────────────────
-    name = fields.Char('Expediente', compute='_compute_name', store=True, index=True)
+    name = fields.Char(
+        'Folio', required=True, readonly=True, copy=False, index=True, default=lambda s: _('Nuevo'),
+        help='Folio consecutivo del expediente (PED00001), como el de los pedidos de venta. '
+             'El número de pedimento va aparte y puede capturarse al final.')
     numero = fields.Char(
         'Número de pedimento', tracking=True, copy=False, index=True,
         help='15 dígitos: año (2), aduana (2), patente (4) y consecutivo (7), p.ej. 26 16 3774 6000206. '
@@ -202,19 +205,19 @@ class QbPedimento(models.Model):
     documentos_completos = fields.Boolean(compute='_compute_documentos', store=True)
     notas = fields.Html('Observaciones')
 
+    _rec_names_search = ['name', 'numero', 'referencia_agencia']
+
     _numero_uniq = models.Constraint(
         'unique(company_id, numero)', 'Ya existe un expediente con ese número de pedimento.')
 
     # ── cálculos ─────────────────────────────────────────────────────
-    @api.depends('numero', 'referencia_agencia')
-    def _compute_name(self):
+    @api.depends('name', 'numero', 'referencia_agencia')
+    def _compute_display_name(self):
+        """Folio y, al lado, lo que identifica la operación: el número o,
+        mientras no llega, la referencia de la agencia."""
         for rec in self:
-            if rec.numero:
-                rec.name = rec.numero
-            elif rec.referencia_agencia:
-                rec.name = _('Ref. %s', rec.referencia_agencia)
-            else:
-                rec.name = _('Nuevo')
+            extra = rec.numero or (rec.referencia_agencia and _('Ref. %s', rec.referencia_agencia))
+            rec.display_name = '%s · %s' % (rec.name, extra) if extra else rec.name
 
     @api.depends('numero')
     def _compute_patente(self):
@@ -292,6 +295,11 @@ class QbPedimento(models.Model):
     # ── alta y escritura ─────────────────────────────────────────────
     @api.model_create_multi
     def create(self, vals_list):
+        Seq = self.env['ir.sequence']
+        for vals in vals_list:
+            if not vals.get('name') or vals['name'] == _('Nuevo'):
+                company = self.env['res.company'].browse(vals.get('company_id')) or self.env.company
+                vals['name'] = Seq.with_company(company).next_by_code('qb.pedimento') or _('Nuevo')
         records = super().create([self._vals_numero(vals) for vals in vals_list])
         records._sync_documentos()
         records._sync_nativo()
@@ -372,7 +380,7 @@ class QbPedimento(models.Model):
     def action_entregado(self):
         for rec in self:
             if rec.state not in CON_NUMERO:
-                raise UserError(_('El pedimento %s aún no está despachado.', rec.name))
+                raise UserError(_('El pedimento %s aún no está despachado.', rec.display_name))
             rec._set_state('entregado', fecha_entrega=rec.fecha_entrega or fields.Datetime.now())
 
     def _motivos_no_cierre(self):
@@ -402,7 +410,7 @@ class QbPedimento(models.Model):
         for rec in self:
             motivos = rec._motivos_no_cierre()
             if motivos:
-                raise UserError(_('No se puede cerrar %(n)s: %(m)s.', n=rec.name, m='; '.join(motivos)))
+                raise UserError(_('No se puede cerrar %(n)s: %(m)s.', n=rec.display_name, m='; '.join(motivos)))
             rec._set_state('cerrado', fecha_cierre=rec.fecha_cierre or fields.Date.context_today(rec))
             rec.activity_ids.filtered(lambda a: a.summary and a.summary.startswith('[Pedimento]')).action_feedback(
                 feedback=_('Expediente cerrado.'))
@@ -448,7 +456,7 @@ class QbPedimento(models.Model):
                     'Configure el producto de costo en destino para «%s» en Ajustes → Pedimentos.', label))
             lines.append(fields.Command.create({
                 'product_id': product.id,
-                'name': '%s %s' % (label, self.name),
+                'name': '%s %s' % (label, self.numero or self.name),
                 'price_unit': amount,
                 'split_method': product.split_method_landed_cost or 'by_current_cost_price',
                 'account_id': (product.property_account_expense_id

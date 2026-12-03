@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Quimibond - Pedimentos',
-    'version': '19.0.1.3.1',
+    'version': '19.0.1.4.0',
     'license': 'LGPL-3',
     'category': 'Inventory/Inventory',
     'summary': 'Expediente de cada pedimento de importación y exportación: documentos, contribuciones, '
@@ -39,6 +39,7 @@ Diseño y evidencia: docs/superpowers/specs/2026-10-23-pedimentos-design.md
         'security/qb_pedimento_security.xml',
         'security/ir.model.access.csv',
         'data/qb_pedimento_data.xml',
+        'data/ir_sequence_data.xml',
         'data/qb_pedimento_patrones.xml',
         'data/ir_cron_data.xml',
         'views/qb_pedimento_catalog_views.xml',

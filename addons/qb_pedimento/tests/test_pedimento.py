@@ -20,7 +20,8 @@ class TestPedimento(PedimentoCommon):
         self.assertEqual(formato_nativo('26 16 3774 6000417'), '26  16  3774  6000417')
         ped = self._pedimento(numero='261637746000206')
         self.assertEqual(ped.numero, '26 16 3774 6000206')
-        self.assertEqual(ped.name, '26 16 3774 6000206')
+        self.assertTrue(ped.name.startswith('PED'))
+        self.assertEqual(ped.display_name, '%s · 26 16 3774 6000206' % ped.name)
         self.assertEqual(ped.aduana_id, self.env.ref('qb_pedimento.aduana_16'))
         self.assertEqual(ped.patente, '3774')
 
@@ -50,8 +51,19 @@ class TestPedimento(PedimentoCommon):
         with self.assertRaises(Exception), self.cr.savepoint(), mute_logger('odoo.sql_db'):
             self._pedimento(numero='26 16 3774 6000206')
 
-    def test_nombre_sin_numero(self):
-        self.assertEqual(self._pedimento(referencia_agencia='83272').name, 'Ref. 83272')
+    def test_folio_consecutivo_sin_numero(self):
+        """El folio no depende del número: se asigna al dar de alta y no
+        cambia cuando el número llega al final."""
+        uno = self._pedimento(referencia_agencia='83272')
+        dos = self._pedimento()
+        self.assertRegex(uno.name, r'^PED\d{5}$')
+        self.assertEqual(int(dos.name[3:]), int(uno.name[3:]) + 1)
+        self.assertEqual(uno.display_name, '%s · Ref. 83272' % uno.name)
+        self.assertEqual(dos.display_name, dos.name)
+        folio = uno.name
+        uno.numero = '26 16 3774 6000206'
+        self.assertEqual(uno.name, folio)
+        self.assertEqual(self.env['qb.pedimento'].name_search('6000206')[0][0], uno.id)
 
     def test_checklist_por_operacion(self):
         imp = self._pedimento()

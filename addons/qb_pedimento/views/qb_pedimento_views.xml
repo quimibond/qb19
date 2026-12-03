@@ -8,6 +8,7 @@
             <list decoration-muted="state in ('cerrado', 'cancelado')"
                   decoration-warning="state == 'entregado' and documentos_faltantes > 0">
                 <field name="name"/>
+                <field name="numero"/>
                 <field name="operacion"/>
                 <field name="clave_id" optional="show"/>
                 <field name="aduana_id" optional="show"/>
@@ -92,8 +93,9 @@
                         Faltan <field name="documentos_faltantes" class="d-inline"/> documentos obligatorios para cerrar el expediente.
                     </div>
                     <div class="oe_title">
+                        <h1><field name="name"/></h1>
                         <label for="numero"/>
-                        <h1><field name="numero" placeholder="26 16 3774 6000206"/></h1>
+                        <h2><field name="numero" placeholder="26 16 3774 6000206 (puede capturarse al final)"/></h2>
                     </div>
                     <group>
                         <group string="Operación">
@@ -279,7 +281,7 @@
         <field name="model">qb.pedimento</field>
         <field name="arch" type="xml">
             <search>
-                <field name="name" filter_domain="['|', '|', '|', ('name', 'ilike', self), ('referencia_agencia', 'ilike', self), ('contenedores', 'ilike', self), ('bl', 'ilike', self)]"/>
+                <field name="name" filter_domain="['|', '|', '|', '|', ('name', 'ilike', self), ('numero', 'ilike', self), ('referencia_agencia', 'ilike', self), ('contenedores', 'ilike', self), ('bl', 'ilike', self)]"/>
                 <field name="partner_id"/>
                 <field name="agencia_id"/>
                 <field name="patente"/>
