@@ -265,10 +265,11 @@ class MrpProductionInspeccion(models.Model):
             orden.clasificacion_empaque_pendiente = orden._insp_orden_m_en_empaque()
 
     def _insp_extra_desperdicio(self):
-        """Kg de desperdicio que Empaque pesó en esta orden en metros: se suman al saldo Desperdicio de los rollos que
-        Inspección clasificó como tal (mismo producto, ubicación 17), al registrar."""
+        """Kg de desperdicio que Empaque pesó en esta orden en metros. 3.33.0 (Dirección, 2026-12-03): la orden en metros ya
+        no mueve desperdicio (sale de la orden en kg: Rama y Juntar Tramos); lo pesado en Empaque antes de 3.29.0 queda en
+        ``desperdicio_empaque_kg`` solo como dato."""
         self.ensure_one()
-        return self.desperdicio_empaque_kg or 0.0
+        return 0.0
 
     def _zpl_etiqueta_desperdicio(self, producto, lote, kg, fecha, bolsa=False):
         """Etiqueta del desperdicio (3.15.0, José 2026-11-08; la de Rama desde 3.17.0): fecha, producto (código), nombre,
@@ -471,18 +472,25 @@ class MrpProductionInspeccion(models.Model):
         self.ensure_one()
         Final = self.env['mrp.rollo.final']
         partidas = []
+        tela = []
         for rollo in finales.sorted('secuencia'):
             if not rollo.lot_id:
                 continue
             en_metros = rollo.clasificacion_registro in CALIDADES_EN_METROS and rollo.product_id == producto_tela
             cantidad = rollo.metros_registro if en_metros else rollo.kg_registro
-            partidas.append((rollo.product_id, rollo.lot_id, cantidad, rollo.location_dest_id))
+            (tela if en_metros else partidas).append((rollo.product_id, rollo.lot_id, cantidad, rollo.location_dest_id))
         if extra_desp:
             producto = Final._producto_saldo('DESP')
             lote = (orden_extra or orden)._lote_desperdicio(producto) if producto.tracking != 'none' \
                 else self.env['stock.lot']
             partidas.append((producto, lote, extra_desp, Final._ubicacion_calidad('DESP')))
-        return orden._traspasar_interno(self._insp_ubicacion_salida(), partidas, _('Registro del baño'))
+        origen = self._insp_ubicacion_salida()
+        traslados = orden._traspasar_interno(origen, partidas, _('Registro del baño'))
+        # 3.33.0 (Dirección, 2026-12-03): la tela terminada (PQ, FE y Segunda, en metros) sale en UN traslado ENTRADA
+        # PRODUCTO TERMINADO de la Ubic. 10, abierto: cada rollo lleva su destino (14, 15, 16 o 31) y Almacén lo lee y
+        # valida. Con el ingreso a Liberación la tela ya está en su ubicación de entrada y no hay traslado.
+        tela = [p for p in tela if p[3] and p[3] != origen]
+        return traslados | orden._traslado_abierto('ENT', origen, tela, _('Entrada de producto terminado'))
 
     def _insp_movimiento_saldo(self, clasificacion, base):
         """Movimiento del saldo en esta orden: el subproducto de la lista si lo trae; si no, se agrega (cantidad real,

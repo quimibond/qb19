@@ -6,9 +6,10 @@
         <field name="key">quimibond_rollos_bitacora.tolerancia_peso_pct</field>
         <field name="value">1</field>
     </record>
-    <!-- 3.30.0 (piloto, 2026-11-26): los rollos clasificados entran a Toluca/Stock/Liberación. -->
+    <!-- 3.30.0 (piloto, 2026-11-26): los rollos clasificados entran a Toluca/Stock/Liberación. 3.33.0 (2026-12-03): se
+         retira Liberación (valor 0); la migración 3.33.0 lo apaga también en las bases que ya lo tenían. -->
     <record id="param_ingreso_liberacion" model="ir.config_parameter">
         <field name="key">quimibond_rollos_bitacora.ingreso_liberacion</field>
-        <field name="value">1</field>
+        <field name="value">0</field>
     </record>
 </odoo>
