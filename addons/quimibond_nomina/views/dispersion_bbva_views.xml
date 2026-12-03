@@ -9,6 +9,8 @@
                 <p>Los dos archivos que se suben a BBVA net cash para pagar el lote, con el mismo formato que
                    los de NOI: <strong>mismo banco</strong> (cuentas BBVA) e <strong>interbancario</strong>
                    (CLABE de otro banco). El importe es el neto menos lo que se paga en especie (vales).
+                   La pensión alimenticia retenida sale en otros dos archivos, repartida entre los
+                   beneficiarios de cada trabajador (Reportes NOI → Beneficiarios de pensión).
                    Sólo lee los recibos: no valida, no paga ni crea asientos.</p>
                 <group>
                     <field name="payslip_run_id" options="{'no_create': true}"/>
@@ -21,6 +23,12 @@
                     <field name="archivo_bbva" filename="archivo_bbva_nombre" invisible="not archivo_bbva"/>
                     <field name="archivo_interbancario" filename="archivo_interbancario_nombre"
                            invisible="not archivo_interbancario"/>
+                    <field name="archivo_pension_bbva_nombre" invisible="1"/>
+                    <field name="archivo_pension_interbancario_nombre" invisible="1"/>
+                    <field name="archivo_pension_bbva" filename="archivo_pension_bbva_nombre"
+                           invisible="not archivo_pension_bbva"/>
+                    <field name="archivo_pension_interbancario" filename="archivo_pension_interbancario_nombre"
+                           invisible="not archivo_pension_interbancario"/>
                 </group>
                 <field name="resumen" invisible="not generado" nolabel="1"/>
                 <footer>
@@ -40,4 +48,51 @@
         <field name="binding_model_id" ref="hr_payroll.model_hr_payslip_run"/>
         <field name="binding_view_types">form</field>
     </record>
+
+    <!-- 1.38.0: a quién se deposita la pensión alimenticia que retiene la regla CHILD_SUPPORT. -->
+    <record id="view_qb_nomina_pension_beneficiario_list" model="ir.ui.view">
+        <field name="name">qb.nomina.pension.beneficiario.list</field>
+        <field name="model">qb.nomina.pension.beneficiario</field>
+        <field name="arch" type="xml">
+            <list editable="bottom">
+                <field name="sequence" widget="handle"/>
+                <field name="employee_id" options="{'no_create': true}"/>
+                <field name="name"/>
+                <field name="porcentaje"/>
+                <field name="clabe"/>
+                <field name="cuenta_bbva"/>
+                <field name="active" column_invisible="1"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_qb_nomina_pension_beneficiario_search" model="ir.ui.view">
+        <field name="name">qb.nomina.pension.beneficiario.search</field>
+        <field name="model">qb.nomina.pension.beneficiario</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="employee_id"/>
+                <field name="name"/>
+                <filter name="archivados" string="Archivados" domain="[('active', '=', False)]"/>
+                <group>
+                    <filter name="por_trabajador" string="Trabajador" context="{'group_by': 'employee_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_qb_nomina_pension_beneficiario" model="ir.actions.act_window">
+        <field name="name">Beneficiarios de pensión</field>
+        <field name="res_model">qb.nomina.pension.beneficiario</field>
+        <field name="view_mode">list</field>
+        <field name="context">{'search_default_por_trabajador': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Dé de alta a quién se le deposita la pensión alimenticia</p>
+            <p>Lo que la nómina le retiene de pensión a un trabajador se reparte entre sus beneficiarios según el
+               porcentaje de cada uno (deben sumar 100) y sale en los archivos de pensión de la Dispersión BBVA.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_qb_nomina_pension_beneficiario" name="Beneficiarios de pensión"
+              parent="menu_qb_nomina_reportes" action="action_qb_nomina_pension_beneficiario" sequence="40"/>
 </odoo>
