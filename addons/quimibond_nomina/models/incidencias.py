@@ -12,7 +12,7 @@ El supervisor o RH revisan y capturan lo que no sale del reloj: las horas extra
 son dobles y las demás triples, LFT art. 67 y 68) y las horas sencillas a mano
 (bono rama, pendientes de la nómina anterior). «Pasar a recibos» escribe las
 incidencias en los recibos en borrador de la corrida elegida: ``FALTAS``,
-``HE_DOBLE``, ``HE_TRIPLE`` (1.37.0), ``H_SENCILLA``, ``DOM``, ``HE_DIAS`` y ``FESTIVO`` (días festivos trabajados, 1.26.0).
+``HE_DOBLE``, ``HE_TRIPLE`` (1.38.0), ``H_SENCILLA``, ``DOM``, ``HE_DIAS`` y ``FESTIVO`` (días festivos trabajados, 1.26.0).
 Nunca valida ni timbra.
 
 Las ausencias aprobadas en Odoo (incapacidad, permiso sin goce) se ven en la

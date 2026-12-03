@@ -10,3 +10,4 @@ from . import test_calendario
 from . import test_aguinaldo
 from . import test_isr_semanal
 from . import test_reporte_nomina
+from . import test_incapacidad

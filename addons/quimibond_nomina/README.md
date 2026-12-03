@@ -1211,10 +1211,33 @@ Ahora «Pasar a recibos», antes de escribir las incidencias:
 Así RH no depende del orden: puede pasar la lista sin que nadie haya armado la
 corrida, o volver a pasarla después de un cambio de contrato.
 
-### 32. Horas extra triples en la lista de incidencias (1.37.0)
+### 32. Incapacidades del IMSS por días naturales, como NOI (1.37.0)
+
+María del Refugio Corona, semana 50 de 2026: incapacidad por enfermedad del
+martes 1 al viernes 4 de diciembre, aprobada en Ausencias. Odoo descontaba por
+las **horas** de las entradas de trabajo de incapacidad (38 de 67.2 = 3.958
+días, sueldo 1,009.23); NOI descuenta **días naturales del certificado** y
+conserva el séptimo día (2,322.60 / 7 × 3 = 995.40). Con una incapacidad de
+viernes a lunes la diferencia crece (Odoo 1.875 días, NOI 4).
+
+**En código** (`models/incapacidad.py`): `hr.payslip._qb_incap_dias()` cuenta
+los días naturales de las incapacidades aprobadas (`LEAVE1000` riesgo de
+trabajo, `LEAVE1100` maternidad, `LEAVE1200` enfermedad) dentro del periodo, y
+`_qb_incap_monto_horas()` da lo que Odoo dejó de pagar por sus horas.
+
+**En las reglas de la base** (se cambian después de desplegar el módulo; textos
+nuevos y respaldo en los archivos del proyecto, `nomina/incapacidad/`):
+
+- `BASIC` suma `_qb_incap_monto_horas()`: el sueldo queda completo.
+- `DESC_FALTAS` y `DIAS_IMSS` suman `_qb_incap_dias()` a la entrada `INCAP`:
+  un día de sueldo por día y sin cuotas del IMSS esos días, como ya hacían con
+  `INCAP` capturada a mano (Paula De la Luz, semana 22). Con la ausencia
+  aprobada ya **no** se captura `INCAP`: se contaría dos veces.
+
+### 33. Horas extra triples en la lista de incidencias (1.38.0)
 
 Jose, 2-dic-2026: las horas extra se pagan como dice la LFT (art. 67 y 68): las
-primeras 9 de la semana dobles y las que pasan de 9 **triples**. Hasta 1.36.0 la
+primeras 9 de la semana dobles y las que pasan de 9 **triples**. Hasta 1.37.0 la
 lista de incidencias pagaba el excedente de 9 como horas sencillas (al 100 %),
 igual que NOI (semana 48: P003 dobles y P017 OTRAS PERCEPCIONES; NOI no tiene
 concepto de triples).

@@ -30,7 +30,7 @@ respuestas de RH del 20 y 21 de octubre de 2026:
   (todo el turno en sábado y domingo), contado desde la entrada de referencia.
   Se proponen las horas completas; el supervisor autoriza (nadie trabaja tiempo
   extra sin solicitud). Las primeras 9 de la semana son dobles y el resto
-  triples (LFT art. 68, desde 1.37.0; antes sencillas, como NOI).
+  triples (LFT art. 68, desde 1.38.0; antes sencillas, como NOI).
 * **Prima dominical**: las horas del turno que toca el domingo, para el que
   entra el sábado en la noche y para el que entra el domingo.
 * Sin ninguna checada en la semana (la persona no ha registrado su huella), los
@@ -623,11 +623,11 @@ def premio_asistencia(faltas, retardos, pct_un_retardo=4.5):
 
 
 def repartir_horas_extra(autorizadas, sencillas_extra=0.0):
-    """``(dobles, triples, sencillas)`` de la semana (LFT art. 67 y 68, 1.37.0):
+    """``(dobles, triples, sencillas)`` de la semana (LFT art. 67 y 68, 1.38.0):
     de las horas extra autorizadas, las primeras 9 son dobles y las que pasan de
     9 son triples. Las sencillas son solo las que RH captura a mano (bono rama,
     pendientes de la nómina anterior): no son tiempo extra legal. Antes de
-    1.37.0 el excedente de 9 se pagaba como sencillas, como NOI."""
+    1.38.0 el excedente de 9 se pagaba como sencillas, como NOI."""
     autorizadas = max(autorizadas or 0, 0)
     dobles = min(autorizadas, HE_DOBLES_TOPE)
     return dobles, autorizadas - dobles, max(sencillas_extra or 0.0, 0.0)
