@@ -718,6 +718,27 @@ botón de Rama.
 - Vista de JUNTAR TRAMOS: «Lleva tara (tubo o empaque)» ahora tiene etiqueta y está junto a la tara y el peso.
 - Pruebas: `test_83b` (ampliada) y `test_83e`.
 
+## 3.33.0 (traslados abiertos de rollos para Almacén, 3-dic-2026)
+
+Dirección (2026-12-03): al cerrar las órdenes, la tela y el desperdicio salen en traslados que **quedan abiertos** y Almacén
+valida **leyendo cada etiqueta** (escaneo de `mrp_caja_surtido` 1.1.0, que ahora es dependencia).
+
+- **Orden en kg → un traslado «DESPERDICIOS ACABADO»** (`DESP-ACA`, Ubic. 10 → 17) con DESPERDICIO TEJIDO (lote del mes de
+  Rama y un lote por rollo de Juntar Tramos) y DESPERDICIO ORILLAS (una bolsa por lote). Reservado y sin validar.
+- **Orden en metros → un traslado «ENTRADA PRODUCTO TERMINADO»** (`ENT-PT`, Ubic. 10 → Stock) con todos los rollos y el destino
+  de cada línea según su clasificación al confirmar la producción: PQ → 14, FE → 15, Segunda → 16 (Desarrollo → 31). La
+  orden en metros ya no genera traslado de desperdicio.
+- El tramo de desperdicio de Juntar Tramos tiene lote propio (`<baño>-D001`) y no pasa a la orden en metros: sale en el
+  traslado de desperdicios de la orden en kg.
+- **Solo se leen rollos de la orden del traslado**: un rollo de otra orden se rechaza al leerlo y la validación se detiene
+  si hay líneas ajenas. Un rollo ya leído avisa «Etiqueta ya leída»; no se valida con etiquetas sin leer.
+- Si Almacén limpia las líneas (LIMPIAR) y lee desde cero, cada lectura agrega el rollo con su destino por clasificación.
+  Acepta el código de la etiqueta final (`metros-kg-baño-rollo`) y el nombre del lote.
+- Se retira Liberación (`ingreso_liberacion` en 0 por defecto y en la migración) y el pesaje de desperdicio de Empaque
+  (`desperdicio_empaque_kg` de órdenes viejas se conserva pero se ignora).
+- Los dos tipos de operación se crean solos por almacén (migración y al cerrar). Desarrollo (31) y saldos en kg siguen igual.
+- Pruebas 91 a 95; las que medían existencias al cerrar ahora hacen que Almacén valide.
+
 ## 3.32.4 (consecutivo de rollos finales continuo, 1-dic-2026)
 
 Prueba del piloto (J00011-003): el rollo de Desperdicio de JUNTAR TRAMOS tomaba el F005 y el consecutivo quedaba con un hueco

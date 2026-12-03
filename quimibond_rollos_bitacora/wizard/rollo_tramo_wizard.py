@@ -294,7 +294,7 @@ class RolloTramosJuntarWizard(models.TransientModel):
         # 3.31.4: el Desperdicio se registra como el del botón de Rama: kg al subproducto DESPERDICIO TEJIDO de la orden en kg.
         subproducto = {}
         if self.clasificacion == 'DESP':
-            producto, lote = orden_kg._tramos_registrar_desperdicio(self.kg_neto)
+            producto, lote = orden_kg._tramos_registrar_desperdicio(self.kg_neto, nombre)
             subproducto = {'estado': 'registrado', 'product_id': producto.id, 'lot_id': lote.id or False,
                            'location_dest_id': Final._ubicacion_almacen('DESP').id}
         rollo = Final.create(dict(subproducto, **{

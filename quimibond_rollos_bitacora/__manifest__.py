@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Quimibond - Taras y Bitácora de Rollos (Tela Acabada)',
-    'version': '19.0.3.32.4',
+    'version': '19.0.3.33.0',
     'category': 'Manufacturing',
     'summary': 'Tabla de taras por producto y operación, bitácora de rollos y pesaje en Rama de la MO en kg',
     'description': """
@@ -75,6 +75,7 @@ Diseño técnico v5.4, §8, §9, §12.1 y §13.
         'hr',
         'stock',
         'iot_scale_common',
+        'mrp_caja_surtido',  # 3.33.0: escaneo de los traslados DESPERDICIOS ACABADO y ENTRADA PRODUCTO TERMINADO
         'quimibond_ficha_tecnica_tela',
     ],
     'data': [
