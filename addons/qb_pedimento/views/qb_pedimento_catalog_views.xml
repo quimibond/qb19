@@ -51,6 +51,7 @@
                 <field name="required"/>
                 <field name="solo_virtual"/>
                 <field name="excepto_virtual"/>
+                <field name="solo_cliente_importacion" optional="show"/>
                 <field name="pide_vigencia"/>
                 <field name="patron_archivo" optional="show"/>
                 <field name="active" column_invisible="1"/>
@@ -61,6 +62,27 @@
     <record id="action_qb_pedimento_documento_tipo" model="ir.actions.act_window">
         <field name="name">Documentos del expediente</field>
         <field name="res_model">qb.pedimento.documento.tipo</field>
+        <field name="view_mode">list</field>
+    </record>
+
+    <record id="view_qb_pedimento_modalidad_list" model="ir.ui.view">
+        <field name="name">qb.pedimento.modalidad.list</field>
+        <field name="model">qb.pedimento.modalidad</field>
+        <field name="arch" type="xml">
+            <list editable="bottom">
+                <field name="sequence" widget="handle"/>
+                <field name="name"/>
+                <field name="operacion"/>
+                <field name="excluye_tipo_ids" widget="many2many_tags"/>
+                <field name="descripcion" optional="show"/>
+                <field name="active" column_invisible="1"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="action_qb_pedimento_modalidad" model="ir.actions.act_window">
+        <field name="name">Tipos de operación</field>
+        <field name="res_model">qb.pedimento.modalidad</field>
         <field name="view_mode">list</field>
     </record>
 

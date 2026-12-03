@@ -45,6 +45,7 @@ PATRONES_ARCHIVO = {
     'doc_csf': r'CONSTANCIA|SITUACI[OÓ]N.?FISCAL|\bCSF\b',
     'doc_proforma_v1': r'PROFORMA',
     'doc_materialidad': r'MATERIALIDAD|CONTRATO|EVIDENCIA',
+    'doc_importacion_cliente': r'IMPORTACI[OÓ]N|\bIMP\b|\bV1\b.*IMP',
 }
 
 
@@ -112,6 +113,10 @@ class QbPedimentoDocumentoTipo(models.Model):
         'Solo virtuales', help='Se pide solo en pedimentos con clave virtual (V1, V5).')
     excepto_virtual = fields.Boolean(
         'Excepto virtuales', help='No se pide en pedimentos virtuales (la mercancía no cruza).')
+    solo_cliente_importacion = fields.Boolean(
+        'Solo si el cliente manda su importación',
+        help='Se pide solo en exportaciones virtuales a clientes marcados «Nos manda su pedimento de '
+             'importación» (Lear sí, Shawmut no).')
     patron_archivo = fields.Char(
         'Patrón del nombre de archivo',
         help='Expresión regular (sin distinguir mayúsculas) que reconoce el documento por el nombre del archivo '
@@ -146,7 +151,31 @@ class QbPedimentoDocumentoTipo(models.Model):
             if tipo and not tipo.patron_archivo:
                 tipo.patron_archivo = patron
 
-    def _applies_to(self, operacion, virtual):
+    def _applies_to(self, operacion, virtual, modalidad=None, partner=None):
+        excluidos = modalidad.excluye_tipo_ids if modalidad else self.browse()
+        importacion_cliente = bool(
+            virtual and partner and partner.commercial_partner_id.qb_pedimento_importacion_cliente)
         return self.filtered(lambda t: t.operacion in (operacion, 'ambas')
                              and not (t.solo_virtual and not virtual)
-                             and not (t.excepto_virtual and virtual))
+                             and not (t.excepto_virtual and virtual)
+                             and not (t.solo_cliente_importacion and not importacion_cliente)
+                             and t not in excluidos)
+
+
+class QbPedimentoModalidad(models.Model):
+    """Tipo de operación del expediente: compra o venta comercial, mensajería
+    o muestras sin valor comercial. Cada una quita del checklist los documentos
+    que no se piden en ese caso (Jose, 2026-12-03: en las muestras no van la
+    carta encomienda ni la carta 3.1.8)."""
+    _name = 'qb.pedimento.modalidad'
+    _description = 'Tipo de operación del pedimento'
+    _order = 'sequence, id'
+
+    name = fields.Char('Tipo de operación', required=True)
+    sequence = fields.Integer(default=10)
+    operacion = fields.Selection(OPERACIONES + [('ambas', 'Ambas')], default='ambas', required=True)
+    excluye_tipo_ids = fields.Many2many(
+        'qb.pedimento.documento.tipo', 'qb_pedimento_modalidad_tipo_rel', 'modalidad_id', 'tipo_id',
+        'No se piden', help='Documentos que no se piden en este tipo de operación.')
+    descripcion = fields.Text('Cuándo se usa')
+    active = fields.Boolean(default=True)
