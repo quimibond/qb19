@@ -6,6 +6,20 @@ PARAM_TIPOS_REQ = 'quimibond_tintoreria_programacion.tipos_requisicion_crudo'
 TIPOS_REQ_DEFAULT = 'REQ-MP'
 
 
+class StockPicking(models.Model):
+    _inherit = 'stock.picking'
+
+    def button_validate(self):
+        """1.10.6: el tipo «Requisición MP» reserva en manual y Almacén agrega los rollos a mano en «Operaciones
+        detalladas»: Odoo propone para el último rollo solo lo que falta de la demanda (31.56 de 36.22 kg). Al validar se
+        completa cada rollo que quedó a medias, igual que al reservar."""
+        for picking in self:
+            for move in picking.move_ids:
+                if move._tintoreria_es_requisicion_crudo():
+                    move._tintoreria_completar_rollos()
+        return super().button_validate()
+
+
 class StockMove(models.Model):
     _inherit = 'stock.move'
 
@@ -16,7 +30,7 @@ class StockMove(models.Model):
         self.ensure_one()
         if not self.picking_id or self.raw_material_production_id or self.production_id:
             return False
-        if self.state not in ('assigned', 'partially_available') or self.product_id.tracking != 'lot':
+        if self.state in ('draft', 'done', 'cancel') or self.product_id.tracking != 'lot':
             return False
         tipo = self.picking_id.picking_type_id
         if tipo.code != 'internal':
@@ -34,10 +48,12 @@ class StockMove(models.Model):
         demanda y la programación ajusta la orden a lo surtido. Si parte del rollo está reservada por otra orden, no se
         toma y se avisa en el traspaso."""
         self.ensure_one()
+        if not self.move_line_ids:
+            return
         Quant = self.env['stock.quant']
         redondeo = self.product_uom.rounding
         completados, avisos = [], []
-        for linea in self.move_line_ids.filtered(lambda ml: ml.lot_id and ml.quantity > 0 and not ml.picked):
+        for linea in self.move_line_ids.filtered(lambda ml: ml.lot_id and ml.quantity > 0):
             libre = Quant._get_available_quantity(
                 self.product_id, linea.location_id, lot_id=linea.lot_id, strict=True)
             if not float_is_zero(libre, precision_rounding=redondeo) and libre > 0:
