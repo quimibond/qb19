@@ -131,9 +131,12 @@ class TestIncidenciasCalculo(TransactionCase):
         self.assertEqual(r['faltas'], 0)
 
     def test_reparto_de_horas_extra(self):
-        self.assertEqual(calc.repartir_horas_extra(24, 6), (9, 21))
-        self.assertEqual(calc.repartir_horas_extra(5), (5, 0))
-        self.assertEqual(calc.repartir_horas_extra(0, 4), (0, 4))
+        # LFT art. 67 y 68: 9 dobles, el resto triples; sencillas solo las de a mano (bono rama).
+        self.assertEqual(calc.repartir_horas_extra(24, 6), (9, 15, 6))
+        self.assertEqual(calc.repartir_horas_extra(5), (5, 0, 0))
+        self.assertEqual(calc.repartir_horas_extra(9), (9, 0, 0))
+        self.assertEqual(calc.repartir_horas_extra(10), (9, 1, 0))
+        self.assertEqual(calc.repartir_horas_extra(0, 4), (0, 0, 4))
 
     def test_noche_sin_checar_a_la_comida_es_un_turno(self):
         marcas = [dt(2026, 10, 12, 18, 58), dt(2026, 10, 12, 18, 59),     # checó dos veces al entrar
@@ -478,12 +481,15 @@ class TestIncidenciasGenerar(TransactionCase):
         self.assertAlmostEqual(linea.faltas_dias, 1.5)
         self.assertEqual(linea.he_propuestas, 6)
         self.assertEqual(linea.he_autorizadas, 6)
-        self.assertEqual((linea.he_dobles, linea.he_sencillas), (6, 0))
+        self.assertEqual((linea.he_dobles, linea.he_triples, linea.he_sencillas), (6, 0, 0))
         # El supervisor autoriza 4; al volver a generar no se pisa.
         linea.he_autorizadas = 4
         lista.action_generar()
         self.assertEqual(linea.he_autorizadas, 4)
         self.assertEqual(linea.he_dobles, 4)
+        # 1.39.0: arriba de 9 son triples (LFT art. 68); las sencillas a mano van aparte y se pueden editar.
+        linea.write({'he_autorizadas': 12, 'sencillas_extra': 5})
+        self.assertEqual((linea.he_dobles, linea.he_triples, linea.he_sencillas), (9, 3, 5))
 
     def test_generar_por_turno_de_noche(self):
         otro = self.env['hr.employee'].create({'name': 'Prueba Turno Noche', 'registration_number': 'Q-903',
