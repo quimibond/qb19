@@ -13,8 +13,8 @@ from odoo.tests.common import TransactionCase
 
 from .common import liberar_referencias
 
-# Semanas de 2026 (lunes): 37 = 31-ago … 44 = 19-oct; se pagan el viernes.
-LUNES = {n: date(2026, 8, 31) + timedelta(weeks=n - 37) for n in range(37, 46)}
+# Semanas de 2026 (lunes): 37 = 31-ago … 44 = 19-oct … 53 = 21-dic; se pagan el viernes.
+LUNES = {n: date(2026, 8, 31) + timedelta(weeks=n - 37) for n in range(37, 54)}
 
 
 class TestRetenciones(TransactionCase):
@@ -37,7 +37,7 @@ class TestRetenciones(TransactionCase):
         cls.Param = env['ir.config_parameter'].sudo()
         cls.Param.set_param('quimibond_nomina.dia_pago_semanal', '4')
         cls.Param.set_param('quimibond_nomina.isr_mensual_incluye_borrador', '')
-        liberar_referencias(env, 'S-87', 'S-250')
+        liberar_referencias(env, 'S-87', 'S-250', 'S-318', 'S-15')
 
     def _empleado(self, referencia, inicio_contrato, infonavit=0.0, inicio_credito=None, fonacot=()):
         empleado = self.env['hr.employee'].create({'name': 'Prueba retenciones', 'registration_number': referencia})
@@ -118,6 +118,37 @@ class TestRetenciones(TransactionCase):
         debe = (3650.24 - 15) * 39 / 61 + 15
         self.assertAlmostEqual(debe, 2339.17, places=2)
         self.assertAlmostEqual(semana41._qb_infonavit_retencion(2763.32), 467.83, places=2)
+
+    # --- Saldo del bimestre (1.37.1) --------------------------------------
+    def test_nieves_cuota_baja_a_medio_bimestre(self):
+        """Aviso del 20-nov-2026: la cuota baja de 6,594.16 a 6,465.32 después de
+        tres semanas a 824.27. NOI reparte el saldo entre las 5 que quedan."""
+        empleado = self._empleado('S-318', date(2026, 8, 3), 6465.32)
+        for n in range(46, 49):
+            self._semana(empleado, n, {'INFONAVIT': -824.27})
+        semana49 = self._semana(empleado, 49, state='draft')
+        self.assertAlmostEqual(semana49._qb_infonavit_retencion(2506.77), 798.50, places=2)
+        semana49.unlink()
+        self._semana(empleado, 49, {'INFONAVIT': -798.50})
+        semana50 = self._semana(empleado, 50, state='draft')
+        self.assertAlmostEqual(semana50._qb_infonavit_retencion(2506.77), 798.50, places=2)
+
+    def test_ultima_del_bimestre_lleva_el_saldo(self):
+        """S-15, 6,219.80 bimestrales: siete semanas a 777.48 y la última de
+        diciembre retiene solo lo que falta (6,219.80 − 7 × 777.48 = 777.44)."""
+        empleado = self._empleado('S-15', date(2019, 1, 7), 6219.80)
+        for n in range(46, 53):
+            self._semana(empleado, n, {'INFONAVIT': -777.48})
+        semana53 = self._semana(empleado, 53, state='draft')
+        self.assertAlmostEqual(semana53._qb_infonavit_retencion(4000.0), 777.44, places=2)
+
+    def test_semana_intermedia_sin_cambio_cuota_normal(self):
+        """Con lo retenido al corriente y nóminas por delante, la cuota de siempre."""
+        empleado = self._empleado('S-15', date(2019, 1, 7), 6219.80)
+        for n in range(46, 50):
+            self._semana(empleado, n, {'INFONAVIT': -777.48})
+        semana50 = self._semana(empleado, 50, state='draft')
+        self.assertAlmostEqual(semana50._qb_infonavit_retencion(4000.0), 6219.80 / 8, places=4)
 
     # --- Cuándo no se recupera -------------------------------------------
     def test_historial_incompleto_cuota_normal(self):

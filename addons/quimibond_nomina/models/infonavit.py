@@ -40,7 +40,9 @@ y el lote quedaba 788.78 arriba del neto de NOI.
 
 Desde 1.16.0 un recibo sin sueldo no retiene, y lo que no retuvieron los
 recibos anteriores del bimestre se reparte entre los que quedan, como NOI
-(``models/retenciones.py``)."""
+(``models/retenciones.py``). Desde 1.37.1 también reparte el saldo cuando la
+cuota baja a medio bimestre, y la última nómina del bimestre lleva solo lo que
+falta (punto 3 de ``models/retenciones.py``)."""
 from datetime import timedelta
 
 from dateutil.relativedelta import relativedelta
@@ -156,4 +158,4 @@ class HrPayslip(models.Model):
         if not cuota:
             return 0.0
         return self._qb_retencion_recuperada(
-            'INFONAVIT', bim_ini, desde, cuota, esperado, debe, n_previos, n_restantes)
+            'INFONAVIT', bim_ini, desde, cuota, esperado, debe, n_previos, n_restantes, saldo=True)
