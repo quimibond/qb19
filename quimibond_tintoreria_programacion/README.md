@@ -28,6 +28,15 @@ Programación de Tintorería (Odoo SH 19) — diseño técnico v5.3, §17.
 - El jet debe tener configuración vigente en las fichas de máquina (capacidad general y/o por banda).
 - El asistente ofrece los jets (tipo de máquina «Tintorería») que están **operando**; uno en montaje, en pruebas o fuera de servicio no se ofrece y, si ya estaba escogido, no se confirma (1.7.1).
 
+## Cambios 19.0.1.10.6 (2026-12-02): el rollo también se completa al validar la requisición
+
+- **Corrección:** el tipo «Requisición MP» reserva en manual y Almacén agrega los rollos a mano en «Operaciones detalladas».
+  Odoo propone para el último rollo solo lo que falta de la demanda (en la prueba, 427.2 kg: el rollo 12 quedaba con 31.56 de
+  36.22 kg) y la 1.10.5 solo actuaba al reservar con «Comprobar disponibilidad».
+- Ahora, al **validar** la requisición del crudo, cada rollo con lote que quedó a medias se completa con lo libre de ese
+  lote (mismas reglas que en 1.10.5: nota en el traspaso y aviso si otra orden tiene reservada parte del rollo).
+- Prueba: `test_requisicion_manual_completa_el_rollo_al_validar`.
+
 ## Cambios 19.0.1.10.5 (2026-12-02): la requisición del crudo surte rollos completos
 
 - **Corrección (Dirección: los rollos no se cortan):** Odoo reserva exactamente la demanda de la requisición, así que el último
