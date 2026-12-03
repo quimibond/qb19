@@ -1250,10 +1250,33 @@ del bimestre devuelve exactamente lo que falta. Con lo retenido al corriente y
 nóminas por delante, la cuota de siempre. FONACOT no cambia (ya llevaba el
 resto en la última del mes, 1.34.0). Sin cambios en las reglas de la base.
 
-### 34. Horas extra triples en la lista de incidencias (1.38.0)
+### 34. Dispersión de la pensión alimenticia (1.38.0)
+
+La pensión que retiene la regla `CHILD_SUPPORT` se deposita a los beneficiarios,
+no al trabajador. En NOI salía en dos archivos más («PENSION BBVA» y «PENSION
+OB»); el asistente **Dispersión BBVA** ahora también los arma, con el mismo
+layout de 108 posiciones:
+
+- **Beneficiarios**: Reportes NOI → **Beneficiarios de pensión**
+  (`qb.nomina.pension.beneficiario`): trabajador, nombre, porcentaje de la
+  pensión y CLABE (o cuenta BBVA de 10 dígitos). La cuenta se valida al guardar.
+- **Reparto**: cada beneficiario recibe su porcentaje de lo retenido en el
+  recibo, redondeado al centavo, y el último se lleva el resto
+  (`repartir_pension`). Semana 50 de 2026: 1,915.30 al 40/30/30 =
+  766.12 + 574.59 + 574.59, igual que NOI.
+- Un trabajador con pensión retenida y sin beneficiarios sale en la tabla de
+  pendientes del asistente.
+
+Comprobado contra los archivos de RH de la semana 50 de 2026 (lote 142 de
+producción, en borrador): BBVA (88) e interbancario (6) traen el mismo neto que
+Odoo en 92 de 94 trabajadores; los otros son S-25 y S-41 (9.06 de ISR que NOI
+no retuvo, en aclaración con RH) y dos de un centavo (S-4, S-15). Dos nombres
+Los nombres salen iguales, salvo S-229: Odoo tiene «TRINDAD» y el banco «TRINIDAD».
+
+### 35. Horas extra triples en la lista de incidencias (1.39.0)
 
 Jose, 2-dic-2026: las horas extra se pagan como dice la LFT (art. 67 y 68): las
-primeras 9 de la semana dobles y las que pasan de 9 **triples**. Hasta 1.37.1 la
+primeras 9 de la semana dobles y las que pasan de 9 **triples**. Hasta 1.38.0 la
 lista de incidencias pagaba el excedente de 9 como horas sencillas (al 100 %),
 igual que NOI (semana 48: P003 dobles y P017 OTRAS PERCEPCIONES; NOI no tiene
 concepto de triples).

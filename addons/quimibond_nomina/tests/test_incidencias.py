@@ -487,7 +487,7 @@ class TestIncidenciasGenerar(TransactionCase):
         lista.action_generar()
         self.assertEqual(linea.he_autorizadas, 4)
         self.assertEqual(linea.he_dobles, 4)
-        # 1.38.0: arriba de 9 son triples (LFT art. 68); las sencillas a mano van aparte y se pueden editar.
+        # 1.39.0: arriba de 9 son triples (LFT art. 68); las sencillas a mano van aparte y se pueden editar.
         linea.write({'he_autorizadas': 12, 'sencillas_extra': 5})
         self.assertEqual((linea.he_dobles, linea.he_triples, linea.he_sencillas), (9, 3, 5))
 
