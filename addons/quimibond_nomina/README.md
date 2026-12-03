@@ -1234,10 +1234,26 @@ nuevos y respaldo en los archivos del proyecto, `nomina/incapacidad/`):
   `INCAP` capturada a mano (Paula De la Luz, semana 22). Con la ausencia
   aprobada ya **no** se captura `INCAP`: se contaría dos veces.
 
-### 33. Horas extra triples en la lista de incidencias (1.38.0)
+### 33. Infonavit: saldo del bimestre, como NOI (1.37.1)
+
+Lorena Mondragón (3-dic-2026): en NOI la última nómina del bimestre retiene
+solo el saldo pendiente de la cuota, y cuando la cuota cambia a medio bimestre
+reparte lo que falta entre las nóminas que quedan. María del Carmen Nieves
+(S-318), aviso del 20-nov-2026 por 3,225.16 mensuales (6,465.32 bimestrales)
+después de tres semanas a 824.27: NOI retiene (6,465.32 − 3 × 824.27) ÷ 5 =
+798.50 en las semanas 49 y 50; Odoo retenía 6,465.32 ÷ 8 = 808.17.
+
+**En código** (`models/retenciones.py`, punto 3, y `models/infonavit.py`):
+`_qb_retencion_recuperada(..., saldo=True)` para `INFONAVIT` reparte el saldo
+también cuando lo retenido va arriba de lo esperado, y en la última nómina
+del bimestre devuelve exactamente lo que falta. Con lo retenido al corriente y
+nóminas por delante, la cuota de siempre. FONACOT no cambia (ya llevaba el
+resto en la última del mes, 1.34.0). Sin cambios en las reglas de la base.
+
+### 34. Horas extra triples en la lista de incidencias (1.38.0)
 
 Jose, 2-dic-2026: las horas extra se pagan como dice la LFT (art. 67 y 68): las
-primeras 9 de la semana dobles y las que pasan de 9 **triples**. Hasta 1.37.0 la
+primeras 9 de la semana dobles y las que pasan de 9 **triples**. Hasta 1.37.1 la
 lista de incidencias pagaba el excedente de 9 como horas sencillas (al 100 %),
 igual que NOI (semana 48: P003 dobles y P017 OTRAS PERCEPCIONES; NOI no tiene
 concepto de triples).
