@@ -6,6 +6,7 @@ se escriben sobre las llaves del diccionario del módulo estén donde estén.
 No corre en el CI (depende de Enterprise); se corre en el shell de Odoo.sh:
 ``odoo-bin ... --test-tags /quimibond_nomina --stop-after-init``."""
 from datetime import date
+from unittest.mock import patch
 
 from odoo.exceptions import UserError
 from odoo.tests.common import TransactionCase
@@ -68,6 +69,27 @@ class TestCfdiValues(TransactionCase):
         self.assertEqual(vals['salario_diario_integrado'], '889.43')
         self.assertEqual(vals['salario_base_cot_apor'], '889.43')
         self.assertEqual((vals['sdi'], vals['sbc']), (889.43, 889.43))
+
+    # Finiquito (estructura sin la regla): el SDI sale del contrato, no del
+    # salario diario simple. Recibo 5828 de pruebas: diario 379.80, SDI 394.61.
+    @mute_logger(LOG)
+    def test_sin_linea_sdi_sale_del_contrato(self):
+        slip = self._recibo()
+        Version = type(self.env['hr.version'])
+        with patch.object(Version, '_qb_imss_sdi', return_value=394.61):
+            vals = slip._qb_nomina_cfdi_values()
+        self.assertEqual(vals['salario_diario_integrado'], '394.61')
+        self.assertEqual(vals['sdi'], 394.61)
+        # Sin SDI declarado: factor de integración × salario diario, como la regla.
+        Slip = type(slip)
+        with patch.object(Version, '_qb_imss_sdi', return_value=0.0), \
+                patch.object(Slip, 'l10n_mx_daily_salary', 379.802), \
+                patch.object(Slip, 'l10n_mx_integration_factor', 1.0506849315068494):
+            self.assertEqual(slip._qb_nomina_sdi_sin_linea()[0], 399.05)
+        with patch.object(Version, '_qb_imss_sdi', return_value=0.0), \
+                patch.object(Slip, 'l10n_mx_daily_salary', 379.802), \
+                patch.object(Slip, 'l10n_mx_integration_factor', 0.0):
+            self.assertEqual(slip._qb_nomina_sdi_sin_linea()[0], 379.802)
 
     # Recibo sin líneas de SDI: el aviso «sin línea INT_DAY_WAGE…» es esperado.
     @mute_logger(LOG)

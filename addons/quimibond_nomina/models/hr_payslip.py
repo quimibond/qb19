@@ -82,11 +82,11 @@ class HrPayslip(models.Model):
         sdi = self._qb_nomina_line_total(CODE_SDI)
         sbc = self._qb_nomina_line_total(CODE_SBC)
         if not sdi:
-            # Lo que hacía el módulo: el salario diario simple. No mejora nada,
-            # pero tampoco deja el atributo vacío.
-            sdi = self.l10n_mx_daily_salary or 0.0
+            # Estructuras sin la regla (el finiquito, estructura 11): el SDI se
+            # toma como lo calcula la regla INT_DAY_WAGE_BASE de «Paga regular».
+            sdi, origen = self._qb_nomina_sdi_sin_linea()
             _logger.warning('quimibond_nomina: recibo %s sin línea %s; SalarioDiarioIntegrado '
-                            'sale del salario diario simple (%.2f)', self.id, CODE_SDI, sdi)
+                            'sale %s (%.2f)', self.id, CODE_SDI, origen, sdi)
         if not sbc:
             sbc = sdi
             try:
@@ -109,6 +109,25 @@ class HrPayslip(models.Model):
             # del ISR y de las retenciones.
             'fecha_pago': self._qb_nomina_fecha_pago_cfdi(),
         }
+
+    def _qb_nomina_sdi_sin_linea(self):
+        """SDI de un recibo cuya estructura no tiene la regla ``INT_DAY_WAGE_BASE``.
+
+        El mismo orden que esa regla en «Paga regular»: el SDI declarado ante el
+        IMSS en el contrato (``sdi_imss``), si no, factor de integración × salario
+        diario. Solo si tampoco hay factor, el salario diario simple (lo que
+        hacía el módulo de Odoo). Devuelve ``(sdi, origen)``."""
+        self.ensure_one()
+        version = self.version_id.sudo()
+        if version and hasattr(version, '_qb_imss_sdi'):
+            declarado = version._qb_imss_sdi()
+            if declarado:
+                return declarado, 'del SDI declarado en el contrato'
+        diario = self.l10n_mx_daily_salary or 0.0
+        factor = self.l10n_mx_integration_factor or 0.0
+        if diario and factor:
+            return round(factor * diario, 2), 'del factor de integración'
+        return diario, 'del salario diario simple'
 
     def _qb_nomina_fecha_pago_cfdi(self):
         """``FechaPago`` (AAAA-MM-DD) del complemento de nómina."""
