@@ -45,13 +45,26 @@ class QbCuentaClase(models.Model):
     pct = fields.Float(
         string='% de la cuenta', default=100.0,
         help='Una cuenta puede partirse entre centros con varias filas; la '
-             'suma por cuenta debe dar 100.')
+             'suma por cuenta debe dar 100. No aplica con reparto «Por metros '
+             'producidos».')
+    reparto = fields.Selection([
+        ('pct', 'Por porcentaje'),
+        ('metros', 'Por metros producidos'),
+    ], string='Reparto', default='pct', required=True,
+        help='1.18.0, solo energía: «Por metros producidos» divide el gasto '
+             'de la cuenta entre los metros que produjeron los centros de sus '
+             'filas (un $/m igual para todos, como la hoja «Resultados de '
+             'Mantenimiento») en vez de un porcentaje fijo. El $/m se calcula '
+             'con los meses del parámetro «energia_metros_meses» y cada '
+             'centro carga ese $/m × sus metros del mes. Los centros deben '
+             'absorber «Por unidad producida». Luz: Acabado y Entretelas; '
+             'gas: solo Acabado.')
     company_id = fields.Many2one(
         'res.company', required=True,
         default=lambda self: self.env.company)
     nota = fields.Char()
 
-    @api.constrains('account_id', 'pct', 'bucket', 'centro_id')
+    @api.constrains('account_id', 'pct', 'bucket', 'centro_id', 'reparto')
     def _check_pct(self):
         """Cada fila entre 0 y 100; la suma por cuenta no pasa de 100. Que
         la suma llegue a 100 lo revisa `cuentas_mal_repartidas` (la compuerta
@@ -61,10 +74,31 @@ class QbCuentaClase(models.Model):
                 raise ValidationError(
                     'La cuenta %s va al bucket «%s», que no se reparte por '
                     'centro.' % (rec.account_id.code, rec.bucket))
-            if not 0 < rec.pct <= 100:
-                raise ValidationError('El porcentaje va entre 0 y 100.')
             filas = self.search([('account_id', '=', rec.account_id.id),
                                  ('company_id', '=', rec.company_id.id)])
+            if len(set(filas.mapped('reparto'))) > 1:
+                raise ValidationError(
+                    'Las filas de la cuenta %s deben repartirse igual: todas '
+                    'por porcentaje o todas por metros producidos.'
+                    % rec.account_id.code)
+            if rec.reparto == 'metros':
+                if rec.bucket != 'energia' or not rec.centro_id:
+                    raise ValidationError(
+                        'La cuenta %s: el reparto por metros producidos es '
+                        'solo para energía y cada fila lleva su centro.'
+                        % rec.account_id.code)
+                if rec.centro_id.absorcion != 'unidad':
+                    raise ValidationError(
+                        'El centro %s no absorbe «Por unidad producida»: no '
+                        'tiene metros para repartirle la cuenta %s.'
+                        % (rec.centro_id.code, rec.account_id.code))
+                if len(filas.filtered(lambda f: f.centro_id == rec.centro_id)) > 1:
+                    raise ValidationError(
+                        'El centro %s está dos veces en la cuenta %s.'
+                        % (rec.centro_id.code, rec.account_id.code))
+                continue
+            if not 0 < rec.pct <= 100:
+                raise ValidationError('El porcentaje va entre 0 y 100.')
             total = sum(filas.mapped('pct'))
             if total > 100.01:
                 raise ValidationError(
@@ -73,12 +107,13 @@ class QbCuentaClase(models.Model):
 
     @api.model
     def cuentas_mal_repartidas(self, company=None):
-        """Cuentas cuyas filas no suman 100 %."""
+        """Cuentas cuyas filas no suman 100 % (las repartidas por metros no
+        usan porcentaje)."""
         company = company or self.env.company
         self.env.flush_all()
         self.env.cr.execute("""
             SELECT account_id FROM qb_cuenta_clase
-            WHERE company_id = %s GROUP BY account_id
+            WHERE company_id = %s AND reparto = 'pct' GROUP BY account_id
             HAVING ABS(SUM(pct) - 100) > 0.01
         """, (company.id,))
         return self.env['account.account'].browse(

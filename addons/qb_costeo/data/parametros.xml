@@ -14,6 +14,13 @@
         <field name="value_float">12</field>
         <field name="help">Administración y ventas ÷ ventas, promediados estos meses, dan el % de operación que paga cada unidad vendida.</field>
     </record>
+    <record id="param_energia_metros_meses" model="qb.parametro">
+        <field name="key">energia_metros_meses</field>
+        <field name="name">Meses del $/m de energía</field>
+        <field name="tipo">float</field>
+        <field name="value_float">12</field>
+        <field name="help">Energía clasificada «Por metros producidos» (luz, gas): el $/m de cada cuenta es su gasto ÷ los metros que produjeron sus centros en estos meses, terminando en el período, como la hoja «Resultados de Mantenimiento» con su promedio anual. El agua y el gas se facturan a saltos (bimestral); con un mes solo el $/m brinca.</field>
+    </record>
     <record id="param_top_productos" model="qb.parametro">
         <field name="key">top_productos</field>
         <field name="name">Productos principales que vigila el cierre</field>
