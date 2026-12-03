@@ -8,7 +8,8 @@
                 <field name="account_id"/>
                 <field name="bucket"/>
                 <field name="centro_id"/>
-                <field name="pct"/>
+                <field name="reparto"/>
+                <field name="pct" invisible="reparto == 'metros'"/>
                 <field name="nota"/>
                 <field name="company_id" column_invisible="1"/>
             </list>
@@ -22,6 +23,7 @@
             <search>
                 <field name="account_id"/>
                 <field name="centro_id"/>
+                <filter name="por_metros" string="Por metros producidos" domain="[('reparto', '=', 'metros')]"/>
                 <filter name="por_bucket" string="Bucket" context="{'group_by': 'bucket'}"/>
                 <filter name="por_centro" string="Centro" context="{'group_by': 'centro_id'}"/>
             </search>

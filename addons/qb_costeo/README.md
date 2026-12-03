@@ -242,6 +242,27 @@ por unidad   tarifa = pool ÷ kg o m producidos (Tintorería, Acabado, Entretela
   los indirectos con llave «horas» se reparten por nómina directa.
 - La tarifa por unidad no se publica como costo por hora.
 
+## Energía por metro producido (1.18.0)
+
+La energía no va a un centro por porcentaje: se reparte por metro, como la
+hoja «Resultados de Mantenimiento». En Configuración → Clasificación de
+cuentas, una cuenta de energía con «Reparto: Por metros producidos» lleva una
+fila por centro que la paga (todos deben absorber por unidad producida):
+
+| Cuenta | Centros | $/m |
+|---|---|---|
+| 504.01.0002 Energéticos (luz) | Acabado y Entretelas | luz ÷ metros de los dos |
+| 504.01.0003 Gas | Acabado | gas ÷ metros de Acabado |
+| 504.01.0004 Agua | Acabado | agua ÷ metros de Acabado (la entretela es seca) |
+
+El $/m sale del mayor y de las órdenes de fabricación hechas de los tipos de
+operación de cada centro, en los últimos `energia_metros_meses` meses; cada
+centro carga $/m × sus metros del mes en su pool variable. La fuente queda en
+Costos → Energía por metro (y en la pestaña del período), con botones a los
+apuntes y a las órdenes. Tejido y Tintorería ya no cargan energía: va dentro
+del metro acabado. Cambiar quién paga una cuenta es editar sus filas, sin
+código.
+
 ## Configuración mínima
 
 1. **Centros** (Manufactura → Costos → Configuración): código, naturaleza,
