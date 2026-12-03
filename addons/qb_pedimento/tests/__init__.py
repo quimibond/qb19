@@ -5,3 +5,4 @@ from . import test_documentos_ligados
 from . import test_carga
 from . import test_contab
 from . import test_memoria
+from . import test_requerimiento

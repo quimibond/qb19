@@ -218,6 +218,38 @@
             <field name="required" eval="False"/>
             <field name="solo_virtual" eval="True"/>
         </record>
+        <record id="doc_importacion_cliente" model="qb.pedimento.documento.tipo">
+            <field name="name">Pedimento de importación del cliente (virtual)</field>
+            <field name="sequence">245</field>
+            <field name="operacion">exportacion</field>
+            <field name="required" eval="True"/>
+            <field name="solo_virtual" eval="True"/>
+            <field name="solo_cliente_importacion" eval="True"/>
+        </record>
+
+        <!-- Tipos de operación: quitan del checklist lo que no se pide. Muestras (Jose,
+             2026-12-03): sin carta encomienda ni carta 3.1.8. Mensajería (DHL, UPS, FedEx):
+             la paquetería despacha con su propio agente aduanal. Se editan en Configuración. -->
+        <record id="modalidad_comercial" model="qb.pedimento.modalidad">
+            <field name="name">Compra o venta comercial</field>
+            <field name="sequence">10</field>
+            <field name="operacion">ambas</field>
+            <field name="descripcion">Operación normal con agente aduanal: pide el checklist completo.</field>
+        </record>
+        <record id="modalidad_mensajeria" model="qb.pedimento.modalidad">
+            <field name="name">Mensajería / paquetería</field>
+            <field name="sequence">20</field>
+            <field name="operacion">importacion</field>
+            <field name="excluye_tipo_ids" eval="[(6, 0, [ref('doc_carta_encomienda'), ref('doc_carta_318')])]"/>
+            <field name="descripcion">Compra que llega por DHL, UPS o FedEx y la despacha la paquetería con su propio agente aduanal.</field>
+        </record>
+        <record id="modalidad_muestras" model="qb.pedimento.modalidad">
+            <field name="name">Muestras sin valor comercial</field>
+            <field name="sequence">30</field>
+            <field name="operacion">importacion</field>
+            <field name="excluye_tipo_ids" eval="[(6, 0, [ref('doc_carta_encomienda'), ref('doc_carta_318')])]"/>
+            <field name="descripcion">Muestras que manda un proveedor sin cobrarlas, sin orden de compra.</field>
+        </record>
 
     </data>
 </odoo>

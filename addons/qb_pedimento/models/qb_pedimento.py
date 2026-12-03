@@ -78,11 +78,21 @@ class QbPedimento(models.Model):
         'Número de pedimento', tracking=True, copy=False, index=True,
         help='15 dígitos: año (2), aduana (2), patente (4) y consecutivo (7), p.ej. 26 16 3774 6000206. '
              'El primer dígito del consecutivo es el último dígito del año. Obligatorio desde «Despachado».')
+    numero_importacion_cliente = fields.Char(
+        'Pedimento de importación del cliente', tracking=True, copy=False, index=True,
+        help='En una exportación virtual (V1), el pedimento de importación que hace el cliente '
+             '(Lear, por medio de SPACE). Su archivo va en el documento «Pedimento de importación del cliente».')
     referencia_agencia = fields.Char(
         'Referencia de la agencia', tracking=True,
         help='Referencia o número de cuenta de gastos con que la agencia identifica la operación '
              '(83272, SIN-0661/26). Identifica el expediente antes de que exista el número.')
     operacion = fields.Selection(OPERACIONES, required=True, default='importacion', tracking=True)
+    modalidad_id = fields.Many2one(
+        'qb.pedimento.modalidad', 'Tipo de operación', tracking=True, index=True,
+        default=lambda s: s.env.ref('qb_pedimento.modalidad_comercial', raise_if_not_found=False),
+        domain="[('operacion', 'in', (operacion, 'ambas'))]",
+        help='Compra o venta comercial, mensajería o muestras sin valor comercial. Quita del checklist '
+             'los documentos que no se piden en ese caso (Configuración → Tipos de operación).')
     clave_id = fields.Many2one(
         'qb.pedimento.clave', 'Clave', tracking=True,
         domain="[('operacion', 'in', (operacion, 'ambas'))]")
@@ -204,8 +214,12 @@ class QbPedimento(models.Model):
     documentos_faltantes = fields.Integer(compute='_compute_documentos', store=True)
     documentos_completos = fields.Boolean(compute='_compute_documentos', store=True)
     notas = fields.Html('Observaciones')
+    requerimiento_ids = fields.One2many('qb.pedimento.requerimiento', 'pedimento_id', 'Requerimientos')
+    requerimientos_pendientes = fields.Integer(
+        'Requerimientos pendientes', compute='_compute_requerimientos_pendientes', store=True,
+        help='Requerimientos de la autoridad abiertos o contestados sin resolver.')
 
-    _rec_names_search = ['name', 'numero', 'referencia_agencia']
+    _rec_names_search = ['name', 'numero', 'referencia_agencia', 'numero_importacion_cliente']
 
     _numero_uniq = models.Constraint(
         'unique(company_id, numero)', 'Ya existe un expediente con ese número de pedimento.')
@@ -229,6 +243,8 @@ class QbPedimento(models.Model):
         """Normaliza el número y pone la aduana que trae (se da de alta si
         no está en el catálogo). Se hace al escribir, no en un cálculo, para
         no crear registros dentro de un compute."""
+        if vals.get('numero_importacion_cliente'):
+            vals['numero_importacion_cliente'] = normalizar_numero(vals['numero_importacion_cliente'])
         if 'numero' not in vals:
             return vals
         vals['numero'] = normalizar_numero(vals['numero'])
@@ -253,6 +269,12 @@ class QbPedimento(models.Model):
     def _compute_garantia_pendiente(self):
         for rec in self:
             rec.garantia_pendiente = sum(rec.garantia_ids.mapped('pendiente'))
+
+    @api.depends('requerimiento_ids.state')
+    def _compute_requerimientos_pendientes(self):
+        for rec in self:
+            rec.requerimientos_pendientes = len(
+                rec.requerimiento_ids.filtered(lambda r: r.state in ('abierto', 'contestado')))
 
     @api.depends('documento_ids.cumplido', 'documento_ids.required')
     def _compute_documentos(self):
@@ -307,11 +329,16 @@ class QbPedimento(models.Model):
 
     def write(self, vals):
         res = super().write(self._vals_numero(vals))
-        if {'operacion', 'clave_id'} & set(vals):
+        if {'operacion', 'clave_id', 'modalidad_id', 'partner_id'} & set(vals):
             self._sync_documentos()
         if {'numero', 'picking_ids'} & set(vals):
             self._sync_nativo()
         return res
+
+    @api.onchange('operacion')
+    def _onchange_operacion_modalidad(self):
+        if self.modalidad_id and self.modalidad_id.operacion not in (self.operacion, 'ambas'):
+            self.modalidad_id = self.env.ref('qb_pedimento.modalidad_comercial', raise_if_not_found=False)
 
     @api.onchange('purchase_ids')
     def _onchange_purchase_ids(self):
@@ -329,13 +356,19 @@ class QbPedimento(models.Model):
             self.partner_id = self.partner_id or so.partner_id
             self.incoterm_id = self.incoterm_id or so.incoterm
 
+    def _tipos_aplicables(self, tipos=None):
+        """Tipos de documento que pide este expediente: operación, clave
+        virtual, tipo de operación y si el cliente manda su importación."""
+        self.ensure_one()
+        tipos = tipos if tipos is not None else self.env['qb.pedimento.documento.tipo'].search([])
+        return tipos._applies_to(self.operacion, self.virtual, self.modalidad_id, self.partner_id)
+
     def _sync_documentos(self):
         """Agrega al checklist los tipos de documento que pide la operación
         y quita los que ya no aplican y siguen vacíos (no borra archivos)."""
-        Tipo = self.env['qb.pedimento.documento.tipo']
-        tipos = Tipo.search([])
+        tipos = self.env['qb.pedimento.documento.tipo'].search([])
         for rec in self:
-            aplican = tipos._applies_to(rec.operacion, rec.virtual)
+            aplican = rec._tipos_aplicables(tipos)
             rec.documento_ids.filtered(
                 lambda d: d.tipo_id not in aplican and not d.attachment_ids and not d.no_aplica).unlink()
             faltan = aplican - rec.documento_ids.tipo_id
@@ -402,6 +435,8 @@ class QbPedimento(models.Model):
         if sin_vigencia:
             motivos.append(_('falta la fecha «Vigente hasta» de: %s',
                              ', '.join(sin_vigencia.tipo_id.mapped('name'))))
+        if self.requerimientos_pendientes:
+            motivos.append(_('hay %s requerimiento(s) de la autoridad sin resolver', self.requerimientos_pendientes))
         if not self.cuenta_gastos_total and not self.gasto_move_ids:
             motivos.append(_('falta la cuenta de gastos (total o factura de la agencia)'))
         return motivos

@@ -11,6 +11,7 @@
                 <field name="numero"/>
                 <field name="operacion"/>
                 <field name="clave_id" optional="show"/>
+                <field name="modalidad_id" optional="hide"/>
                 <field name="aduana_id" optional="show"/>
                 <field name="patente" optional="hide"/>
                 <field name="partner_id"/>
@@ -27,6 +28,7 @@
                 <field name="cuenta_gastos_total" sum="Cuenta de gastos" optional="hide"/>
                 <field name="saldo" sum="Saldo" optional="hide"/>
                 <field name="documentos_faltantes" optional="show"/>
+                <field name="requerimientos_pendientes" optional="show"/>
                 <field name="dias_cierre" optional="hide"/>
                 <field name="user_id" widget="many2one_avatar_user" optional="show"/>
                 <field name="state" widget="badge"
@@ -92,6 +94,10 @@
                          invisible="state != 'entregado' or documentos_faltantes == 0">
                         Faltan <field name="documentos_faltantes" class="d-inline"/> documentos obligatorios para cerrar el expediente.
                     </div>
+                    <div class="alert alert-danger" role="alert" invisible="requerimientos_pendientes == 0">
+                        Hay <field name="requerimientos_pendientes" class="d-inline"/> requerimiento(s) de la autoridad
+                        sin resolver (pestaña Requerimientos). El expediente no se cierra hasta resolverlos.
+                    </div>
                     <div class="oe_title">
                         <h1><field name="name"/></h1>
                         <label for="numero"/>
@@ -100,6 +106,7 @@
                     <group>
                         <group string="Operación">
                             <field name="operacion" widget="radio" options="{'horizontal': true}"/>
+                            <field name="modalidad_id" options="{'no_create': True}"/>
                             <field name="clave_id" options="{'no_create': True}"/>
                             <field name="rectificacion" invisible="1"/>
                             <field name="virtual" invisible="1"/>
@@ -110,6 +117,9 @@
                             <field name="partner_id" string="Cliente" invisible="operacion != 'exportacion'"/>
                             <field name="agencia_id"/>
                             <field name="referencia_agencia"/>
+                            <field name="numero_importacion_cliente"
+                                   invisible="operacion != 'exportacion' or not virtual"
+                                   placeholder="26 07 1612 6016485"/>
                         </group>
                         <group string="Fechas">
                             <field name="fecha_factura"/>
@@ -241,6 +251,42 @@
                                 </list>
                             </field>
                         </page>
+                        <page string="Requerimientos" name="requerimientos">
+                            <field name="requerimiento_ids" context="{'default_user_id': user_id}">
+                                <list decoration-danger="vencido" decoration-muted="state in ('resuelto', 'rechazado')">
+                                    <field name="fecha"/>
+                                    <field name="autoridad"/>
+                                    <field name="motivo"/>
+                                    <field name="fecha_limite"/>
+                                    <field name="user_id" widget="many2one_avatar_user"/>
+                                    <field name="vencido" column_invisible="1"/>
+                                    <field name="state" widget="badge"
+                                           decoration-danger="state == 'abierto'" decoration-warning="state == 'contestado'"
+                                           decoration-success="state == 'resuelto'"/>
+                                </list>
+                                <form>
+                                    <group>
+                                        <group>
+                                            <field name="autoridad"/>
+                                            <field name="fecha"/>
+                                            <field name="motivo"/>
+                                            <field name="fecha_limite"/>
+                                            <field name="user_id"/>
+                                        </group>
+                                        <group>
+                                            <field name="state"/>
+                                            <field name="fecha_respuesta"/>
+                                            <field name="oficio_ids" widget="many2many_binary"/>
+                                            <field name="respuesta_attachment_ids" widget="many2many_binary"/>
+                                        </group>
+                                    </group>
+                                    <group>
+                                        <field name="documentos_solicitados" placeholder="Lo que pide la autoridad, un documento por renglón"/>
+                                        <field name="respuesta"/>
+                                    </group>
+                                </form>
+                            </field>
+                        </page>
                         <page string="Embarque" name="embarque">
                             <group>
                                 <group>
@@ -281,7 +327,7 @@
         <field name="model">qb.pedimento</field>
         <field name="arch" type="xml">
             <search>
-                <field name="name" filter_domain="['|', '|', '|', '|', ('name', 'ilike', self), ('numero', 'ilike', self), ('referencia_agencia', 'ilike', self), ('contenedores', 'ilike', self), ('bl', 'ilike', self)]"/>
+                <field name="name" filter_domain="['|', '|', '|', '|', '|', ('name', 'ilike', self), ('numero', 'ilike', self), ('numero_importacion_cliente', 'ilike', self), ('referencia_agencia', 'ilike', self), ('contenedores', 'ilike', self), ('bl', 'ilike', self)]"/>
                 <field name="partner_id"/>
                 <field name="agencia_id"/>
                 <field name="patente"/>
@@ -297,12 +343,14 @@
                 <filter name="abiertos" string="Abiertos" domain="[('state', 'not in', ('cerrado', 'cancelado'))]"/>
                 <filter name="por_cerrar" string="Por cerrar" domain="[('state', '=', 'entregado')]"/>
                 <filter name="faltan_docs" string="Faltan documentos" domain="[('documentos_faltantes', '>', 0), ('state', '!=', 'cancelado')]"/>
+                <filter name="con_requerimiento" string="Con requerimiento pendiente" domain="[('requerimientos_pendientes', '>', 0)]"/>
                 <filter name="saldo_pendiente" string="Saldo sin liquidar" domain="[('saldo', '!=', 0), ('saldo_liquidado', '=', False)]"/>
                 <separator/>
                 <filter name="fecha_pago_f" string="Fecha de pago" date="fecha_pago"/>
                 <separator/>
                 <filter name="group_state" string="Agrupar por etapa" context="{'group_by': 'state'}"/>
                 <filter name="group_operacion" string="Agrupar por operación" context="{'group_by': 'operacion'}"/>
+                <filter name="group_modalidad" string="Agrupar por tipo de operación" context="{'group_by': 'modalidad_id'}"/>
                 <filter name="group_partner" string="Agrupar por proveedor / cliente" context="{'group_by': 'partner_id'}"/>
                 <filter name="group_agencia" string="Agrupar por agencia" context="{'group_by': 'agencia_id'}"/>
                 <filter name="group_aduana" string="Agrupar por aduana" context="{'group_by': 'aduana_id'}"/>

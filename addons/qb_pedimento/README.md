@@ -16,6 +16,37 @@ El diseño y la evidencia de cada decisión están en
 | Cuenta de gastos y garantías | Total de la cuenta de gastos, anticipo y saldo (negativo = a favor de Quimibond, como en el Excel); garantías navieras, depósitos y cuenta aduanera hasta que se devuelven. |
 | Embarque | Incoterm, BL o guía, booking, contenedores, COVE, DODA y Entry. |
 
+## Tipo de operación (desde 1.4.0)
+
+Cada expediente tiene un **tipo de operación** que quita del checklist lo que no se pide
+(Configuración → Tipos de operación, editable):
+
+| Tipo | No se piden |
+|---|---|
+| Compra o venta comercial | (checklist completo) |
+| Mensajería / paquetería (DHL, UPS, FedEx) | Carta encomienda, Carta 3.1.8 |
+| Muestras sin valor comercial | Carta encomienda, Carta 3.1.8 |
+
+Cambiar el tipo rehace el checklist: quita los documentos vacíos que ya no aplican (los que
+tienen archivo se quedan) y repone los que vuelven a aplicar.
+
+**Pedimento de importación del cliente.** En la venta virtual (V1) hay dos pedimentos: nuestra
+exportación y la importación del cliente. El documento «Pedimento de importación del cliente
+(virtual)» se pide solo en exportaciones virtuales a clientes con la casilla **Nos manda su
+pedimento de importación** (contacto → Ventas y compras, debajo de «Venta con pedimento
+virtual»): Lear y FXI sí, Shawmut no. Su número va en «Pedimento de importación del cliente» y,
+al cargar el expediente, el archivo que trae ese número cae en su documento y no en el
+«Pedimento pagado».
+
+## Requerimientos de la autoridad (desde 1.4.0)
+
+Cuando la Secretaría de Economía, la aduana o el SAT rechaza la operación o pide documentos, se
+registra en la pestaña **Requerimientos** del expediente: autoridad, fecha, motivo, documentos que
+piden, fecha límite, responsable, oficio, respuesta y estado (Abierto, Contestado, Resuelto,
+Rechazo definitivo). Con fecha límite deja una actividad al responsable que vence ese día. El
+expediente muestra un aviso y **no se cierra** con requerimientos abiertos o contestados sin
+resolver. Reporte: Pedimentos → Reportes → Requerimientos de la autoridad.
+
 ## Cargar el expediente completo
 
 En el expediente, botón **Cargar expediente**. También está arriba de la pestaña Documentos.
@@ -55,7 +86,7 @@ cuándo fue. Usa `quimibond_intelligence.supabase_url` y `supabase_service_key` 
 
 - El expediente nace con su folio (`PED00001`) aunque todavía no haya número: la compra, la recepción y el seguimiento avanzan sin él y se busca por folio, número o referencia de la agencia.
 - **Despachado** exige el número de pedimento.
-- **Cerrado** exige además la fecha de entrega o cruce, todos los documentos obligatorios vigentes a la fecha de pago y la cuenta de gastos (el total o la factura de la agencia).
+- **Cerrado** exige además que no haya requerimientos de la autoridad sin resolver, la fecha de entrega o cruce, todos los documentos obligatorios vigentes a la fecha de pago y la cuenta de gastos (el total o la factura de la agencia).
 - «Días hábiles a cierre» mide el indicador C2-05 (meta: 5).
 
 ## Lo que hace solo

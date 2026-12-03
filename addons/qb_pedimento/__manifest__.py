@@ -45,6 +45,7 @@ Diseño y evidencia: docs/superpowers/specs/2026-10-23-pedimentos-design.md
         'views/qb_pedimento_catalog_views.xml',
         'views/qb_pedimento_carga_views.xml',
         'views/qb_pedimento_views.xml',
+        'views/qb_pedimento_requerimiento_views.xml',
         'views/qb_pedimento_garantia_views.xml',
         'views/res_partner_views.xml',
         'views/res_config_settings_views.xml',
