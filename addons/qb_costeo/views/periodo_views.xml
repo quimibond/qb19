@@ -45,6 +45,63 @@
         <field name="context">{'search_default_por_periodo': 1}</field>
     </record>
 
+    <record id="view_qb_periodo_energia_list" model="ir.ui.view">
+        <field name="name">qb.periodo.energia.list</field>
+        <field name="model">qb.periodo.energia</field>
+        <field name="arch" type="xml">
+            <list create="false" edit="false" delete="false" decoration-muted="excluido">
+                <field name="period"/>
+                <field name="account_id"/>
+                <field name="centro_id"/>
+                <field name="meses" optional="hide"/>
+                <field name="fecha_desde"/>
+                <field name="gasto_ventana"/>
+                <field name="metros_ventana"/>
+                <field name="factor"/>
+                <field name="metros_mes"/>
+                <field name="cargado" sum="Total"/>
+                <field name="gasto_mes" optional="hide"/>
+                <field name="metros_centro_ventana" optional="hide"/>
+                <field name="excluido" optional="hide"/>
+                <button name="action_ver_apuntes" type="object" string="Apuntes" icon="fa-book"/>
+                <button name="action_ver_produccion" type="object" string="Producción" icon="fa-industry"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_qb_periodo_energia_pivot" model="ir.ui.view">
+        <field name="name">qb.periodo.energia.pivot</field>
+        <field name="model">qb.periodo.energia</field>
+        <field name="arch" type="xml">
+            <pivot>
+                <field name="period" type="row" interval="month"/>
+                <field name="account_id" type="col"/>
+                <field name="cargado" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="view_qb_periodo_energia_search" model="ir.ui.view">
+        <field name="name">qb.periodo.energia.search</field>
+        <field name="model">qb.periodo.energia</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="account_id"/>
+                <field name="centro_id"/>
+                <filter name="por_periodo" string="Período" context="{'group_by': 'period'}"/>
+                <filter name="por_cuenta" string="Cuenta" context="{'group_by': 'account_id'}"/>
+                <filter name="por_centro" string="Centro" context="{'group_by': 'centro_id'}"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_qb_periodo_energia" model="ir.actions.act_window">
+        <field name="name">Energía por metro</field>
+        <field name="res_model">qb.periodo.energia</field>
+        <field name="view_mode">list,pivot</field>
+        <field name="context">{'search_default_por_periodo': 1}</field>
+    </record>
+
     <record id="view_qb_periodo_list" model="ir.ui.view">
         <field name="name">qb.periodo.list</field>
         <field name="model">qb.periodo</field>
@@ -116,6 +173,25 @@
                                     <field name="ociosidad"/>
                                     <field name="capacidad_superada"/>
                                     <field name="publicada"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Energía por metro" invisible="not energia_ids">
+                            <field name="energia_ids" readonly="1">
+                                <list decoration-muted="excluido">
+                                    <field name="account_id"/>
+                                    <field name="centro_id"/>
+                                    <field name="fecha_desde"/>
+                                    <field name="gasto_ventana"/>
+                                    <field name="metros_ventana"/>
+                                    <field name="factor"/>
+                                    <field name="metros_mes"/>
+                                    <field name="cargado" sum="Total"/>
+                                    <field name="gasto_mes" optional="hide"/>
+                                    <field name="metros_centro_ventana" optional="hide"/>
+                                    <field name="excluido" optional="hide"/>
+                                    <button name="action_ver_apuntes" type="object" string="Apuntes" icon="fa-book"/>
+                                    <button name="action_ver_produccion" type="object" string="Producción" icon="fa-industry"/>
                                 </list>
                             </field>
                         </page>
