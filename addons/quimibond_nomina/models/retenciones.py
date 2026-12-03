@@ -28,6 +28,15 @@ mes (``isr_mensual._qb_nomina_periodos_del_mes``); Infonavit, la cuota
    Cuando las nóminas anteriores retuvieron lo suyo (lo normal), el recibo
    retiene la cuota de siempre, sin redondeos nuevos.
 
+3. **Infonavit: el saldo del bimestre** (1.37.1). Si la cuota cambia a medio
+   bimestre, NOI no aplica la cuota nueva ÷ pagos del bimestre: reparte lo que
+   falta de la cuota nueva entre las nóminas que quedan, aunque las anteriores
+   hayan retenido de más. Y la última nómina del bimestre lleva solo el saldo
+   pendiente (Lorena Mondragón, 3-dic-2026). María del Carmen Nieves (S-318):
+   aviso del 20-nov-2026 por 3,225.16 mensuales (6,465.32 bimestrales) después
+   de tres semanas a 824.27; NOI retiene (6,465.32 − 3 × 824.27) ÷ 5 = 798.50
+   en las semanas 49 y 50 (Odoo retenía 6,465.32 ÷ 8 = 808.17).
+
 **Cuándo no se recupera** (y se retiene la cuota de siempre): si falta algún
 recibo anterior del mes o del bimestre (el historial no está completo y no se
 sabe cuánto se retuvo), o si alguno sigue en borrador. Para las corridas
@@ -75,7 +84,8 @@ def _qb_fonacot_ultima(importe, periodos, cuota):
 class HrPayslip(models.Model):
     _inherit = 'hr.payslip'
 
-    def _qb_retencion_recuperada(self, codigo, inicio, desde, cuota, esperado, debe, n_previos, n_restantes):
+    def _qb_retencion_recuperada(self, codigo, inicio, desde, cuota, esperado, debe, n_previos, n_restantes,
+                                 saldo=False):
         """Lo que retiene este recibo de ``codigo`` (positivo).
 
         ``inicio``: primer día del mes o bimestre. ``desde``: desde cuándo
@@ -83,7 +93,12 @@ class HrPayslip(models.Model):
         terminan ese día o después). ``cuota``: lo normal de este recibo;
         ``esperado``: lo que debieron retener los ``n_previos`` recibos
         anteriores; ``debe``: el total del mes o bimestre desde ``desde``;
-        ``n_restantes``: este recibo y los que faltan."""
+        ``n_restantes``: este recibo y los que faltan.
+
+        ``saldo`` (Infonavit, 1.37.1): además de recuperar lo que faltó, el
+        recibo reparte el **saldo** del bimestre cuando los anteriores
+        retuvieron de más (la cuota bajó a medio bimestre), y la última nómina
+        del bimestre retiene exactamente lo que falta, como NOI."""
         self.ensure_one()
         if not n_previos or n_restantes <= 0:
             return cuota
@@ -99,7 +114,10 @@ class HrPayslip(models.Model):
             return cuota
         retenido = -sum(l.total for l in recibos.line_ids if l.code == codigo)
         if retenido >= esperado - TOLERANCIA * n_previos:
-            return cuota
+            if not saldo:
+                return cuota
+            if n_restantes > 1 and retenido <= esperado + TOLERANCIA * n_previos:
+                return cuota
         return max(debe - retenido, 0.0) / n_restantes
 
     # ------------------------------------------------------------------
