@@ -119,6 +119,23 @@ def armar(pagos):
     return res
 
 
+def repartir_pension(importe, porcentajes):
+    """Reparte la pensión retenida a un trabajador entre sus beneficiarios.
+
+    ``porcentajes``: el porcentaje de cada beneficiario, en el orden del
+    archivo. Cada uno recibe su porcentaje redondeado al centavo y el último
+    se lleva lo que falte, para que la suma sea exactamente lo retenido (NOI,
+    semana 50 de 2026: 1,915.30 al 40/30/30 = 766.12 + 574.59 + 574.59). Si
+    los porcentajes no suman 100 se reparte en proporción a ellos."""
+    total = centavos(importe)
+    suma = float(sum(porcentajes))
+    if total <= 0 or not porcentajes or suma <= 0:
+        return [0.0] * len(porcentajes)
+    partes = [int(round(total * pct / suma)) for pct in porcentajes[:-1]]
+    partes.append(total - sum(partes))
+    return [p / 100.0 for p in partes]
+
+
 def contenido(renglones):
     """Texto del archivo: cada renglón con CRLF, también el último."""
     return ''.join(r['renglon'] + FIN_DE_LINEA for r in renglones)
