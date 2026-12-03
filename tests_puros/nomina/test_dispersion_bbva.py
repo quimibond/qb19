@@ -83,3 +83,35 @@ def test_consecutivo_por_archivo():
     res = disp.armar(pagos)
     assert [r['renglon'][:9] for r in res['bbva']] == ['000000001', '000000002']
     assert res['interbancario'][0]['renglon'][:9] == '000000001'
+
+
+def test_repartir_pension_como_noi():
+    """Semana 50 de 2026 en NOI: 1,915.30 retenidos al 40/30/30."""
+    assert disp.repartir_pension(1915.30, [40, 30, 30]) == [766.12, 574.59, 574.59]
+
+
+def test_repartir_pension_resto_al_ultimo():
+    partes = disp.repartir_pension(100.0, [1, 1, 1])
+    assert partes == [33.33, 33.33, 33.34]
+    assert round(sum(partes), 2) == 100.0
+
+
+def test_repartir_pension_sin_retencion():
+    assert disp.repartir_pension(0, [50, 50]) == [0.0, 0.0]
+    assert disp.repartir_pension(500.0, []) == []
+
+
+def test_archivos_de_pension():
+    """La pensión sale en sus propios archivos, con el mismo layout."""
+    partes = disp.repartir_pension(1915.30, [40, 30, 30])
+    res = disp.armar([
+        {'clave': 'S-7', 'nombre': 'Beneficiaria Uno', 'importe': partes[0],
+         'clabe': '', 'numero': '0123456789', 'es_bbva': True},
+        {'clave': 'S-7', 'nombre': 'Beneficiaria Dos', 'importe': partes[1],
+         'clabe': '072445009876543217', 'numero': '', 'es_bbva': False},
+        {'clave': 'S-7', 'nombre': 'Beneficiaria Tres', 'importe': partes[2],
+         'clabe': '072445009876543217', 'numero': '', 'es_bbva': False},
+    ])
+    assert [r['renglon'][:9] for r in res['interbancario']] == ['000000001', '000000002']
+    assert res['bbva'][0]['renglon'][47:62] == '000000000076612'
+    assert disp.centavos(disp.total(res['bbva']) + disp.total(res['interbancario'])) == 191530
