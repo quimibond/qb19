@@ -25,6 +25,11 @@ class NominaDispersion(models.TransientModel):
     archivo_bbva_nombre = fields.Char(readonly=True)
     archivo_interbancario = fields.Binary(string="Interbancario", readonly=True, attachment=False)
     archivo_interbancario_nombre = fields.Char(readonly=True)
+    archivo_pension_bbva = fields.Binary(string="Pensión mismo banco (BBVA)", readonly=True, attachment=False)
+    archivo_pension_bbva_nombre = fields.Char(readonly=True)
+    archivo_pension_interbancario = fields.Binary(string="Pensión interbancario", readonly=True,
+                                                  attachment=False)
+    archivo_pension_interbancario_nombre = fields.Char(readonly=True)
     resumen = fields.Html(readonly=True, sanitize=True)
     generado = fields.Boolean(readonly=True)
 
@@ -60,9 +65,12 @@ class NominaDispersion(models.TransientModel):
         return 'BBVA' in texto or texto.startswith('BCMR') or ' BCMR' in texto
 
     def _pagos(self):
+        """``(pagos, pensiones)``: lo que se le deposita a cada trabajador y, aparte,
+        lo que se le retuvo de pensión alimenticia repartido entre sus beneficiarios."""
         Reporte = self.env['qb.nomina.reporte']
         conceptos = self.env['qb.nomina.concepto.noi'].search([])._qb_para_calculo()
-        pagos = []
+        pagos, pensiones = [], []
+        Beneficiario = self.env['qb.nomina.pension.beneficiario']
         for slip in self._recibos():
             lineas = Reporte._lineas(slip)
             nomina = nomina_del_recibo(slip.employee_id.registration_number, slip.version_id.schedule_pay)
@@ -80,9 +88,28 @@ class NominaDispersion(models.TransientModel):
                 'numero': cuenta.acc_number if cuenta else '',
                 'es_bbva': self._es_bbva(cuenta) if cuenta else False,
             })
-        return pagos
+            pension = -sum(slip.line_ids.filtered(lambda l: l.code == 'CHILD_SUPPORT').mapped('total'))
+            if disp.centavos(pension) <= 0:
+                continue
+            beneficiarios = Beneficiario.search([('employee_id', '=', empleado.id)])
+            if not beneficiarios:
+                pensiones.append({'clave': empleado.registration_number or '', 'importe': pension,
+                                  'nombre': _("Pensión de %s", empleado.name), 'clabe': '', 'numero': '',
+                                  'es_bbva': False, 'sin_beneficiario': True})
+                continue
+            partes = disp.repartir_pension(pension, beneficiarios.mapped('porcentaje'))
+            for beneficiario, importe in zip(beneficiarios, partes):
+                pensiones.append({
+                    'clave': empleado.registration_number or '',
+                    'nombre': beneficiario.name,
+                    'importe': importe,
+                    'clabe': beneficiario.clabe or '',
+                    'numero': beneficiario.cuenta_bbva or '',
+                    'es_bbva': bool(beneficiario.cuenta_bbva),
+                })
+        return pagos, pensiones
 
-    def _resumen_html(self, res):
+    def _resumen_html(self, res, pen):
         def dinero(valor):
             return '{:,.2f}'.format(valor)
         filas = [
@@ -91,29 +118,50 @@ class NominaDispersion(models.TransientModel):
             '<tr><td>Interbancario</td><td class="text-end">%d</td><td class="text-end">%s</td></tr>'
             % (len(res['interbancario']), dinero(disp.total(res['interbancario']))),
         ]
+        if pen['bbva'] or pen['interbancario'] or pen['pendientes']:
+            filas += [
+                '<tr><td>Pensión mismo banco (BBVA)</td><td class="text-end">%d</td><td class="text-end">%s</td></tr>'
+                % (len(pen['bbva']), dinero(disp.total(pen['bbva']))),
+                '<tr><td>Pensión interbancario</td><td class="text-end">%d</td><td class="text-end">%s</td></tr>'
+                % (len(pen['interbancario']), dinero(disp.total(pen['interbancario']))),
+            ]
         html = ('<table class="table table-sm"><thead><tr><th>Archivo</th><th class="text-end">Trabajadores</th>'
                 '<th class="text-end">Importe</th></tr></thead><tbody>%s</tbody></table>' % ''.join(filas))
-        if res['pendientes']:
+        pendientes = res['pendientes'] + [
+            dict(p, motivo=_("Pensión sin beneficiario dado de alta") if p.get('sin_beneficiario')
+                 else _("Pensión: %s", p['motivo'])) for p in pen['pendientes']]
+        if pendientes:
             pend = ''.join('<tr><td>%s</td><td>%s</td><td class="text-end">%s</td><td>%s</td></tr>' % (
-                p['clave'], p['nombre'], dinero(p['importe'] or 0.0), p['motivo']) for p in res['pendientes'])
+                p['clave'], p['nombre'], dinero(p['importe'] or 0.0), p['motivo']) for p in pendientes)
             html += ('<p><strong>No van en los archivos (%d):</strong></p><table class="table table-sm"><thead><tr>'
                      '<th>Clave</th><th>Nombre</th><th class="text-end">Efectivo</th><th>Motivo</th></tr></thead>'
-                     '<tbody>%s</tbody></table>' % (len(res['pendientes']), pend))
+                     '<tbody>%s</tbody></table>' % (len(pendientes), pend))
         return html
 
     def action_generar(self):
         self.ensure_one()
-        res = disp.armar(self._pagos())
+        pagos, pensiones = self._pagos()
+        res = disp.armar(pagos)
+        pen = disp.armar(pensiones)
         nombre = (self.payslip_run_id.name or 'nomina').replace('/', '-')
-        valores = {'resumen': self._resumen_html(res), 'generado': True,
-                   'archivo_bbva': False, 'archivo_bbva_nombre': False,
-                   'archivo_interbancario': False, 'archivo_interbancario_nombre': False}
+        valores = {'resumen': self._resumen_html(res, pen), 'generado': True}
+        for campo in ('archivo_bbva', 'archivo_interbancario', 'archivo_pension_bbva',
+                      'archivo_pension_interbancario'):
+            valores[campo] = False
+            valores[campo + '_nombre'] = False
         if res['bbva']:
             valores['archivo_bbva'] = base64.b64encode(disp.contenido(res['bbva']).encode('ascii'))
             valores['archivo_bbva_nombre'] = 'BBVA %s.txt' % nombre
         if res['interbancario']:
             valores['archivo_interbancario'] = base64.b64encode(disp.contenido(res['interbancario']).encode('ascii'))
             valores['archivo_interbancario_nombre'] = 'Interbancario %s.txt' % nombre
+        if pen['bbva']:
+            valores['archivo_pension_bbva'] = base64.b64encode(disp.contenido(pen['bbva']).encode('ascii'))
+            valores['archivo_pension_bbva_nombre'] = 'Pension BBVA %s.txt' % nombre
+        if pen['interbancario']:
+            valores['archivo_pension_interbancario'] = base64.b64encode(
+                disp.contenido(pen['interbancario']).encode('ascii'))
+            valores['archivo_pension_interbancario_nombre'] = 'Pension interbancario %s.txt' % nombre
         self.write(valores)
         return {
             'type': 'ir.actions.act_window',
