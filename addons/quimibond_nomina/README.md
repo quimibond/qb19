@@ -1491,3 +1491,13 @@ for k, v in cv.items():                      # las llaves del módulo de Odoo, y
   también para los de turno de 12 h. El neto del recibo no cambia (se paga por días);
   verificado en el recibo piloto 5071 de la semana 43. El horario por defecto de la
   empresa es el de oficina: a un ingreso de planta hay que ponerle el 37 a mano.
+
+### 36. SDI del finiquito en el XML (1.39.1)
+
+La estructura de finiquito (11) no tiene la regla `INT_DAY_WAGE_BASE`, así que
+el XML del finiquito mandaba `SalarioDiarioIntegrado` y `SalarioBaseCotApor`
+iguales al salario diario simple (recibos de prueba 5827 y 5828 de Ivi Zavala:
+379.80 en lugar de 394.61). Ahora, cuando el recibo no trae la línea, el SDI
+sale como lo calcula esa regla en «Paga regular»: el SDI declarado ante el IMSS
+en el contrato (`sdi_imss`) y, si no hay, factor de integración × salario
+diario. `SalarioBaseCotApor` es ese SDI topado a 25 UMA. Las reglas no cambian.
