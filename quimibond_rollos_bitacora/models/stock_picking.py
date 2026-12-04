@@ -100,6 +100,13 @@ class StockPicking(models.Model):
         clave = self._qb_traslado_rollos() if self else False
         if not clave:
             return super()._barcode_scan_extension(barcode)
+        # En el onchange del cliente ``self`` es una copia virtual del formulario: las lecturas y escrituras van al
+        # registro real (las líneas se guardan en la base, como hace la lectura de mrp_caja_surtido).
+        real = self._origin if self._origin else self
+        return real._qb_leer_etiqueta(clave, barcode)
+
+    def _qb_leer_etiqueta(self, clave, barcode):
+        self.ensure_one()
         if self.state in ('done', 'cancel'):
             raise UserError(_('El traslado %s ya está cerrado.', self.name))
         lote = self._qb_lote_escaneado(barcode)

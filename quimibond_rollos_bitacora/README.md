@@ -714,6 +714,13 @@ botón de Rama.
 - Vista de JUNTAR TRAMOS: «Lleva tara (tubo o empaque)» ahora tiene etiqueta y está junto a la tara y el peso.
 - Pruebas: `test_83b` (ampliada) y `test_83e`.
 
+## 3.33.1 (la lectura de etiquetas guarda desde el formulario, 3-dic-2026)
+
+Prueba de punta a punta en la base local: al escanear una etiqueta en el traslado de entrada, el campo se limpiaba pero la línea
+no quedaba como leída. El cliente web lanza el onchange sobre una copia virtual del formulario y el cambio de `picked` solo se
+hacía en memoria. Ahora la lectura trabaja sobre el registro real del traslado (`_origin`), igual que la lectura de
+`mrp_caja_surtido`. Prueba 96 (falla sin el arreglo).
+
 ## 3.33.0 (traslados abiertos de rollos para Almacén, 3-dic-2026)
 
 Dirección (2026-12-03): al cerrar las órdenes, la tela y el desperdicio salen en traslados que **quedan abiertos** y Almacén
