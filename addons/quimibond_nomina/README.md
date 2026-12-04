@@ -1273,7 +1273,7 @@ Odoo en 92 de 94 trabajadores; los otros son S-25 y S-41 (9.06 de ISR que NOI
 no retuvo, en aclaración con RH) y dos de un centavo (S-4, S-15). Dos nombres
 Los nombres salen iguales, salvo S-229: Odoo tiene «TRINDAD» y el banco «TRINIDAD».
 
-### 35. Horas extra triples en la lista de incidencias (1.39.0)
+### 35. Horas extra triples en la lista de incidencias (1.39.0, retirado en 1.40.0)
 
 Jose, 2-dic-2026: las horas extra se pagan como dice la LFT (art. 67 y 68): las
 primeras 9 de la semana dobles y las que pasan de 9 **triples**. Hasta 1.38.0 la
@@ -1491,3 +1491,13 @@ for k, v in cv.items():                      # las llaves del módulo de Odoo, y
   también para los de turno de 12 h. El neto del recibo no cambia (se paga por días);
   verificado en el recibo piloto 5071 de la semana 43. El horario por defecto de la
   empresa es el de oficina: a un ingreso de planta hay que ponerle el 37 a mano.
+
+### 37. Sin horas triples: el excedente de 9 va sencillo (1.40.0)
+
+Jose, 3-dic-2026: en Quimibond no hay horas triples en el recibo. Se regresa a
+como estaba antes de 1.39.0 (y como NOI): de las «HE autorizadas» de la semana,
+las primeras 9 son **dobles** (`HE_DOBLE`) y el resto va como **horas sencillas**
+(`H_SENCILLA`, P017 OTRAS PERCEPCIONES en NOI), junto con las «Sencillas a mano»
+(bono rama, pendientes). Se quitan la columna «HE triples» y la entrada
+`HE_TRIPLE` de «Pasar a recibos». Da igual si RH captura el excedente en «HE
+autorizadas» o en «Sencillas a mano»: las dos se pagan al 100 %.
