@@ -2767,3 +2767,30 @@ class TestInspeccionEstacion(TransactionCase):
         if desp and desp_ajeno and desp_ajeno not in desp.move_line_ids.lot_id:
             with self.assertRaisesRegex(UserError, 'no pertenece a la orden|Lote no encontrado'):
                 self._leer(desp, desp_ajeno.name)
+
+    def test_96_la_lectura_desde_el_formulario_guarda_en_el_registro_real(self):
+        """3.33.1: el cliente web dispara el onchange sobre una copia virtual del formulario; la lectura debe guardar la
+        línea leída en la base (con ``self`` virtual, ``picked`` solo cambiaba en memoria y se perdía)."""
+        self.env['ir.config_parameter'].sudo().set_param('quimibond_rollos_bitacora.validar_traspasos_calidad', False)
+        orden_m, orden_kg, wo, rollos = self._bano((50.0, 40.0))
+        self._inspeccionar(orden_kg, wo, rollos[0], 50.6, 585.0, 'PQ')
+        self._inspeccionar(orden_kg, wo, rollos[1], 40.6, 470.0, 'FE')
+        self._cerrar_bano(orden_kg)
+        traslado = self._traslados_de(orden_m, 'ENT')
+        finales = orden_m.rollo_final_m_ids.sorted('secuencia')
+        virtual = traslado.new({}, origin=traslado)
+        virtual.barcode_scan_batch = finales[0].name
+        virtual._onchange_barcode_scan_batch()
+        self.env.flush_all()
+        self.env.invalidate_all()
+        leidas = traslado.move_line_ids.filtered('picked').lot_id
+        self.assertEqual(leidas, finales[0].lot_id, 'La lectura desde el formulario quedó en la base')
+        # Limpiar y leer desde cero también guarda la línea con su destino
+        traslado.action_prepare_for_physical_scan()
+        virtual = traslado.new({}, origin=traslado)
+        virtual.barcode_scan_batch = finales[1].name
+        virtual._onchange_barcode_scan_batch()
+        self.env.flush_all()
+        self.env.invalidate_all()
+        self.assertEqual(traslado.move_line_ids.lot_id, finales[1].lot_id)
+        self.assertEqual(traslado.move_line_ids.location_dest_id, self.ubic['FE'])
