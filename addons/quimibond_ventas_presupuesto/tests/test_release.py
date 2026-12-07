@@ -470,23 +470,54 @@ class TestRelease(TransactionCase):
         by_week = {ln.week: ln.qty_venta for ln in self._forecast()}
         self.assertEqual(by_week, {weeks[0]: 30, weeks[2]: 70}, "Un embarque cada 2 semanas")
 
-    def test_12b_embarques_por_mes_calendario(self):
-        """3.39.0 (Jose, 1-dic, FXI Juárez): las semanas del cliente de un mes salen juntas N semanas antes del
-        primer lunes del mes; la línea lleva la primera fecha del cliente del mes (cuenta en ese mes)."""
-        self._terms({'frozen_weeks': 0, 'group_mode': 'mes', 'month_lead_weeks': 2})
-        may = [date(2040, 5, 7), date(2040, 5, 14), date(2040, 5, 21), date(2040, 5, 28)]
-        release = self._release(self._lear_text(list(zip(may + [date(2040, 6, 4)], (10, 20, 30, 40, 5)))))
+    def _apply_mes(self, weeks, ref='000950'):
+        release = self._release(self._lear_text(weeks, ref=ref))
         release.action_read()
-        self._confirm_part()
+        if not self.env['qb.customer.part'].search([
+                ('partner_id', '=', self.customer.id), ('customer_part', '=', 'LX00000001AA'),
+                ('state', '=', 'confirmado')]):
+            self._confirm_part()
         release.action_mark_reviewed()
         release.action_apply()
+        return release
+
+    def test_12b_embarques_por_mes_calendario(self):
+        """3.39.0 (Jose, 1-dic) y 3.40.0 (7-dic, FXI Juárez): las semanas cuya fecha del cliente cae en un mes se
+        entregan el último lunes del mes anterior y se embarcan con los 5 días hábiles de adelanto."""
+        self.profile.date_basis = 'entrega'
+        self._terms({'frozen_weeks': 0, 'group_mode': 'mes', 'month_lead_weeks': 1, 'lead_days': 5})
+        may = [date(2040, 5, 7), date(2040, 5, 14), date(2040, 5, 21), date(2040, 5, 28)]
+        self._apply_mes(list(zip(may + [date(2040, 6, 4)], (10, 20, 30, 40, 5))))
         lines = {ln.week: ln for ln in self._forecast()}
         self.assertEqual({w: ln.qty_venta for w, ln in lines.items()},
                          {date(2040, 4, 23): 100, date(2040, 5, 21): 5},
-                         "Mayo (primer lunes 7-may) sale el 23-abr; junio (4-jun), el 21-may")
-        self.assertEqual(lines[date(2040, 4, 23)].delivery_date, date(2040, 5, 7))
-        self.assertEqual(lines[date(2040, 4, 23)].month, date(2040, 5, 1), "El embarque de mayo cuenta en mayo")
-        self.assertIn("Junta la entrega del 28-05", lines[date(2040, 4, 23)].regla_nota)
+                         "Mayo se entrega el 30-abr y sale el 23-abr; junio se entrega el 28-may y sale el 21-may")
+        may_line = lines[date(2040, 4, 23)]
+        self.assertEqual((may_line.delivery_date, may_line.mes_cubre), (date(2040, 4, 30), date(2040, 5, 1)))
+        self.assertEqual(may_line.qty_propuesta, 100)
+        self.assertIn("Junta la entrega del 28-05", may_line.regla_nota)
+
+    def test_12d_por_mes_no_duplica_y_propone(self):
+        """3.40.0 (Jose, 7-dic): si Ventas ajustó y movió la línea del mes, el siguiente release no crea otra para
+        el mismo mes; deja la cantidad nueva como propuesta y «Usar la propuesta del release» la acepta."""
+        self.profile.date_basis = 'entrega'
+        self._terms({'frozen_weeks': 0, 'group_mode': 'mes', 'month_lead_weeks': 1, 'lead_days': 5})
+        may = [date(2040, 5, 7), date(2040, 5, 14), date(2040, 5, 21), date(2040, 5, 28)]
+        self._apply_mes(list(zip(may, (10, 20, 30, 40))))
+        line = self._forecast()
+        self.assertEqual(len(line), 1)
+        line.write({'week': date(2040, 4, 30), 'qty_origen': 120.0})
+        self.assertTrue(line.ajustado)
+        self.assertEqual(line.delivery_date, date(2040, 5, 7), "Mover la semana recorre la entrega")
+
+        self._apply_mes(list(zip(may, (50, 20, 30, 40))), ref='000951')
+        self.assertEqual(self._forecast(), line, "No se crea otra línea para mayo")
+        self.assertEqual((line.week, line.qty_venta, line.delivery_date), (date(2040, 4, 30), 120, date(2040, 5, 7)))
+        self.assertEqual(line.qty_propuesta, 140)
+        self.assertTrue(line.propuesta_distinta)
+        self.assertTrue(line.release_cambio)
+        line.action_qb_volver_release()
+        self.assertEqual((line.qty_venta, line.ajustado, line.propuesta_distinta), (140, False, False))
 
     def test_12c_mover_la_semana_mueve_la_entrega(self):
         """3.39.0: mover a mano la semana recorre la fecha de entrega; no puede quedar antes del embarque."""

@@ -130,49 +130,88 @@ def test_baja_en_semana_con_pedido_se_descuenta_de_las_siguientes():
     assert "Descuenta 100" in notes[w(1)]
 
 
-# --- 3.39.0: embarques por mes calendario (Jose, 1-dic-2026, FXI Juárez) -------------------------------
+# --- Embarques por mes calendario: 3.39.0 (Jose, 1-dic-2026) y la regla de 3.40.0 (7-dic), FXI Juárez ------------
 
-def test_primer_lunes_y_embarque_del_mes():
+def _ship(fecha):
+    """Embarque con 5 días hábiles de adelanto, como FXI Juárez."""
+    return reglas.restar_dias_habiles(fecha, 5)
+
+
+def test_primer_lunes_y_entrega_del_mes():
     assert reglas.primer_lunes(date(2027, 5, 20)) == date(2027, 5, 3)
     assert reglas.primer_lunes(date(2027, 3, 9)) == date(2027, 3, 1)
-    assert reglas.embarque_del_mes(date(2027, 5, 1), 2) == date(2027, 4, 19)
+    assert reglas.entrega_del_mes(date(2027, 5, 1), 1) == date(2027, 4, 26), "último lunes de abril"
+    assert reglas.entrega_del_mes(date(2027, 6, 1), 1) == date(2027, 5, 31), "último lunes de mayo"
+    assert reglas.entrega_del_mes(date(2027, 3, 1), 1) == date(2027, 2, 22)
 
 
-def test_caso_real_fxi_mayo_2027_un_embarque_el_19_de_abril():
-    """Release 21482, IWD038Q46JNT163 en yardas: las entregas del cliente son lunes y se embarcan una semana
-    antes (5 días hábiles). Mayo (3–31 may) suma 9,580 yd y sale el 19 abr con rollos de 1,000: 10,000."""
-    cliente = {date(2027, 4, 19): 2813, date(2027, 4, 26): 1064, date(2027, 5, 3): 3145, date(2027, 5, 10): 1102,
-               date(2027, 5, 17): 1741, date(2027, 5, 24): 1058, date(2027, 5, 31): 2534, date(2027, 6, 7): 1685}
+def _release_21536(cliente):
     pide = {d - timedelta(weeks=1): float(q) for d, q in cliente.items()}
     fecha = {d - timedelta(weeks=1): d for d in cliente}
+    return pide, fecha
+
+
+def test_caso_real_21536_nt163_mayo_2027():
+    """Release 21536 (4-dic), IWD038Q46JNT163 en yardas, fechas de entrega del cliente (lunes). Mayo suma 9,545 yd:
+    10,000 yd con rollos de 1,000, entrega el 26 abr y embarque la semana del 19 abr."""
+    cliente = {date(2027, 4, 19): 2822, date(2027, 4, 26): 1993, date(2027, 5, 3): 2644, date(2027, 5, 10): 1756,
+               date(2027, 5, 17): 1158, date(2027, 5, 24): 1797, date(2027, 5, 31): 2190, date(2027, 6, 7): 1143}
+    pide, fecha = _release_21536(cliente)
     entregas = {}
     result, notes = reglas.aplicar_reglas(
-        pide, {}, date(2026, 11, 30), congeladas=3, por_mes=2, fecha_cliente=fecha, entregas=entregas,
-        redondear=lambda q: reglas.redondear_arriba(q, 1000))
+        pide, {}, date(2026, 12, 7), congeladas=3, por_mes=1, fecha_cliente=fecha, entregas=entregas,
+        embarque=_ship, redondear=lambda q: reglas.redondear_arriba(q, 1000))
     abr19 = date(2027, 4, 19)
     assert result[abr19] == 10000.0
-    assert "Redondeado de 9580 a 10000" in notes[abr19]
-    assert entregas[abr19] == date(2027, 5, 3), "El embarque de mayo se cuenta en mayo"
-    # Abril (19 y 26 abr) sale el 22 de marzo; junio (primer lunes 7-jun), el 24 de mayo.
-    assert result[date(2027, 3, 22)] == 4000.0
+    assert "Redondeado de 9545 a 10000" in notes[abr19]
+    assert entregas[abr19] == (date(2027, 4, 26), date(2027, 5, 1))
+    # Abril (19 y 26 abr): entrega el 29 mar, embarque el 22 mar. Junio: entrega el 31 may, embarque el 24 may.
+    assert result[date(2027, 3, 22)] == 5000.0
     assert result[date(2027, 5, 24)] == 2000.0
     for week in (date(2027, 4, 12), date(2027, 4, 26), date(2027, 5, 3), date(2027, 5, 10), date(2027, 5, 17),
                  date(2027, 5, 31)):
         assert result.get(week, 0.0) == 0.0
 
 
+def test_caso_real_21536_ng163_junio_2027():
+    """IWD038Q46JNG163: junio 2027 pide 16,114 yd (solo el 21 jun): 16,500 yd con rollos de 500, entrega el 31 may
+    y embarque la semana del 24 may (antes Odoo la ponía el 21 jun)."""
+    cliente = {date(2027, 4, 26): 7196, date(2027, 5, 24): 8180, date(2027, 6, 21): 16114}
+    pide, fecha = _release_21536(cliente)
+    entregas = {}
+    result, _ = reglas.aplicar_reglas(
+        pide, {}, date(2026, 12, 7), congeladas=3, por_mes=1, fecha_cliente=fecha, entregas=entregas,
+        embarque=_ship, redondear=lambda q: reglas.redondear_arriba(q, 500))
+    may24 = date(2027, 5, 24)
+    assert result[may24] == 16500.0
+    assert entregas[may24] == (date(2027, 5, 31), date(2027, 6, 1))
+    assert result[date(2027, 4, 19)] == 8500.0, "mayo (8,180) sale el 19 abr"
+    assert result[date(2027, 3, 22)] == 7500.0, "abril (7,196 del 26 abr) sale el 22 mar"
+    assert result[date(2027, 6, 14)] == 0.0
+
+
+def test_el_mes_es_el_de_la_fecha_del_cliente():
+    """Una fecha del cliente del 1 de junio en la semana del lunes 31 de mayo es de junio."""
+    pide = {date(2027, 5, 24): 10.0}
+    fecha = {date(2027, 5, 24): date(2027, 6, 1)}
+    entregas = {}
+    result, _ = reglas.aplicar_reglas(pide, {}, date(2026, 12, 7), por_mes=1, fecha_cliente=fecha,
+                                      entregas=entregas, embarque=_ship)
+    assert entregas == {date(2027, 5, 24): (date(2027, 5, 31), date(2027, 6, 1))}
+    assert result[date(2027, 5, 24)] == 10.0
+
+
 def test_por_mes_no_embarca_antes_de_las_congeladas():
     hoy = date(2026, 11, 30)
     pide = {date(2026, 12, 21): 100.0, date(2026, 12, 28): 50.0}
     fecha = {w_: w_ + timedelta(weeks=1) for w_ in pide}  # 28-dic y 4-ene
-    result, _ = reglas.aplicar_reglas(pide, {}, hoy, congeladas=3, por_mes=2, fecha_cliente=fecha)
-    # Diciembre saldría el 23-nov y enero (primer lunes 4-ene) el 21-dic: los dos van a la primera semana
-    # después de las congeladas.
+    result, _ = reglas.aplicar_reglas(pide, {}, hoy, congeladas=3, por_mes=1, fecha_cliente=fecha, embarque=_ship)
+    # Diciembre saldría el 16-nov y enero (entrega 28-dic) el 21-dic.
     assert result == {date(2026, 12, 21): 150.0, date(2026, 12, 28): 0.0}
 
 
 def test_por_mes_sin_fecha_del_cliente_usa_la_diferencia_comun():
     pide = {date(2027, 4, 26): 10.0, date(2027, 5, 3): 20.0, date(2027, 5, 10): 30.0}
     fecha = {date(2027, 4, 26): date(2027, 5, 3), date(2027, 5, 3): date(2027, 5, 10)}
-    result, _ = reglas.aplicar_reglas(pide, {}, date(2026, 11, 30), por_mes=2, fecha_cliente=fecha)
+    result, _ = reglas.aplicar_reglas(pide, {}, date(2026, 11, 30), por_mes=1, fecha_cliente=fecha, embarque=_ship)
     assert result[date(2027, 4, 19)] == 60.0
