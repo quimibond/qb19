@@ -81,13 +81,15 @@ class QbDeliveryTerms(models.Model):
     group_mode = fields.Selection(
         [('semanas', "Cada N semanas"), ('mes', "Por mes calendario")],
         string="Agrupar embarques", required=True, default='semanas', tracking=True,
-        help="Cada N semanas: bloques fijos desde el primer embarque. Por mes calendario (3.39.0): todas las "
-             "semanas de entrega del cliente que caen en un mes salen en un solo embarque, unas semanas antes "
-             "del primer lunes del mes; se redondea a rollos el total del mes.")
+        help="Cada N semanas: bloques fijos desde el primer embarque. Por mes calendario (3.39.0, regla de "
+             "3.40.0): las semanas cuya fecha del cliente cae en un mes se entregan juntas unas semanas antes del "
+             "inicio del mes y se embarcan con los días hábiles de adelanto; se redondea a rollos el total del "
+             "mes.")
     month_lead_weeks = fields.Integer(
-        string="Semanas antes del inicio del mes", default=2, tracking=True,
-        help="Por mes calendario: el embarque sale estas semanas antes del primer lunes del mes (FXI Juárez: "
-             "2; mayo 2027, del 3 al 31, sale la semana del 19 de abril).")
+        string="Entrega: semanas antes del mes", default=1, tracking=True,
+        help="Por mes calendario: la fecha de entrega es estas semanas antes del primer lunes del mes; 1 = el "
+             "último lunes del mes anterior. El embarque sale con los «Días hábiles de adelanto» (FXI Juárez: 1 y "
+             "5 días; mayo 2027 se entrega el 26 de abril y se embarca la semana del 19).")
     group_weeks = fields.Integer(
         string="Semanas por embarque", default=1, tracking=True,
         help="Embarques cada N semanas: la demanda de cada bloque se suma en su primera semana. 1 = cada "
@@ -134,7 +136,7 @@ class QbDeliveryTerms(models.Model):
     def _check_month_lead_weeks(self):
         for terms in self:
             if terms.month_lead_weeks < 0:
-                raise ValidationError("Las semanas antes del inicio del mes no pueden ser negativas.")
+                raise ValidationError("Las semanas de entrega antes del mes no pueden ser negativas.")
 
     @api.onchange('pickup_mode')
     def _onchange_pickup_mode(self):

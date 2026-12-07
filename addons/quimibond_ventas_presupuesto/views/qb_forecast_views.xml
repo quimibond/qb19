@@ -8,12 +8,12 @@
             <list string="Pronóstico vigente" multi_edit="1" default_order="week, partner_id, product_id"
                   decoration-muted="zona == 'pasado'" decoration-info="zona == 'firme'"
                   decoration-danger="not conv_ok"
-                  decoration-warning="dev_state in ('desarrollo', 'pilotaje', 'archivado') or release_cambio">
+                  decoration-warning="dev_state in ('desarrollo', 'pilotaje', 'archivado') or release_cambio or propuesta_distinta">
                 <header>
                     <!-- 3.29.0: el pedido sale del pronóstico y queda ligado a su semana. -->
                     <button name="action_qb_create_order" type="object" string="Crear pedido"
                             class="btn-primary" groups="sales_team.group_sale_salesman"/>
-                    <button name="action_qb_volver_release" type="object" string="Volver al release"
+                    <button name="action_qb_volver_release" type="object" string="Usar la propuesta del release"
                             groups="sales_team.group_sale_manager,quimibond_sgi.group_sgi_manager"/>
                     <button name="action_qb_conservar_ajuste" type="object" string="Conservar el ajuste"
                             groups="sales_team.group_sale_manager,quimibond_sgi.group_sgi_manager"/>
@@ -41,6 +41,8 @@
                 <field name="qty_venta" readonly="1"/>
                 <field name="uom_venta" optional="show"/>
                 <field name="qty_release" optional="show"/>
+                <field name="qty_propuesta_cliente" optional="show"
+                       decoration-warning="propuesta_distinta" decoration-bf="propuesta_distinta"/>
                 <field name="ajustado" widget="boolean_toggle" readonly="1" optional="show"/>
                 <field name="release_cambio" optional="show" widget="boolean" readonly="1"/>
                 <field name="regla_nota" optional="show"/>
@@ -56,6 +58,7 @@
                 <field name="customer_po" optional="hide"/>
                 <field name="tag" optional="hide"/>
                 <field name="conv_ok" column_invisible="1"/>
+                <field name="propuesta_distinta" column_invisible="1"/>
                 <field name="company_id" groups="base.group_multi_company" optional="hide"/>
             </list>
         </field>
@@ -70,7 +73,7 @@
                     <button name="action_qb_create_order" type="object" string="Crear pedido"
                             class="btn-primary" invisible="qty_por_pedir &lt;= 0 or not partner_id"
                             groups="sales_team.group_sale_salesman"/>
-                    <button name="action_qb_volver_release" type="object" string="Volver al release"
+                    <button name="action_qb_volver_release" type="object" string="Usar la propuesta del release"
                             invisible="not ajustado"
                             groups="sales_team.group_sale_manager,quimibond_sgi.group_sgi_manager"/>
                     <button name="action_qb_conservar_ajuste" type="object" string="Conservar el ajuste"
@@ -90,7 +93,11 @@
                     </div>
                     <div class="alert alert-info" role="status" invisible="not ajustado or release_cambio">
                         Semana ajustada por Ventas: el siguiente release no cambia la cantidad, solo
-                        «Pide el cliente».
+                        «Pide el cliente» y su propuesta.
+                    </div>
+                    <div class="alert alert-warning" role="alert" invisible="not propuesta_distinta">
+                        El release propone otra cantidad para esta semana (ver «Propuesta del release»).
+                        «Usar la propuesta del release» la acepta.
                     </div>
                     <div class="alert alert-danger" role="alert"
                          invisible="dev_state not in ('desarrollo', 'archivado')">
@@ -126,6 +133,9 @@
                             <field name="uom_venta"/>
                             <field name="qty_release" invisible="not release_id"/>
                             <field name="qty_diferencia" invisible="not release_id"/>
+                            <field name="qty_propuesta_cliente" invisible="not release_id"/>
+                            <field name="propuesta_distinta" invisible="1"/>
+                            <field name="mes_cubre" invisible="not mes_cubre"/>
                             <field name="regla_nota" invisible="not regla_nota"/>
                             <field name="ajustado" invisible="not release_id"/>
                             <field name="release_cambio" invisible="1"/>
@@ -229,6 +239,8 @@
                 <separator/>
                 <filter name="ajustadas" string="Ajustadas por Ventas" domain="[('ajustado', '=', True)]"/>
                 <filter name="cliente_cambio" string="El cliente cambió" domain="[('release_cambio', '=', True)]"/>
+                <filter name="propuesta_distinta" string="El release propone otra cantidad"
+                        domain="[('propuesta_distinta', '=', True)]"/>
                 <separator/>
                 <filter name="archivadas" string="Archivadas" domain="[('active', '=', False)]"/>
                 <group>
