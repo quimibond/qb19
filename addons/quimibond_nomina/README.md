@@ -1492,7 +1492,7 @@ for k, v in cv.items():                      # las llaves del módulo de Odoo, y
   verificado en el recibo piloto 5071 de la semana 43. El horario por defecto de la
   empresa es el de oficina: a un ingreso de planta hay que ponerle el 37 a mano.
 
-### 36. SDI del finiquito en el XML (1.39.1)
+### 36. SDI del finiquito en el XML (1.39.1, en producción como 1.40.1)
 
 La estructura de finiquito (11) no tiene la regla `INT_DAY_WAGE_BASE`, así que
 el XML del finiquito mandaba `SalarioDiarioIntegrado` y `SalarioBaseCotApor`
