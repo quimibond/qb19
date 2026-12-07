@@ -32,6 +32,12 @@ junio 2027 = 16,114 yd → 16,500 yd, entrega 31 may, embarque semana del 24 may
 entrega es la de la regla, así que el pronóstico cuenta el embarque en el mes de la entrega (mayo de FXI en abril).
 La migración resta 1 a «semanas antes del mes» (antes contaba hasta el embarque).
 
+**3.40.1 (prueba en main, 7-dic):** la primera aplicación por mes en main falló porque la búsqueda de «la línea del
+mes» recorría también las semanas que la regla dejó en cero y tomaba la línea de otro embarque (dos líneas en la
+misma semana). Ahora solo buscan los embarques del mes con cantidad, no toman la línea de otro embarque del mes y
+cada línea se usa una vez: primero por «Mes que cubre», luego por la misma fecha de entrega y, para las líneas
+ajustadas de antes de 3.40.0 (sin mes), por el mes de su fecha de entrega.
+
 **No duplica:** la línea guarda el «Mes que cubre»; el siguiente release reutiliza la línea de ese mes aunque Ventas
 le haya movido la semana (mismo mes o misma fecha de entrega) y busca desde la semana en curso, porque el embarque
 cae antes de la primera semana del release. **Propone:** toda línea de release guarda la «Propuesta del release»
