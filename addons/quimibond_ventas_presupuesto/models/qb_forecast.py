@@ -190,6 +190,21 @@ class QbForecastLine(models.Model):
         string="El cliente cambió", readonly=True, index=True,
         help="Un release posterior al ajuste pide otra cantidad (o ya no trae la semana). Revise el "
              "ajuste: corríjalo, consérvelo o vuelva al release.")
+    qty_propuesta = fields.Float(
+        string="Propuesta del release", digits='Product Unit', readonly=True,
+        help="Lo que el último release manda enviar en esta semana después de sus reglas (embarques por mes, "
+             "rollos), en la unidad de venta. En una semana ajustada por Ventas no se escribe sola: «Usar la propuesta del "
+             "release» la acepta.")
+    qty_propuesta_cliente = fields.Float(
+        string="Propuesta (unidad del cliente)", digits='Product Unit', compute='_compute_qty_propuesta_cliente',
+        help="La propuesta del release en la unidad del cliente de la línea.")
+    propuesta_distinta = fields.Boolean(
+        string="Propuesta distinta", compute='_compute_qty_propuesta_cliente', store=True,
+        help="La semana está ajustada por Ventas y el release propone otra cantidad.")
+    mes_cubre = fields.Date(
+        string="Mes que cubre", readonly=True, index=True,
+        help="Embarques por mes calendario: primer día del mes del cliente que surte esta entrega. El siguiente "
+             "release busca aquí la línea del mes aunque Ventas le haya movido la semana.")
     regla_nota = fields.Char(
         string="Reglas del release", readonly=True,
         help="Lo que hicieron las reglas del perfil al aplicar el release: semana congelada, recibe lo "
@@ -214,6 +229,16 @@ class QbForecastLine(models.Model):
     def _compute_dev_state(self):
         for line in self:
             line.dev_state = dev_state_of(line.product_id)
+
+    @api.depends('qty_propuesta', 'qty_venta', 'ajustado', 'uom_origen', 'product_id')
+    def _compute_qty_propuesta_cliente(self):
+        for line in self:
+            qty = line.qty_propuesta
+            if qty and line.uom_origen and line.product_id:
+                qty = line.product_id.qb_convertir(qty, 'venta', line.uom_origen) or 0.0
+            line.qty_propuesta_cliente = qty
+            line.propuesta_distinta = bool(line.ajustado and line.qty_propuesta
+                                           and abs(line.qty_propuesta - line.qty_venta) > 1e-6)
 
     @api.depends('qty_venta', 'qty_release', 'release_id')
     def _compute_qty_diferencia(self):
@@ -455,7 +480,8 @@ class QbForecastLine(models.Model):
                 super(QbForecastLine, from_order).write({'origen': 'captura'})
         if manual:
             for line in self.filtered('release_id'):
-                ajustado = abs(line.qty_venta - line.qty_release) > 1e-6
+                # 3.40.0: contra lo que propone el release (con rollos y mes), no contra lo que pide el cliente.
+                ajustado = abs(line.qty_venta - (line.qty_propuesta or line.qty_release)) > 1e-6
                 flags = {'ajustado': ajustado, 'release_cambio': False}
                 if any(line[k] != v for k, v in flags.items()):
                     super(QbForecastLine, line).write(flags)
@@ -483,13 +509,14 @@ class QbForecastLine(models.Model):
         return self.env['ir.actions.act_window']._for_xml_id('quimibond_ventas_presupuesto.qb_order_proposal_action')
 
     def action_qb_volver_release(self):
-        """Deshace el ajuste: la semana vuelve a lo que pide el cliente. Si el release ya no la trae
-        (pide 0), se quita."""
+        """Deshace el ajuste: la semana vuelve a lo que propone el release (3.40.0: con sus reglas de rollos y
+        mes; antes de 3.40.0, lo que pide el cliente). Si el release ya no la trae (pide 0), se quita."""
         lines = self.filtered('ajustado')
-        gone = lines.filtered(lambda l: l.qty_release <= 1e-9)
+        gone = lines.filtered(lambda l: (l.qty_propuesta or l.qty_release) <= 1e-9)
         keep = lines - gone
         for line in keep:
-            qty, unit = self._qb_en_unidad(line.product_id, line.qty_release, line.uom_origen)
+            qty, unit = self._qb_en_unidad(line.product_id, line.qty_propuesta or line.qty_release,
+                                           line.uom_origen)
             line.with_context(qb_release_apply=True).write({'qty_origen': qty, 'uom_origen': unit})
         keep.write({'ajustado': False, 'release_cambio': False})
         gone.unlink()
