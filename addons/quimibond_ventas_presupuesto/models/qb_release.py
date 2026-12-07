@@ -581,17 +581,26 @@ class QbRelease(models.Model):
             # al cambiarle la unidad para ver los metros, el número de kilos se leía como metros (Lear, 20-nov).
             unit_of = release._qb_forecast_units()
             # 3.40.0 (Jose, 7-dic): por mes calendario, la línea que ya cubre ese mes es la misma aunque Ventas le
-            # haya movido la semana (mismo mes que cubre o misma fecha de entrega): no se crea otra.
+            # haya movido la semana: no se crea otra. 3.40.1: solo para los embarques del mes (con cantidad), sin
+            # tomar la línea de otro embarque del mes, y cada línea una sola vez. Se busca por el mes que cubre, luego
+            # por la misma fecha de entrega y, para las líneas de antes de 3.40.0 sin mes, por el mes de su entrega.
             if terms.group_mode == 'mes':
-                for (product, week) in demand:
-                    if (product, week) in by_key:
+                shipments = {k for k, q in demand.items() if q > 1e-9 and info.get(k, {}).get('mes_cubre')}
+                for key in sorted(shipments, key=lambda k: k[1]):
+                    if key in by_key:
                         continue
-                    data = info.get((product, week), {})
-                    month, delivery = data.get('mes_cubre'), data.get('delivery_date')
-                    for key, ln in list(by_key.items()):
-                        if key[0] == product and ln.week >= current and (
-                                (month and ln.mes_cubre == month) or (delivery and ln.delivery_date == delivery)):
-                            by_key[(product, week)] = by_key.pop(key)
+                    product = key[0]
+                    month, delivery = info[key]['mes_cubre'], info[key].get('delivery_date')
+                    free = [(k, ln) for k, ln in by_key.items()
+                            if k[0] == product and k not in shipments and ln.week >= current]
+                    tests = (lambda ln: ln.mes_cubre == month,
+                             lambda ln: delivery and ln.delivery_date == delivery,
+                             lambda ln: not ln.mes_cubre and ln.delivery_date
+                             and ln.delivery_date.replace(day=1) == month)
+                    for test in tests:
+                        found = [k for k, ln in free if test(ln)]
+                        if found:
+                            by_key[key] = by_key.pop(min(found, key=lambda k: abs((k[1] - key[1]).days)))
                             break
             for (product, week), qty in demand.items():
                 ask = asked.get((product, week), 0.0)

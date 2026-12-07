@@ -645,6 +645,25 @@ class TestReleaseWoodbridge(TransactionCase):
         line.action_qb_volver_release()
         self.assertEqual((line.qty_venta, line.ajustado, line.propuesta_distinta), (140, False, False))
 
+    def test_12e_por_mes_reusa_ajustadas_de_antes(self):
+        """3.40.1 (prueba en main, 7-dic): una línea ajustada de antes de 3.40.0 (sin «Mes que cubre», con la fecha
+        del cliente) se reutiliza para el embarque de su mes, y no se toma la línea de otro embarque del mes."""
+        self.profile.date_basis = 'entrega'
+        Line = self.env['qb.forecast.line']
+        old_may = Line.create({'partner_id': self.customer.id, 'product_id': self.product.id,
+                               'week': date(2040, 5, 14), 'delivery_date': date(2040, 5, 21), 'qty_origen': 70.0})
+        old_jun = Line.create({'partner_id': self.customer.id, 'product_id': self.product.id,
+                               'week': date(2040, 5, 21), 'delivery_date': date(2040, 6, 4), 'qty_origen': 9.0})
+        (old_may | old_jun).with_context(qb_release_apply=True).write({'ajustado': True, 'origen': 'release'})
+        self._terms({'frozen_weeks': 0, 'group_mode': 'mes', 'month_lead_weeks': 1, 'lead_days': 5})
+        may = [date(2040, 5, 7), date(2040, 5, 14), date(2040, 5, 21), date(2040, 5, 28)]
+        self._apply_mes(list(zip(may + [date(2040, 6, 4)], (10, 20, 30, 40, 5))))
+        lines = self._forecast()
+        self.assertEqual(lines, old_may | old_jun, "No se crean líneas nuevas para mayo ni junio")
+        self.assertEqual((old_may.qty_venta, old_may.qty_propuesta, old_may.mes_cubre),
+                         (70, 100, date(2040, 5, 1)))
+        self.assertEqual((old_jun.week, old_jun.qty_propuesta), (date(2040, 5, 21), 5))
+
     def test_12c_mover_la_semana_mueve_la_entrega(self):
         """3.39.0: mover a mano la semana recorre la fecha de entrega; no puede quedar antes del embarque."""
         line = self.env['qb.forecast.line'].create({
