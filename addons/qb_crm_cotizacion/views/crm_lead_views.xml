@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="crm_lead_view_form_qb_cotizar" model="ir.ui.view">
+        <field name="name">crm.lead.form.qb.cotizar</field>
+        <field name="model">crm.lead</field>
+        <field name="inherit_id" ref="sale_crm.crm_case_form_view_oppor"/>
+        <field name="arch" type="xml">
+            <xpath expr="//button[@name='action_sale_quotations_new']" position="attributes">
+                <attribute name="title">Cotizar en el cotizador (producto de línea) o abrir un proyecto de desarrollo (producto nuevo)</attribute>
+            </xpath>
+            <!-- Las cotizaciones de Quimibond viven en el cotizador y en Proyectos: el contador nativo
+                 de pedidos en borrador solo se ve si hay alguno. -->
+            <xpath expr="//button[@name='action_view_sale_quotation']" position="attributes">
+                <attribute name="invisible">type == 'lead' or quotation_count == 0</attribute>
+            </xpath>
+            <xpath expr="//button[@name='action_view_sale_quotation']" position="before">
+                <button class="oe_stat_button" type="object" name="action_qb_cotizaciones" icon="fa-calculator"
+                        invisible="type == 'lead' or qb_cotizacion_count == 0">
+                    <field name="qb_cotizacion_count" widget="statinfo" string="Cotizaciones"/>
+                </button>
+                <button class="oe_stat_button" type="object" name="action_qb_proyectos" icon="fa-flask"
+                        invisible="type == 'lead' or qb_project_count == 0">
+                    <field name="qb_project_count" widget="statinfo" string="Desarrollos"/>
+                </button>
+            </xpath>
+        </field>
+    </record>
+</odoo>

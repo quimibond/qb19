@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="qb_crm_cotizar_wizard_view_form" model="ir.ui.view">
+        <field name="name">qb.crm.cotizar.wizard.form</field>
+        <field name="model">qb.crm.cotizar.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Nueva cotización">
+                <group>
+                    <field name="lead_id"/>
+                    <field name="partner_id" widget="res_partner_many2one" context="{'res_partner_search_mode': 'customer'}"/>
+                    <field name="tipo" widget="radio"/>
+                </group>
+                <group invisible="tipo != 'linea'">
+                    <field name="product_id" required="tipo == 'linea'" options="{'no_create': True}"/>
+                </group>
+                <group invisible="tipo != 'nuevo'">
+                    <field name="producto_nombre" required="tipo == 'nuevo'"/>
+                    <field name="template_id" options="{'no_create': True, 'no_open': True}"/>
+                </group>
+                <footer>
+                    <button name="action_confirmar" type="object" string="Continuar" class="btn-primary" data-hotkey="q"
+                            invisible="not tipo"/>
+                    <button string="Cancelar" class="btn-secondary" special="cancel" data-hotkey="x"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>
