@@ -1780,3 +1780,9 @@ abrirlo a mano, se perdía al cerrarlo y no cuadraba con la hoja de RH. Desde
   arriba del 40 % de la UMA diaria por día. Salen en columnas propias.
 
 **1.50.1:** el campo `name` del SDI del bimestre se llama «Periodo» (tenía la misma etiqueta «Bimestre» que el campo `bimestre` y Odoo lo marcaba en el registro).
+
+**1.50.2 (primera corrida en producción, 8-dic):** el SDI del bimestre toma un recibo por periodo y
+estructura (el más reciente): en las pilotos la Quincena 18 Toluca está en dos lotes y duplicaba
+variables y premios (con eso Flores Vázquez Q-4 queda en 536.26 como RH). La Revisión de contratos
+usa el factor sin redondear (los avisos de 1 a 5 centavos eran del redondeo a 4 decimales) y topa el
+SDI esperado a 25 UMA.

@@ -67,3 +67,15 @@ def test_filtrar_revisiones():
     assert {h['codigo'] for h in rev.revisar(c, P2027, {'salario_minimo'})} == {'salario_minimo'}
     assert [o[0] for o in rev.opciones()] == ['salario_minimo', 'sdi_menor', 'jornada', 'contrato_vencido',
                                               'datos_sat']
+
+
+def test_sdi_topado_a_25_uma_no_sale():
+    # C-34: SD 2,787.65 × 1.0534 = 2,936.51, pero el SDI se topa a 25 UMA (2,932.75).
+    c = dict(COMPLETO, salario_diario=2787.65, sdi=2932.75, factor_minimo=1.053425)
+    assert 'sdi_menor' not in codigos(c, dict(P2027, tope_sdi=2932.75))
+
+
+def test_factor_sin_redondear_no_da_centavos_falsos():
+    # Q-11: 639.09 × 1.0602739… = 677.61 (con 1.0603 salía 677.63 y marcaba de más).
+    c = dict(COMPLETO, salario_diario=639.09, sdi=677.61, factor_minimo=1 + (16 + 22 * 0.25) / 365)
+    assert 'sdi_menor' not in codigos(c, dict(P2027, minimo=315.04))
