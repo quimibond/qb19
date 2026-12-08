@@ -243,11 +243,11 @@
                         domain="[('kind', '=', 'presupuesto')]"/>
                 <separator/>
                 <filter name="year_current" string="Año actual"
-                        domain="[('date', '&gt;=', (context_today().replace(month=1, day=1)).strftime('%Y-%m-%d')),
-                                 ('date', '&lt;', (context_today().replace(month=1, day=1) + relativedelta(years=1)).strftime('%Y-%m-%d'))]"/>
+                        domain="[('date', '&gt;=', (context_today() + relativedelta(month=1, day=1)).strftime('%Y-%m-%d')),
+                                 ('date', '&lt;', ((context_today() + relativedelta(month=1, day=1)) + relativedelta(years=1)).strftime('%Y-%m-%d'))]"/>
                 <filter name="year_next" string="Año siguiente"
-                        domain="[('date', '&gt;=', (context_today().replace(month=1, day=1) + relativedelta(years=1)).strftime('%Y-%m-%d')),
-                                 ('date', '&lt;', (context_today().replace(month=1, day=1) + relativedelta(years=2)).strftime('%Y-%m-%d'))]"/>
+                        domain="[('date', '&gt;=', ((context_today() + relativedelta(month=1, day=1)) + relativedelta(years=1)).strftime('%Y-%m-%d')),
+                                 ('date', '&lt;', ((context_today() + relativedelta(month=1, day=1)) + relativedelta(years=2)).strftime('%Y-%m-%d'))]"/>
                 <separator/>
                 <filter name="con_facturacion" string="Con facturación"
                         domain="[('amount_real', '!=', 0)]"/>

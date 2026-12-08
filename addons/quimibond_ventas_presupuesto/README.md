@@ -21,6 +21,32 @@ propios, sin borrar datos»).
   `_sgi_monthly_close_steps`), cobertura semanal del pronóstico vigente y revaluación
   del S2 (crons `sgi_cron_forecast_coverage` y `sgi_cron_budget_revaluation`).
 
+## Entrega por mes calendario: la regla de FXI Juárez (19.0.3.40.0, 2026-12-07)
+
+Jose precisó la regla de «Por mes calendario» con el release 21536 (4-dic). **El mes** es el de la fecha del cliente
+de cada semana. **La entrega** es «Entrega: semanas antes del mes» antes del primer lunes del mes (1 = el último
+lunes del mes anterior) y **el embarque** sale con los días hábiles de adelanto del cliente, igual que cualquier
+semana del release (FXI: 5, una semana). El total del mes se redondea hacia arriba al rollo del producto y la línea
+queda en yardas. Casos: NT163 mayo 2027 = 9,545 yd → 10,000 yd, entrega 26 abr, embarque semana del 19 abr; NG163
+junio 2027 = 16,114 yd → 16,500 yd, entrega 31 may, embarque semana del 24 may (antes caía el 21 jun). La fecha de
+entrega es la de la regla, así que el pronóstico cuenta el embarque en el mes de la entrega (mayo de FXI en abril).
+La migración resta 1 a «semanas antes del mes» (antes contaba hasta el embarque).
+
+**3.40.1 (prueba en main, 7-dic):** la primera aplicación por mes en main falló porque la búsqueda de «la línea del
+mes» recorría también las semanas que la regla dejó en cero y tomaba la línea de otro embarque (dos líneas en la
+misma semana). Ahora solo buscan los embarques del mes con cantidad, no toman la línea de otro embarque del mes y
+cada línea se usa una vez: primero por «Mes que cubre», luego por la misma fecha de entrega y, para las líneas
+ajustadas de antes de 3.40.0 (sin mes), por el mes de su fecha de entrega.
+
+**No duplica:** la línea guarda el «Mes que cubre»; el siguiente release reutiliza la línea de ese mes aunque Ventas
+le haya movido la semana (mismo mes o misma fecha de entrega) y busca desde la semana en curso, porque el embarque
+cae antes de la primera semana del release. **Propone:** toda línea de release guarda la «Propuesta del release»
+(lo que manda enviar después de sus reglas). En una semana ajustada por Ventas el release no cambia la cantidad;
+deja la propuesta nueva, marca «El cliente cambió» si cambió y la lista la resalta (filtro «El release propone otra
+cantidad»). El botón **«Usar la propuesta del release»** (antes «Volver al release») la acepta en un clic, también
+con varias líneas seleccionadas. «Ajustada por Ventas» se compara contra la propuesta, no contra lo que pide el
+cliente semana por semana.
+
 ## Embarques por mes calendario (19.0.3.39.0, 2026-12-01)
 
 FXI CD Juárez recibe un embarque por mes, no cada cuatro semanas. En **Condiciones de entrega → Agrupar

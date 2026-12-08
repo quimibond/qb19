@@ -547,7 +547,9 @@ class QbRelease(models.Model):
             products = release.line_ids.product_id
             current = _monday(fields.Date.context_today(self))
             terms = profile._qb_terms()
-            lower = min(start, current) if terms.frozen_weeks > 0 else start
+            # 3.40.0: por mes calendario el embarque cae antes de la primera semana del release: se buscan sus líneas
+            # desde la semana en curso para no duplicarlas.
+            lower = min(start, current) if terms.frozen_weeks > 0 or terms.group_mode == 'mes' else start
             # 3.15.1: por ARTÍCULO, no por producto. El forecast de Excel traía a Shawmut en WJ (metros)
             # y el release viene en IWJ (kilos): son la misma tela y la semana se reemplaza, no se suma
             # (el 9-nov la primera aplicación duplicó 62 semanas).
@@ -578,28 +580,57 @@ class QbRelease(models.Model):
             # yardas); los kilos y los metros siguen en sus columnas. Antes quedaba en la unidad de venta y,
             # al cambiarle la unidad para ver los metros, el número de kilos se leía como metros (Lear, 20-nov).
             unit_of = release._qb_forecast_units()
+            # 3.40.0 (Jose, 7-dic): por mes calendario, la línea que ya cubre ese mes es la misma aunque Ventas le
+            # haya movido la semana: no se crea otra. 3.40.1: solo para los embarques del mes (con cantidad), sin
+            # tomar la línea de otro embarque del mes, y cada línea una sola vez. Se busca por el mes que cubre, luego
+            # por la misma fecha de entrega y, para las líneas de antes de 3.40.0 sin mes, por el mes de su entrega.
+            if terms.group_mode == 'mes':
+                shipments = {k for k, q in demand.items() if q > 1e-9 and info.get(k, {}).get('mes_cubre')}
+                for key in sorted(shipments, key=lambda k: k[1]):
+                    if key in by_key:
+                        continue
+                    product = key[0]
+                    month, delivery = info[key]['mes_cubre'], info[key].get('delivery_date')
+                    free = [(k, ln) for k, ln in by_key.items()
+                            if k[0] == product and k not in shipments and ln.week >= current]
+                    tests = (lambda ln: ln.mes_cubre == month,
+                             lambda ln: delivery and ln.delivery_date == delivery,
+                             lambda ln: not ln.mes_cubre and ln.delivery_date
+                             and ln.delivery_date.replace(day=1) == month)
+                    for test in tests:
+                        found = [k for k, ln in free if test(ln)]
+                        if found:
+                            by_key[key] = by_key.pop(min(found, key=lambda k: abs((k[1] - key[1]).days)))
+                            break
             for (product, week), qty in demand.items():
                 ask = asked.get((product, week), 0.0)
                 qty_origen, uom_origen = Line._qb_en_unidad(product, qty, unit_of.get(product))
                 vals = dict(info[(product, week)], plant=plant, qty_origen=qty_origen, uom_origen=uom_origen,
-                            origen='release', release_id=release.id, qty_release=ask,
-                            ajustado=False, release_cambio=False,
+                            origen='release', release_id=release.id, qty_release=ask, qty_propuesta=qty,
+                            ajustado=False, release_cambio=False, week=week,
                             regla_nota=rule_notes.get((product, week), False))
                 line = by_key.get((product, week))
                 if line and line.ajustado:
                     by_key.pop((product, week))
+                    proposal = qty
                     qty = ask
                     # 3.17.0 (Jose, 18-nov): el ajuste de Ventas se conserva; solo cambia lo que pide
-                    # el cliente y, si cambió, la semana queda marcada.
-                    differs = abs(qty - line.qty_release) > 1e-6
+                    # el cliente y, si cambió, la semana queda marcada. 3.40.0: también queda la cantidad que
+                    # propone el release con sus reglas (rollos, mes) para aceptarla con «Usar la propuesta del release».
+                    differs = abs(proposal - line.qty_propuesta) > 1e-6 if line.qty_propuesta else \
+                        abs(qty - line.qty_release) > 1e-6
                     if differs:
                         moved += 1
                         notes.append(line._qb_change_vals(
                             line.qty_venta, line.qty_venta,
-                            note="El cliente ahora pide %s (antes %s); se conserva el ajuste de Ventas" % (
-                                _qb_fmt(qty), _qb_fmt(line.qty_release))))
+                            note="El cliente ahora pide %s (antes %s) y el release propone %s; se conserva el "
+                                 "ajuste de Ventas" % (_qb_fmt(qty), _qb_fmt(line.qty_release), _qb_fmt(proposal))))
                     keep = dict(info[(product, week)], plant=plant, qty_release=qty, release_id=release.id,
+                                qty_propuesta=proposal, regla_nota=rule_notes.get((product, week), False),
                                 release_cambio=line.release_cambio or differs)
+                    if line.week != week:
+                        # Ventas le movió la semana: su fecha de entrega se queda.
+                        keep.pop('delivery_date', None)
                     Apply.browse(line.id).write(keep)
                     kept += 1
                     continue
@@ -634,7 +665,7 @@ class QbRelease(models.Model):
                     line.qty_venta, line.qty_venta,
                     note="El release ya no trae la semana (antes pedía %s); se conserva el ajuste de "
                          "Ventas" % _qb_fmt(line.qty_release)))
-            stale_kept.write({'qty_release': 0.0, 'release_cambio': True})
+            stale_kept.write({'qty_release': 0.0, 'qty_propuesta': 0.0, 'release_cambio': True})
             stale -= stale_kept
             kept += len(stale_kept)
             moved += len(stale_kept)
@@ -684,7 +715,9 @@ class QbRelease(models.Model):
         self.ensure_one()
         frozen = max(terms.frozen_weeks or 0, 0)
         group = terms.group_weeks if (terms.group_weeks or 0) > 1 else 0
-        # 3.39.0 (Jose, 1-dic): FXI Juárez embarca por mes calendario, N semanas antes del primer lunes del mes.
+        # 3.39.0 (Jose, 1-dic): FXI Juárez embarca por mes calendario. 3.40.0 (Jose, 7-dic): la entrega es N semanas
+        # antes del primer lunes del mes (1 = el último lunes del mes anterior) y se embarca con el adelanto del
+        # cliente, como cualquier semana del release.
         por_mes = max(terms.month_lead_weeks or 0, 0) if terms.group_mode == 'mes' else None
         if por_mes is not None:
             group = 0
@@ -725,19 +758,30 @@ class QbRelease(models.Model):
                 asks, dict(programado), current, congeladas=frozen, agrupar=group,
                 inicio_bloques=_monday(terms.group_start) if terms.group_start else None,
                 redondear=round_up if roll else None, con_pedido=set(frozen_ordered), fijas=fijas,
-                por_mes=por_mes, entregas=entregas,
+                por_mes=por_mes, entregas=entregas, embarque=self._qb_ship_date,
                 fecha_cliente={w: info[(product, w)].get('delivery_date') for w in asks})
             sample = next(iter(info[(product, w)] for w in asks))
             for week, qty in weeks.items():
                 result[(product, week)] = qty
                 info.setdefault((product, week), {k: v for k, v in sample.items() if k != 'delivery_date'})
                 if week in entregas:
-                    # El embarque del mes lleva la primera fecha del cliente de ese mes: el pronóstico lo cuenta
-                    # en ese mes, no en el del embarque.
-                    info[(product, week)] = dict(info[(product, week)], delivery_date=entregas[week])
+                    # 3.40.0: el embarque del mes lleva la fecha de entrega de la regla y el mes que cubre.
+                    delivery, month = entregas[week]
+                    info[(product, week)] = dict(info[(product, week)], delivery_date=delivery, mes_cubre=month)
                 if week in week_notes:
                     notes[(product, week)] = week_notes[week]
         return result, notes
+
+    def _qb_ship_date(self, delivery):
+        """Fecha de embarque de una fecha de entrega en planta del cliente: la misma cuenta que las semanas del
+        release (días de tránsito del perfil o días hábiles de adelanto de las condiciones de entrega)."""
+        self.ensure_one()
+        profile = self.profile_id
+        if profile.date_basis != 'entrega':
+            return delivery
+        if profile.transit_days:
+            return delivery - timedelta(days=profile.transit_days)
+        return reglas.restar_dias_habiles(delivery, profile._qb_terms().lead_days)
 
     def _qb_week_orders(self, articulo, current, product):
         """{lunes: cantidad pedida} de las semanas desde la actual que tienen pedido confirmado, en la unidad
