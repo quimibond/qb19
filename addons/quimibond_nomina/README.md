@@ -1542,3 +1542,21 @@ El Excel trae además la hoja **Ausencias** con cada ausencia (fechas, días,
 días en el periodo y estado; las que están por aprobar salen marcadas «no
 suma»). El PDF muestra solo las columnas que tienen algo. Los retardos salen
 del checador y solo están en la lista semanal.
+
+### 39. Salario diario en el contrato y «Fondo de ahorros» oculto (1.42.0)
+
+Pedido de Jose (8-dic-2026). El contrato muestra **Salario diario**
+(`qb_salario_diario`, calculado, no se guarda) junto al sueldo, con los mismos
+divisores que las reglas BASIC y DESC_FALTAS: semanal sueldo ÷ 7, quincenal
+sueldo ÷ 15.2083 a 2 decimales (como NOI). Ninguna regla lo lee.
+
+El campo «Fondo de ahorros» de la localización (`l10n_mx_savings_fund`, monto
+fijo mensual) se oculta en la ficha del empleado y en la plantilla de
+contrato: lo leen solo las reglas estándar `SAVINGS_FUND_*`, que corren si es
+mayor que cero. El fondo de Quimibond lo calculan FAP/FAE/FA_EMPRESA (6.5 %
+planta semanal, tipo de estructura 10; 5 % los demás; sin fondo con la
+etiqueta «SIN FONDO DE AHORRO»). Capturarlo pagaría el fondo dos veces.
+
+El campo de Studio «SD» (`x_studio_sd`, del empleado) es captura manual y no
+coincide con el sueldo en varios casos; no lo usa la nómina.
+
