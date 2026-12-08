@@ -49,6 +49,16 @@ Diseño técnico v5.4 (§3.2, §8, §9, §10, §12, §13, §16). Entregas: **Ram
   (alerta contra los teóricos de la ficha). El Desperdicio se etiqueta DESPERDICIO TEJIDO y sus kg se suman al mismo lote mensual
   del desperdicio de Rama (`<baño>-<mm-aaaa>`), no a un lote por tramo (revierte esa parte de 3.33.0).
 
+## Cliente de la orden desde Contactos (3.34.1, 2026-12-08)
+
+- La orden en kg lleva el **Cliente** (`cliente_rollo_id`, contacto de Odoo, pestaña Rollos). Ya **no se asigna solo**: se
+  elige a mano, en la orden o en la estación de Inspección (que lo pide cuando el artículo tiene tabla de metraje, y lo deja en la
+  orden). Con el cliente y el artículo se busca el renglón de las tablas P-I01-07 y P-I01-08; si el cliente tiene varios renglones
+  del artículo se elige uno, y si no tiene ninguno no se valida (la estación lo dice).
+- El catálogo «Metraje por cliente» trae ahora **Contactos del cliente** (`partner_ids`, varios por renglón: hay renglones de
+  varias plantas). El botón **Ligar a Contactos** (y la migración 19.0.3.34.1) liga por nombre solo cuando el nombre da un único
+  contacto; el resto se liga a mano (filtro «Sin contacto de Odoo»). Un renglón sin contacto no se usa para validar.
+
 ## 3.24.2 (2026-11-25)
 
 - La casilla del exceso de peso se llama «Sí, registrar con el exceso»: tenía la misma etiqueta que la de «sin tramo» y Odoo.sh marcaba el aviso de etiquetas duplicadas.

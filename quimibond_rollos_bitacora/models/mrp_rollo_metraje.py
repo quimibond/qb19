@@ -61,6 +61,11 @@ class MrpRolloMetraje(models.Model):
     mts_entre_empalmes = fields.Float('Mts. entre empalmes', digits=(12, 2))
     max_empalmes = fields.Integer('Máximo de empalmes por rollo', help='Cero: sin límite capturado.')
     active = fields.Boolean(default=True)
+    partner_ids = fields.Many2many(
+        'res.partner', 'mrp_rollo_metraje_partner_rel', 'metraje_id', 'partner_id', string='Contactos del cliente',
+        domain="[('parent_id', '=', False)]",
+        help='3.34.1: los contactos de Odoo a los que aplica este renglón (uno o varios: hay renglones que cubren varias '
+             'plantas). La orden elige su cliente de Contactos y busca aquí el renglón del cliente y el artículo.')
 
     @api.depends('metros_texto')
     def _compute_rango(self):
@@ -75,12 +80,41 @@ class MrpRolloMetraje(models.Model):
             r.display_name = '%s (%s m)' % (r.cliente or '', r.metros_texto or '')
 
     @api.model
-    def _para_producto(self, producto):
-        """Renglones del artículo (con o sin «I» al frente)."""
+    def _para_producto(self, producto, cliente=None):
+        """Renglones del artículo (con o sin «I» al frente). 3.34.1: con ``cliente`` (contacto), solo los de ese cliente."""
         if not producto or not producto.default_code:
             return self
         codigos = {codigo_tela(producto), producto.default_code.strip().upper()}
-        return self.search([('codigo', 'in', list(codigos))])
+        dominio = [('codigo', 'in', list(codigos))]
+        if cliente:
+            dominio.append(('partner_ids', 'in', cliente.commercial_partner_id.ids))
+        return self.search(dominio)
+
+    @api.model
+    def _ligar_contactos(self):
+        """Liga los renglones sin contacto con el contacto de Odoo de su nombre de cliente. Solo une cuando el nombre da un
+        único contacto (empresa, sin padre); los demás se dejan para ligar a mano. Los renglones con varias plantas
+        («A / B», «A, B») ligan cada parte que coincida. Devuelve ``(ligados, sin_ligar)``."""
+        Partner = self.env['res.partner']
+        ligados = 0
+        pendientes = self.search([('partner_ids', '=', False)])
+        for renglon in pendientes:
+            partes = [t.strip() for t in re.split(r'[/,]', renglon.cliente or '') if t.strip()]
+            contactos = Partner
+            for parte in partes:
+                encontrados = Partner.search([('parent_id', '=', False), ('name', 'ilike', parte)], limit=2)
+                if len(encontrados) == 1:
+                    contactos |= encontrados
+            if contactos:
+                renglon.partner_ids = contactos
+                ligados += 1
+        return ligados, len(pendientes) - ligados
+
+    def action_ligar_contactos(self):
+        ligados, pendientes = self.env['mrp.rollo.metraje']._ligar_contactos()
+        return {'type': 'ir.actions.client', 'tag': 'display_notification', 'params': {
+            'title': _('Contactos ligados'), 'type': 'info', 'sticky': False,
+            'message': _('%(a)s renglones ligados; %(b)s sin contacto (se ligan a mano).', a=ligados, b=pendientes)}}
 
     def _resumen(self):
         """Texto de referencia para la estación."""

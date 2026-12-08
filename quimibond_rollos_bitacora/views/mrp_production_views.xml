@@ -47,8 +47,10 @@
                             <field name="rollos_rama_pct"/>
                             <field name="desperdicio_kg" string="Desperdicio Tejido (kg)"/>
                             <field name="desperdicio_orillas_kg" string="Desperdicio Orillas (kg)"/>
-                            <field name="cliente_metraje_id" options="{'no_create': True}"
+                            <field name="cliente_rollo_id" options="{'no_create': True}"
                                    readonly="state in ('done', 'cancel')"/>
+                            <field name="cliente_metraje_id" options="{'no_create': True}"
+                                   readonly="state in ('done', 'cancel')" invisible="not cliente_rollo_id"/>
                             <field name="metraje_disponible_ids" invisible="1"/>
                         </group>
                         <group>

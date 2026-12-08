@@ -11,6 +11,7 @@
                     <field name="tara_faltante" invisible="1"/>
                     <field name="metraje_ids" invisible="1"/>
                     <field name="metraje_requerido" invisible="1"/>
+                    <field name="tabla_existe" invisible="1"/>
                     <field name="avisos_tabla" invisible="1"/>
                     <group>
                         <field name="empleado_numero" password="True" default_focus="1"
@@ -37,6 +38,8 @@
                             </group>
                         </group>
                         <group>
+                            <field name="cliente_id" options="{'no_create': True, 'no_open': True}"
+                                   required="tabla_existe" invisible="not tabla_existe"/>
                             <field name="metraje_id" options="{'no_create': True, 'no_open': True}"
                                    required="metraje_requerido" invisible="not metraje_ids"/>
                             <field name="metraje_info" invisible="not metraje_info"/>

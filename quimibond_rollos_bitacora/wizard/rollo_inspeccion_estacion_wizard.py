@@ -56,12 +56,18 @@ class RolloInspeccionEstacionWizard(models.TransientModel):
     alertas = fields.Text('Alertas', compute='_compute_alertas')
 
     # 3.34.0: tabla de metraje y empalmes del cliente de la orden.
-    metraje_ids = fields.Many2many('mrp.rollo.metraje', compute='_compute_metraje_ids', string='Clientes del artículo')
+    cliente_id = fields.Many2one(
+        'res.partner', 'Cliente', compute='_compute_cliente', store=True, readonly=False,
+        domain="[('parent_id', '=', False)]",
+        help='3.34.1: el cliente de la orden (de Contactos). Con él se busca en las tablas P-I01-07 y P-I01-08 el renglón del '
+             'artículo. Queda en la orden: el siguiente rollo ya no lo pregunta.')
+    tabla_existe = fields.Boolean(compute='_compute_metraje_ids', help='El artículo tiene renglones en las tablas de algún cliente.')
+    metraje_ids = fields.Many2many('mrp.rollo.metraje', compute='_compute_metraje_ids', string='Renglones del cliente')
     metraje_requerido = fields.Boolean(compute='_compute_metraje_ids')
     metraje_id = fields.Many2one(
-        'mrp.rollo.metraje', 'Cliente (metraje y empalmes)', compute='_compute_metraje', store=True, readonly=False,
+        'mrp.rollo.metraje', 'Renglón de la tabla', compute='_compute_metraje', store=True, readonly=False,
         domain="[('id', 'in', metraje_ids)]",
-        help='El artículo tiene varios clientes en las tablas P-I01-07 y P-I01-08: elige el de esta orden. Queda en la orden.')
+        help='El cliente tiene varios renglones para este artículo: elige el de esta orden. Queda en la orden.')
     metraje_info = fields.Char('Tabla del cliente', compute='_compute_metraje_info')
     avisos_tabla = fields.Text('Fuera de la tabla', compute='_compute_metraje_info')
     confirma_excepcion = fields.Boolean(
@@ -112,26 +118,37 @@ class RolloInspeccionEstacionWizard(models.TransientModel):
             wiz.lote_name = Final._nombre_lote(orden_m, Final._siguiente_secuencia(orden_m, orden_kg), orden_kg) \
                 if orden_kg else False
 
-    @api.depends('product_id')
+    @api.depends('production_id')
+    def _compute_cliente(self):
+        for wiz in self:
+            wiz.cliente_id = wiz.production_id.cliente_rollo_id
+
+    @api.depends('product_id', 'cliente_id')
     def _compute_metraje_ids(self):
         Metraje = self.env['mrp.rollo.metraje']
         for wiz in self:
-            renglones = Metraje._para_producto(wiz.product_id)
+            wiz.tabla_existe = bool(Metraje._para_producto(wiz.product_id))
+            renglones = Metraje._para_producto(wiz.product_id, wiz.cliente_id) if wiz.cliente_id else Metraje
             wiz.metraje_ids = renglones
             wiz.metraje_requerido = len(renglones) > 1
 
-    @api.depends('production_id', 'product_id')
+    @api.depends('production_id', 'product_id', 'cliente_id')
     def _compute_metraje(self):
         Metraje = self.env['mrp.rollo.metraje']
         for wiz in self:
-            renglones = Metraje._para_producto(wiz.product_id)
+            renglones = Metraje._para_producto(wiz.product_id, wiz.cliente_id) if wiz.cliente_id else Metraje
             elegido = wiz.production_id.cliente_metraje_id
             wiz.metraje_id = elegido if elegido in renglones else (renglones if len(renglones) == 1 else False)
 
-    @api.depends('metraje_id', 'metros', 'no_empalmes')
+    @api.depends('metraje_id', 'metros', 'no_empalmes', 'cliente_id', 'tabla_existe', 'metraje_ids')
     def _compute_metraje_info(self):
         for wiz in self:
-            wiz.metraje_info = wiz.metraje_id._resumen() if wiz.metraje_id else False
+            if wiz.metraje_id:
+                wiz.metraje_info = wiz.metraje_id._resumen()
+            elif wiz.cliente_id and wiz.tabla_existe and not wiz.metraje_ids:
+                wiz.metraje_info = _('Sin renglón de %s para este artículo: no se valida.', wiz.cliente_id.display_name)
+            else:
+                wiz.metraje_info = False
             wiz.avisos_tabla = '\n'.join(wiz.metraje_id._avisos(wiz.metros, wiz.no_empalmes)) or False \
                 if wiz.metraje_id else False
 
@@ -193,9 +210,12 @@ class RolloInspeccionEstacionWizard(models.TransientModel):
             raise UserError(_('Captura el motivo de la captura manual del peso.'))
         if self.metros <= 0:
             raise UserError(_('Captura los metros del rollo final.'))
+        if self.tabla_existe and not self.cliente_id:
+            raise UserError(_('El artículo %s tiene tabla de metraje por cliente: elige el cliente de esta orden.',
+                              self.product_id.display_name))
         if len(self.metraje_ids) > 1 and not self.metraje_id:
-            raise UserError(_('El artículo %s tiene varios clientes en la tabla de metraje: elige el cliente de esta '
-                              'orden.', self.product_id.display_name))
+            raise UserError(_('El cliente %s tiene varios renglones para este artículo en la tabla de metraje: elige el '
+                              'de esta orden.', self.cliente_id.display_name))
         if self.avisos_tabla and not (self.confirma_excepcion and (self.motivo_excepcion or '').strip()):
             raise UserError(_(
                 '%s\nRevisa los metros y los empalmes; si procede así, marca «Sí, registrar fuera de la tabla», escribe '
@@ -261,8 +281,11 @@ class RolloInspeccionEstacionWizard(models.TransientModel):
         })
         rollo.zpl_etiqueta = rollo._zpl_etiqueta()
         rollo.zpl_etiqueta_preliminar = rollo._zpl_etiqueta_preliminar()
+        # Queda en la orden: el siguiente rollo ya no lo pregunta.
+        if self.cliente_id and not orden.cliente_rollo_id:
+            orden.cliente_rollo_id = self.cliente_id
         if self.metraje_id and not orden.cliente_metraje_id:
-            orden.cliente_metraje_id = self.metraje_id  # queda en la orden: el siguiente rollo ya no lo pregunta
+            orden.cliente_metraje_id = self.metraje_id
         if excepcion:
             orden.message_post(body=_(
                 'Rollo %(r)s registrado fuera de la tabla de %(c)s por %(o)s (%(m).2f m, %(e)s empalmes). %(a)s Motivo: '

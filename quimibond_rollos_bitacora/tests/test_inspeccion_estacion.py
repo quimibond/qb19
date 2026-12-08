@@ -2616,19 +2616,30 @@ class TestInspeccionEstacion(TransactionCase):
         self.assertEqual(parsear_metros('1000'), (1000.0, 0.0, 0.0), 'Sin tolerancia: solo referencia')
         self.assertEqual(parsear_metros('—')[1:], (0.0, 0.0))
 
-    def _renglon(self, texto, max_emp=0, cliente='CLIENTE PRUEBA'):
+    def _cliente(self, nombre='CLIENTE PRUEBA'):
+        return self.env['res.partner'].create({'name': nombre, 'is_company': True})
+
+    def _renglon(self, texto, max_emp=0, cliente='CLIENTE PRUEBA', partner=None):
         return self.env['mrp.rollo.metraje'].create({
             'cliente': cliente, 'codigo': self.prod_kg.default_code.lstrip('Ii'), 'metros_texto': texto,
-            'max_empalmes': max_emp})
+            'max_empalmes': max_emp, 'partner_ids': [Command.set(partner.ids)] if partner else []})
 
-    def test_96_metros_fuera_de_la_tabla_piden_motivo(self):
-        orden_m, orden_kg, wo, rollos = self._bano((50.0,))
-        renglon = self._renglon('500 ± 50', max_emp=2)
+    def _base_wiz(self, orden_kg, wo, **vals):
         base = {
             'production_id': orden_kg.id, 'workorder_id': wo.id, 'workcenter_id': self.revisadora.id,
             'empleado_numero': '1', 'weighing_mode': 'manual', 'motivo_manual': 'Prueba sin báscula',
             'kg_bruto': 50.6, 'clasificacion': 'PQ'}
-        wiz = self.env['rollo.inspeccion.estacion.wizard'].create(dict(base, metros=700.0))
+        base.update(vals)
+        return self.env['rollo.inspeccion.estacion.wizard'].create(base)
+
+    def test_96_metros_fuera_de_la_tabla_piden_motivo(self):
+        orden_m, orden_kg, wo, rollos = self._bano((50.0,))
+        cliente = self._cliente()
+        renglon = self._renglon('500 ± 50', max_emp=2, partner=cliente)
+        orden_kg.cliente_rollo_id = cliente
+        self.assertEqual(orden_kg.cliente_metraje_id, renglon, 'Elegido el cliente, un solo renglón se toma solo')
+        wiz = self._base_wiz(orden_kg, wo, metros=700.0)
+        self.assertEqual(wiz.cliente_id, cliente)
         self.assertEqual(wiz.metraje_id, renglon)
         self.assertTrue(wiz.avisos_tabla)
         with self.assertRaisesRegex(UserError, 'fuera de la tabla|tabla'):
@@ -2638,15 +2649,13 @@ class TestInspeccionEstacion(TransactionCase):
         final = orden_kg.rollo_final_kg_ids
         self.assertEqual(final.metraje_id, renglon)
         self.assertEqual(final.motivo_excepcion, 'Pedido especial del cliente')
-        self.assertEqual(orden_kg.cliente_metraje_id, renglon, 'El cliente queda en la orden')
 
     def test_97_empalmes_arriba_del_maximo_piden_motivo_y_dentro_de_rango_pasa(self):
         orden_m, orden_kg, wo, rollos = self._bano((50.0,))
-        self._renglon('500 ± 50', max_emp=2)
-        wiz = self.env['rollo.inspeccion.estacion.wizard'].create({
-            'production_id': orden_kg.id, 'workorder_id': wo.id, 'workcenter_id': self.revisadora.id,
-            'empleado_numero': '1', 'weighing_mode': 'manual', 'motivo_manual': 'Prueba sin báscula',
-            'kg_bruto': 50.6, 'metros': 510.0, 'no_empalmes': 5, 'clasificacion': 'PQ'})
+        cliente = self._cliente()
+        self._renglon('500 ± 50', max_emp=2, partner=cliente)
+        orden_kg.cliente_rollo_id = cliente
+        wiz = self._base_wiz(orden_kg, wo, metros=510.0, no_empalmes=5)
         self.assertIn('empalmes', wiz.avisos_tabla)
         with self.assertRaises(UserError):
             wiz.action_confirmar()
@@ -2655,28 +2664,65 @@ class TestInspeccionEstacion(TransactionCase):
         wiz.action_confirmar()
         self.assertFalse(orden_kg.rollo_final_kg_ids.motivo_excepcion)
 
-    def test_98_varios_clientes_obligan_a_elegir_y_sin_renglon_no_valida(self):
+    def test_98_con_tabla_hay_que_elegir_cliente_y_se_busca_por_cliente_y_articulo(self):
         orden_m, orden_kg, wo, rollos = self._bano((50.0,))
-        # Sin renglones: no valida nada.
+        # Sin renglones del artículo: no valida ni pide cliente.
         self._inspeccionar(orden_kg, wo, rollos, 10.5, 9999.0)
-        a = self._renglon('500 ± 50', cliente='A')
-        b = self._renglon('300 ± 30', cliente='B')
-        base = {
-            'production_id': orden_kg.id, 'workorder_id': wo.id, 'workcenter_id': self.revisadora.id,
-            'empleado_numero': '1', 'weighing_mode': 'manual', 'motivo_manual': 'Prueba sin báscula',
-            'kg_bruto': 10.5, 'metros': 500.0, 'clasificacion': 'PQ'}
-        wiz = self.env['rollo.inspeccion.estacion.wizard'].create(base)
-        self.assertTrue(wiz.metraje_requerido)
-        with self.assertRaises(UserError):
+        a, b, c = self._cliente('A'), self._cliente('B'), self._cliente('C sin tabla')
+        self._renglon('500 ± 50', cliente='A', partner=a)
+        rb = self._renglon('300 ± 30', cliente='B', partner=b)
+        wiz = self._base_wiz(orden_kg, wo, kg_bruto=10.5, metros=300.0)
+        self.assertTrue(wiz.tabla_existe)
+        self.assertFalse(wiz.cliente_id, 'El cliente nunca se asigna solo')
+        with self.assertRaisesRegex(UserError, 'elige el cliente'):
             wiz.action_confirmar()
-        wiz.metraje_id = b
-        wiz.write({'confirma_excepcion': True, 'motivo_excepcion': 'Prueba'})
+        wiz.cliente_id = b
+        self.assertEqual(wiz.metraje_id, rb, 'Con el cliente, se busca su renglón del artículo')
+        self.assertFalse(wiz.avisos_tabla)
         wiz.action_confirmar()
-        self.assertEqual(orden_kg.cliente_metraje_id, b)
+        self.assertEqual(orden_kg.cliente_rollo_id, b, 'El cliente queda en la orden')
+        self.assertEqual(orden_kg.cliente_metraje_id, rb)
+        # Un cliente sin renglón del artículo: no valida, lo dice.
+        wiz2 = self._base_wiz(orden_kg, wo, kg_bruto=10.5, metros=9999.0, cliente_id=c.id)
+        self.assertFalse(wiz2.metraje_id)
+        self.assertIn('no se valida', wiz2.metraje_info)
+        wiz2.action_confirmar()
+
+    def test_98b_dos_renglones_del_mismo_cliente_se_eligen(self):
+        orden_m, orden_kg, wo, rollos = self._bano((50.0,))
+        cliente = self._cliente()
+        r1 = self._renglon('500 ± 50', partner=cliente)
+        r2 = self._renglon('300 ± 30', partner=cliente)
+        orden_kg.cliente_rollo_id = cliente
+        self.assertFalse(orden_kg.cliente_metraje_id)
+        self.assertEqual(orden_kg.metraje_disponible_ids, r1 | r2)
+        wiz = self._base_wiz(orden_kg, wo, metros=300.0)
+        self.assertTrue(wiz.metraje_requerido)
+        with self.assertRaisesRegex(UserError, 'varios renglones'):
+            wiz.action_confirmar()
+        wiz.metraje_id = r2
+        wiz.action_confirmar()
+        self.assertEqual(orden_kg.cliente_metraje_id, r2)
+
+    def test_98c_ligar_contactos_por_nombre_solo_si_es_unico(self):
+        Metraje = self.env['mrp.rollo.metraje']
+        unico = self.env['res.partner'].create({'name': 'ZZTEXTIL UNICA SA', 'is_company': True})
+        self.env['res.partner'].create({'name': 'ZZDUP SA', 'is_company': True})
+        self.env['res.partner'].create({'name': 'ZZDUP SA de CV', 'is_company': True})
+        codigo = self.prod_kg.default_code.lstrip('Ii')
+        r1 = Metraje.create({'cliente': 'ZZTEXTIL UNICA', 'codigo': codigo, 'metros_texto': '100 ± 10'})
+        r2 = Metraje.create({'cliente': 'ZZDUP', 'codigo': codigo, 'metros_texto': '100 ± 10'})
+        r3 = Metraje.create({'cliente': 'ZZTEXTIL UNICA / NOEXISTE', 'codigo': codigo, 'metros_texto': '100 ± 10'})
+        Metraje._ligar_contactos()
+        self.assertEqual(r1.partner_ids, unico)
+        self.assertFalse(r2.partner_ids, 'Dos contactos coinciden: se liga a mano')
+        self.assertEqual(r3.partner_ids, unico, 'Varias plantas: liga la parte que sí coincide')
 
     def test_99_referencia_sin_rango_no_valida(self):
         orden_m, orden_kg, wo, rollos = self._bano((50.0,))
-        self._renglon('1000')
+        cliente = self._cliente()
+        self._renglon('1000', partner=cliente)
+        orden_kg.cliente_rollo_id = cliente
         self._inspeccionar(orden_kg, wo, rollos, 10.5, 123.0)
         self.assertFalse(orden_kg.rollo_final_kg_ids.motivo_excepcion)
 
