@@ -1567,7 +1567,26 @@ desde el 1-ene) o se cambia el parámetro del sistema (jornada máxima), y luego
 se revisa a esa fecha. Si la ley trae algo que no se revisa hoy, se agrega una
 función con `@revision(...)` en ese archivo y aparece sola en la pantalla.
 
-### 40. Salario diario en el contrato y «Fondo de ahorros» oculto (1.43.0)
+### 40. Créditos Infonavit y FONACOT en la versión nueva del contrato (1.44.0)
+
+En Odoo 19 los créditos cuelgan de la **versión** del contrato (`hr.version`)
+y un aumento de sueldo es una versión nueva: Odoo la crea copiando la vigente
+con `copy_data()`, que no copiaba los créditos. La versión nueva nacía sin
+Infonavit ni FONACOT y el recibo dejaba de retener (pregunta de Jose,
+8-dic-2026). Desde 1.44.0 (`models/creditos.py`) la copia lleva los créditos
+**en progreso**, con todos sus datos (cuota, inicio y fin del descuento); los
+cerrados se quedan en la versión vieja. Cada versión tiene su propia ficha:
+la vieja conserva su historial y cerrar el crédito en la nueva no la toca.
+
+**Terminar un crédito** (ya pagado, o aviso de suspensión): no se borra, se
+pone **Estado = Cerrado** en la ficha del crédito (pestaña de nómina del
+empleado). Deja de retener desde el siguiente recibo que se calcule. En
+Infonavit también se puede poner **Fin del descuento** (1.44.0): los recibos
+que empiezan después de esa fecha ya no lo cobran. Sirve para un cambio de
+cuota con fecha: la ficha vieja con fin al último día y la nueva con inicio al
+día siguiente.
+
+### 41. Salario diario en el contrato y «Fondo de ahorros» oculto (1.45.0; en producción como 1.40.2)
 
 Pedido de Jose (8-dic-2026). El contrato muestra **Salario diario**
 (`qb_salario_diario`, calculado, no se guarda) junto al sueldo, con los mismos

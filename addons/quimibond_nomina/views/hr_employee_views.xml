@@ -61,6 +61,7 @@
         <field name="arch" type="xml">
             <xpath expr="//field[@name='infonavit_type']" position="after">
                 <field name="qb_fecha_inicio"/>
+                <field name="qb_fecha_fin"/>
             </xpath>
         </field>
     </record>
@@ -72,6 +73,7 @@
         <field name="arch" type="xml">
             <xpath expr="//field[@name='l10n_mx_infonavit']/list/field[@name='status']" position="after">
                 <field name="qb_fecha_inicio" optional="show"/>
+                <field name="qb_fecha_fin" optional="show"/>
             </xpath>
         </field>
     </record>

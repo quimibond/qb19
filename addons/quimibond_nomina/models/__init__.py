@@ -5,6 +5,7 @@ from . import rule_sentinel
 from . import hr_payslip_run
 from . import isr_mensual
 from . import infonavit
+from . import creditos
 from . import retenciones
 from . import aguinaldo
 from . import imss

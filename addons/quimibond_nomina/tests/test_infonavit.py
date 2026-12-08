@@ -114,3 +114,13 @@ class TestInfonavit(TransactionCase):
         self.env['ir.config_parameter'].sudo().set_param('quimibond_nomina.dia_pago_semanal', '3')
         s46 = self._recibo(empleado, date(2026, 11, 2), date(2026, 11, 8))
         self.assertEqual(s46._qb_pagos_en_bimestre(), 9)
+
+    def test_fin_del_descuento(self):
+        """Con «Fin del descuento» el crédito deja de retener en los recibos que
+        empiezan después (Jessica Francisco: cuota vieja al 31-dic, nueva desde 1-ene)."""
+        empleado = self._empleado('bi-weekly', date(2020, 1, 6), 5351.70)
+        empleado.version_id.l10n_mx_infonavit.qb_fecha_fin = date(2026, 12, 31)
+        q24 = self._recibo(empleado, date(2026, 12, 16), date(2026, 12, 31))
+        self.assertAlmostEqual(q24._qb_infonavit_retencion(), 5351.70 / 4, places=2)
+        q1 = self._recibo(empleado, date(2027, 1, 1), date(2027, 1, 15))
+        self.assertEqual(q1._qb_infonavit_retencion(), 0.0)
