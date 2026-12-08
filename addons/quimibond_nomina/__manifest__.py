@@ -57,7 +57,9 @@ resuelve y que hacen falta para timbrar la nómina de Quimibond:
   los trabajadores y el total), por lote o por periodo, en PDF o Excel. Un
   catálogo editable dice qué reglas forman cada concepto de NOI y a qué
   nómina aplica (NOI tiene un catálogo por nómina: semanal, quincenal
-  Toluca y quincenal CDMX).
+  Toluca y quincenal CDMX). Desde 1.41.0, también la **Lista de
+  incidencias** por lote (días, ausencias aprobadas y entradas del recibo),
+  para la quincenal, que no tiene lista de checador.
     """,
     'author': 'Quimibond',
     'website': 'https://www.quimibond.com',
