@@ -3,7 +3,7 @@
 
     <!-- Ficha del empleado: en Odoo 19 el contrato (hr.version) se edita desde
          la pestaña de nómina del empleado. El campo va junto a Fondo de
-         ahorro, dentro del grupo que sólo se ve con country_code == 'MX'. -->
+         ahorro (oculto), dentro del grupo que sólo se ve con country_code == 'MX'. -->
     <record id="view_employee_form_quimibond_nomina" model="ir.ui.view">
         <field name="name">hr.employee.form.quimibond.nomina</field>
         <field name="model">hr.employee</field>
@@ -21,6 +21,17 @@
                 <field name="qb_cuadrilla_id"/>
                 <field name="qb_turno"/>
                 <field name="qb_turno_fijo" invisible="not qb_turno"/>
+            </xpath>
+            <!-- «Fondo de ahorros» de la localización es un monto fijo mensual que
+                 solo leen las reglas SAVINGS_FUND_*; el fondo de Quimibond lo calculan
+                 FAP/FAE (6.5 % planta semanal, 5 % los demás). Capturarlo pagaría el
+                 fondo dos veces: se oculta (Jose, 8-dic-2026). Se queda como ancla. -->
+            <xpath expr="//field[@name='l10n_mx_savings_fund']" position="attributes">
+                <attribute name="invisible">1</attribute>
+            </xpath>
+            <!-- Salario diario junto al sueldo, como lo calcula la nómina. -->
+            <xpath expr="//div[@name='wage']" position="after">
+                <field name="qb_salario_diario" groups="hr.group_hr_user"/>
             </xpath>
         </field>
     </record>
@@ -80,6 +91,9 @@
                     <field name="qb_imss_tipo_salario"/>
                     <field name="qb_imss_semana_reducida"/>
                 </group>
+            </xpath>
+            <xpath expr="//field[@name='l10n_mx_savings_fund']" position="attributes">
+                <attribute name="invisible">1</attribute>
             </xpath>
         </field>
     </record>
