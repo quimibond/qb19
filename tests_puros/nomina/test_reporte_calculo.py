@@ -5,6 +5,7 @@ Los recibos son los de la semana 48 de 2026 en Odoo (lote 137, borrador) y los
 importes esperados son los del «Reporte de la nómina» y el «Percepción/deducción»
 de NOI de esa semana que mandó RH el 20-nov-2026."""
 import importlib.util
+from datetime import date
 import os
 import re
 
@@ -362,7 +363,6 @@ def test_subsidio_aplicado_sin_ajuste():
 
 
 # --- Lista de incidencias por lote (1.41.0) -----------------------------------
-from datetime import date
 
 
 def test_categoria_ausencia():

@@ -338,6 +338,8 @@ NOMINA_PERIODICIDAD_SEDE = {'semanal': ('Semanal', 'Toluca'), 'quincenal': ('Qui
 def periodicidad_y_sede(nomina):
     """``'cdmx'`` → ``('Quincenal', 'México')``; ``None`` → ``('Otra', 'Otra')``."""
     return NOMINA_PERIODICIDAD_SEDE.get(nomina, ('Otra', 'Otra'))
+
+
 # Entradas del recibo que son incidencias, en el orden de la lista semanal; las demás entradas del
 # recibo (préstamos, vales, prima vacacional…) salen después, por nombre.
 ENTRADAS_INCIDENCIA = ('FALTAS', 'HE_DOBLE', 'H_SENCILLA', 'DOM', 'FESTIVO', 'HE_DIAS')
