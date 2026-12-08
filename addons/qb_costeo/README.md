@@ -25,7 +25,7 @@ tarifa_fija   = pool_fijo ÷ horas normales        (calendario × eficiencia, o 
 tarifa_var    = pool_variable ÷ horas reales      (por orden: sus órdenes de trabajo; sin ellas, estándar de la receta × producido)
 tarifa        = tarifa_fija + tarifa_var
 ociosidad     = pool_fijo − tarifa_fija × horas reales       → al resultado del mes (IAS 2)
-op_pct        = administración y ventas ÷ ventas (suavizados)
+op_pct        = administración y ventas ÷ costo vendible de lo vendido (12 meses; 1.19.0)
 ```
 
 Al **cerrar** el período, la tarifa se escribe en «Costo por hora» de los
@@ -262,6 +262,33 @@ Costos → Energía por metro (y en la pestaña del período), con botones a los
 apuntes y a las órdenes. Tejido y Tintorería ya no cargan energía: va dentro
 del metro acabado. Cambiar quién paga una cuenta es editar sus filas, sin
 código.
+
+## Capacidad normal y variaciones del mes (1.19.0)
+
+Costeo por absorción a **capacidad normal** (IAS 2 ¶13): el producto lleva
+la tarifa de un año normal y lo que el mes se aparta de lo normal va al
+resultado del mes como variación, no al producto.
+
+```
+ventana        = los 12 meses completos que terminan en el período
+                 (o en el mes anterior, si el período no ha terminado)
+tarifa_fija    = gasto fijo de la ventana ÷ producción de la ventana
+absorbido      = tarifa_fija × producción real del mes
+var. volumen   = gasto fijo promedio − absorbido   (+ ociosidad, − produjo de más)
+var. gasto     = gasto fijo real del mes − promedio (+ gastó más que su promedio)
+volumen + gasto = gasto real del mes − absorbido    → el mes cuadra con el mayor
+```
+
+- Un mes recién abierto no promedia sus primeros días como si fueran el
+  mes entero (`ventana_hasta` en el período).
+- Un mes arriba del promedio no baja la tarifa: absorbe de más (variación de
+  volumen negativa). Solo los centros con capacidad de calendario o
+  capturada siguen usando la real cuando la rebasan.
+- **Gasto de operación** (`operacion_base`): «costo» (por omisión) cobra a
+  cada unidad administración y ventas ÷ costo vendible de lo vendido, en
+  los mismos 12 meses, sobre su costo (piso lleno = vendible × (1 + op)).
+  «precio» lo cobra como % del precio, como antes de 1.19.0.
+- El cotizador solo usa períodos cerrados (qb_cotizador 1.9.0).
 
 ## Configuración mínima
 

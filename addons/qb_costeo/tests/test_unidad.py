@@ -159,6 +159,7 @@ class TestAbsorcionUnidad(CosteoCase):
         período; el gasto del año anterior no entra."""
         P = self.env['qb.parametro']
         P.set_float('suavizado_operacion_meses', 12)
+        P.set_float('suavizado_operacion_anio', 1)
         self.venta(100000)                                   # sep-2026
         self.gasto(self.acc_admin, 10000)                    # sep-2026
         self.gasto(self.acc_admin, 500000, fecha=date(2025, 12, 15))

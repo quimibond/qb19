@@ -232,23 +232,25 @@ class QbCentro(models.Model):
     # ------------------------------------------------------------------
     # Capacidad normal y horas reales
     # ------------------------------------------------------------------
-    def horas_normales(self, date_from, date_to):
+    def horas_normales(self, date_from, date_to, hasta=None):
         """Horas normales del centro en la ventana: calendario de cada centro
-        de trabajo × eficiencia, o la capturada (prorrateada por mes)."""
+        de trabajo × eficiencia, o la capturada (prorrateada por mes).
+
+        1.19.0: `hasta` es el fin de la ventana del promedio (el período usa
+        el último mes completo, igual que su gasto fijo); sin él, `date_to`."""
         self.ensure_one()
         meses = _meses(date_from, date_to)
+        hasta = fields.Date.to_date(hasta or date_to)
         if self.absorcion == 'unidad':
             # 1.12.0: capacidad normal = promedio mensual de producción.
             n = int(self.env['qb.parametro'].get_float(
                 'absorcion_unidad_meses', 12)) or 12
-            hasta = fields.Date.to_date(date_to)
             desde = hasta - relativedelta(months=n)
             return self.produccion_unidades(desde, hasta) / n * meses, 'promedio'
         if self.absorcion == 'estandar':
             # 1.16.0: capacidad normal = promedio mensual de horas estándar.
             n = int(self.env['qb.parametro'].get_float(
                 'absorcion_unidad_meses', 12)) or 12
-            hasta = fields.Date.to_date(date_to)
             desde = hasta - relativedelta(months=n)
             return (self.horas_estandar_producidas(desde, hasta) / n * meses,
                     'promedio')

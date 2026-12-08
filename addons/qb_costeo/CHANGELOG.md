@@ -3,6 +3,50 @@
 Una sección por versión del manifest, la más nueva arriba. El PR que sube
 `version` en `__manifest__.py` agrega aquí su entrada.
 
+## 19.0.1.19.0 — 2026-12-08
+
+**Cambiado** (Jose: «con las mejores prácticas», revisando la COT-2026-0049)
+- **Tarifa a capacidad normal.** Gasto fijo de los últimos 12 meses completos
+  ÷ producción de esos mismos 12 meses (costeo por absorción con capacidad
+  normal, IAS 2 ¶13). Antes los parámetros de suavizado estaban en 1 mes
+  desde el 18-nov-2026: la tarifa era el gasto del mes ÷ la capacidad normal,
+  y diciembre con 8 días de gasto daba Tejido 44 $/h contra 170 en noviembre.
+- **Un mes que no ha terminado no entra a su propia tarifa.** La ventana de
+  todos los promedios (gasto fijo, producción normal, energía por metro y
+  operación) termina en el último mes completo (`ventana_hasta`).
+- **Un mes arriba del promedio ya no baja la tarifa** en los centros con
+  capacidad normal por promedio de producción (Tintorería, Acabado,
+  Entretelas, Inspección, Tejido por horas estándar): absorbe de más y queda
+  como variación de volumen favorable. Con capacidad de calendario o
+  capturada se sigue usando la real si la rebasa (la teórica está vieja).
+- **Gasto de operación sobre el costo** (parámetro `operacion_base`,
+  «costo» por omisión; «precio» deja el cálculo anterior). Tasa =
+  administración y ventas de los últimos 12 meses completos ÷ costo
+  vendible de lo vendido en esos meses (el de cada mes según su costeo);
+  cada unidad paga ese % de su costo y el piso lleno es vendible × (1 + op).
+  Con «% del precio» el mismo producto costaba más mientras más caro se
+  vendía. `suavizado_operacion_anio` pasa a 0 (12 meses crucen o no el año;
+  con 1, enero promediaba un solo mes).
+
+**Agregado**
+- Por centro y período: **gasto fijo real del mes**, **absorbido** (tarifa
+  fija × producción real), **variación de volumen** (promedio − absorbido:
+  ociosidad si es positiva) y **variación de gasto** (real − promedio).
+  Volumen + gasto = gasto real − absorbido: el mes cuadra con el mayor.
+  Totales en el período; columnas en «Tarifas por centro».
+- En el período: base y % de operación, % de ventas de referencia, meses,
+  gasto y costo de lo vendido de la ventana.
+- Bloqueo de cierre si la operación va sobre el costo y no hay costo de lo
+  vendido en la ventana.
+
+**Migración**
+- Parámetros de suavizado a 12 y `suavizado_operacion_anio` a 0; los
+  períodos abiertos toman 12 meses y la base del parámetro; los cerrados se
+  quedan con «% del precio», como se cerraron. Para cotizar con las tarifas
+  nuevas hay que reabrir noviembre (con motivo), calcular tarifas y costos,
+  y volver a cerrar: eso también republica la tarifa de Tejido a sus centros
+  de trabajo.
+
 ## 19.0.1.18.0 — 2026-12-03
 
 **Cambiado**

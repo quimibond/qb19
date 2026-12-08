@@ -18,6 +18,10 @@
                 <field name="tarifa_variable"/>
                 <field name="tarifa"/>
                 <field name="ociosidad" sum="Total"/>
+                <field name="pool_fijo_mes" sum="Total" optional="show"/>
+                <field name="absorbido" sum="Total" optional="show"/>
+                <field name="variacion_volumen" sum="Total" optional="show"/>
+                <field name="variacion_gasto" sum="Total" optional="show"/>
                 <field name="capacidad_superada"/>
                 <field name="publicada"/>
                 <field name="state"/>
@@ -55,6 +59,7 @@
                 <field name="centro_id"/>
                 <field name="meses" optional="hide"/>
                 <field name="fecha_desde"/>
+                <field name="fecha_hasta" optional="hide"/>
                 <field name="gasto_ventana"/>
                 <field name="metros_ventana"/>
                 <field name="factor"/>
@@ -113,6 +118,9 @@
                 <field name="pool_fijo_total"/>
                 <field name="pool_variable_total"/>
                 <field name="ociosidad_total"/>
+                <field name="variacion_volumen_total" optional="hide"/>
+                <field name="variacion_gasto_total" optional="hide"/>
+                <field name="op_base" optional="hide"/>
                 <field name="op_pct"/>
                 <field name="sin_clasificar"/>
             </list>
@@ -143,16 +151,26 @@
                             <field name="period"/>
                             <field name="company_id" groups="base.group_multi_company"/>
                             <field name="suavizado_fijo_meses"/>
+                            <field name="ventana_hasta"/>
                             <field name="calculado_el"/>
                         </group>
                         <group>
                             <field name="pool_fijo_total"/>
                             <field name="pool_variable_total"/>
                             <field name="ociosidad_total"/>
+                            <field name="variacion_volumen_total"/>
+                            <field name="variacion_gasto_total"/>
                             <field name="sin_clasificar"/>
+                        </group>
+                        <group string="Gasto de operación">
+                            <field name="op_base" readonly="state == 'cerrado'"/>
+                            <field name="op_pct"/>
                             <field name="ventas_month"/>
                             <field name="operacion_month"/>
-                            <field name="op_pct"/>
+                            <field name="op_pct_ventas"/>
+                            <field name="op_meses" invisible="op_base != 'costo'"/>
+                            <field name="operacion_ventana" invisible="op_base != 'costo'"/>
+                            <field name="costo_vendido_ventana" invisible="op_base != 'costo'"/>
                         </group>
                     </group>
                     <notebook>
@@ -171,6 +189,10 @@
                                     <field name="tarifa_variable"/>
                                     <field name="tarifa"/>
                                     <field name="ociosidad"/>
+                                    <field name="pool_fijo_mes" optional="show"/>
+                                    <field name="absorbido" optional="show"/>
+                                    <field name="variacion_volumen" optional="show"/>
+                                    <field name="variacion_gasto" optional="show"/>
                                     <field name="capacidad_superada"/>
                                     <field name="publicada"/>
                                 </list>
@@ -182,6 +204,7 @@
                                     <field name="account_id"/>
                                     <field name="centro_id"/>
                                     <field name="fecha_desde"/>
+                                    <field name="fecha_hasta" optional="hide"/>
                                     <field name="gasto_ventana"/>
                                     <field name="metros_ventana"/>
                                     <field name="factor"/>

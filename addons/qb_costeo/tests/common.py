@@ -85,7 +85,8 @@ class CosteoCase(TransactionCase):
         P.set_float('suavizado_operacion_meses', 1)
 
         cls.periodo = cls.env['qb.periodo'].create({
-            'period': cls.periodo_date, 'suavizado_fijo_meses': 1})
+            'period': cls.periodo_date, 'suavizado_fijo_meses': 1,
+            'op_base': 'precio'})
 
     def asiento(self, lineas, fecha=None, ref=None):
         """lineas: [(account, debit, credit)]."""

@@ -57,6 +57,7 @@
                             <field name="rendimiento"/>
                             <field name="rendimiento_fuente"/>
                             <field name="costo_vendible"/>
+                            <field name="op_base"/>
                             <field name="op_pct"/>
                             <field name="op_unit"/>
                             <field name="costo_total"/>
