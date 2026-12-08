@@ -45,6 +45,11 @@ def _semana_normal():
 
 class TestIncidenciasCalculo(TransactionCase):
 
+    def setUp(self):
+        super().setUp()
+        # Las reglas corren con el catálogo de fábrica aunque otra prueba haya cargado el de la base.
+        calc.usar_turnos(**calc.TURNOS_FABRICA)
+
     def test_semana_normal(self):
         r = calc.calcular_semana(LUNES, HORARIO, _semana_normal(), hoy=HOY)
         self.assertEqual(r['dias'], ['10', '10', '10', '10', '8', '', ''])
@@ -374,9 +379,8 @@ class TestIncidenciasCalculo(TransactionCase):
 
     def test_turno_siete_solo_si_rh_lo_tiene(self):
         marcas = []
-        for d in (12, 13, 14, 15):
-            marcas += _dia(d, (8, 58), (16, 2))
-        marcas += _dia(16, (8, 58), (14, 1), comida=False)
+        for d in (12, 13, 14, 15, 16):
+            marcas += _dia(d, (7, 58), (18, 32))
         self.assertNotEqual(calc.inferir_turno(LUNES, marcas, hoy=HOY)[0], '7')
         self.assertEqual(calc.inferir_turno(LUNES, marcas, hoy=HOY, preferido='7')[0], '7')
         r = calc.calcular_semana(LUNES, HORARIO, marcas, hoy=HOY, turno='7')
@@ -506,6 +510,31 @@ class TestIncidenciasGenerar(TransactionCase):
         self.assertEqual(linea.he_propuestas, 6, 'turno 4: 6 HE fijas por completar el jueves')
         self.assertIn('Turno 4 según checador', linea.observaciones)
 
+    def test_solo_entrada_sin_extra_ni_salidas(self):
+        """Vendedor que solo checa entrada: el día con entrada cuenta trabajado, el que no checó es falta,
+        y no hay salidas antes ni tiempo extra (el sábado tampoco)."""
+        self.empleado.write({'qb_turno': '1', 'qb_modo_checada': 'solo_entrada'})
+        self._checar([dt(2026, 10, d, 7, 5) for d in (12, 14, 15, 16)] + [dt(2026, 10, 17, 9, 0)])
+        lista = self.env['qb.nomina.incidencias'].create({'fecha_inicio': LUNES, 'corte': date(2026, 10, 18)})
+        lista.action_generar()
+        linea = lista.linea_ids.filtered(lambda l: l.employee_id == self.empleado)
+        self.assertEqual((linea.dia_0, linea.dia_1), ('10', '0'))
+        self.assertEqual(linea.faltas, 1)
+        self.assertEqual((linea.he_propuestas, linea.salidas_antes), (0, 0))
+        self.assertIn('Solo checa entrada', linea.observaciones)
+
+    def test_no_checa_sin_faltas(self):
+        """Quien no checa: una checada suelta no hace que los demás días sean faltas."""
+        self.empleado.qb_modo_checada = 'no_checa'
+        self._checar([dt(2026, 10, 12, 7, 0)])
+        lista = self.env['qb.nomina.incidencias'].create({'fecha_inicio': LUNES, 'corte': date(2026, 10, 18)})
+        lista.action_generar()
+        linea = lista.linea_ids.filtered(lambda l: l.employee_id == self.empleado)
+        self.assertEqual((linea.faltas, linea.retardos, linea.he_propuestas), (0, 0, 0))
+        self.assertFalse(linea.sin_checadas)
+        self.assertAlmostEqual(linea.horas_base, 48.0)
+        self.assertIn('No checa', linea.observaciones)
+
     def test_cuadrilla_escribe_el_turno_y_rota(self):
         liberar_referencias(self.env, 'S-904', 'S-905')
         uno = self.env['hr.employee'].create({'name': 'Prueba Cuadrilla Uno', 'registration_number': 'S-904'})
@@ -582,6 +611,36 @@ class TestIncidenciasGenerar(TransactionCase):
         })
         self.assertNotIn(otro, [v.employee_id for v in lista._contratos()],
                          'la versión quincenal más nueva manda aunque la semanal siga abierta')
+
+    def test_periodo_quincenal(self):
+        """1.45.0: la lista quincenal va del 1 al 15 o del 16 a fin de mes, sin corte de miércoles."""
+        Lista = self.env['qb.nomina.incidencias']
+        q1 = Lista.create({'nomina': 'quincenal', 'fecha_inicio': date(2026, 10, 9)})
+        self.assertEqual((q1.fecha_inicio, q1.fecha_fin, q1.corte),
+                         (date(2026, 10, 1), date(2026, 10, 15), date(2026, 10, 15)))
+        q2 = Lista.create({'nomina': 'cdmx', 'fecha_inicio': date(2026, 2, 20)})
+        self.assertEqual((q2.fecha_inicio, q2.fecha_fin), (date(2026, 2, 16), date(2026, 2, 28)))
+        self.assertIn('Quincenal CDMX', q2.name)
+        semanal = Lista.create({'fecha_inicio': date(2026, 10, 14)})
+        self.assertEqual((semanal.nomina, semanal.fecha_inicio), ('semanal', LUNES))
+
+    def test_generar_quincenal_cuenta_solo_los_dias_del_periodo(self):
+        """La quincenal toma a los Q- con contrato quincenal y corre las reglas semana por semana, solo con los
+        días del periodo: la falta del martes 13 cuenta; el viernes 16 ya es de la otra quincena."""
+        self.empleado.qb_turno = '1'
+        self.empleado.version_id.schedule_pay = 'bi-weekly'
+        self._checar([m for m in _semana_normal() if m.day != 13])
+        lista = self.env['qb.nomina.incidencias'].create({'nomina': 'quincenal', 'fecha_inicio': date(2026, 10, 1)})
+        lista.action_generar()
+        linea = lista.linea_ids.filtered(lambda l: l.employee_id == self.empleado)
+        self.assertEqual(len(linea), 1)
+        self.assertEqual(linea.faltas, 1)
+        self.assertIn('13 falta', linea.dias_periodo)
+        self.assertEqual((linea.nomina, linea.periodicidad, linea.sede), ('quincenal', 'quincenal', 'toluca'))
+        semanal = self.env['qb.nomina.incidencias'].create({'fecha_inicio': LUNES})
+        self.assertNotIn(self.empleado, [v.employee_id for v in semanal._contratos()])
+        cdmx = self.env['qb.nomina.incidencias'].create({'nomina': 'cdmx', 'fecha_inicio': date(2026, 10, 1)})
+        self.assertNotIn(self.empleado, [v.employee_id for v in cdmx._contratos()])
 
     def test_semanas_que_paga_el_mes(self):
         Incidencias = self.env['qb.nomina.incidencias']
@@ -707,3 +766,42 @@ class TestIncidenciasPasarARecibos(TransactionCase):
         with self.assertRaises(UserError):
             lista.action_pasar_a_recibos()
         self.assertEqual(lista.state, 'revisada')
+
+
+class TestCatalogoTurnos(TransactionCase):
+    """Los turnos se editan en la base (1.45.0) y la lista los usa."""
+
+    def tearDown(self):
+        calc.usar_turnos(**calc.TURNOS_FABRICA)
+        super().tearDown()
+
+    def test_catalogo_de_la_base_es_el_de_fabrica(self):
+        definicion = self.env['qb.nomina.turno']._definicion()
+        fabrica = calc.TURNOS_FABRICA
+        for clave in ('turnos', 'dias', 'he_fijas'):
+            self.assertEqual(definicion[clave], fabrica[clave], clave)
+        self.assertEqual(set(definicion['solo_rh']), set(fabrica['solo_rh']))
+        self.assertEqual(set(definicion['dom_completo']), set(fabrica['dom_completo']))
+        self.assertEqual(definicion['turnos']['7'][0], (dt(1, 1, 1, 8, 0).time(), 10.5),
+                         'turno 7 de Ciruelos: 08:00 a 18:30')
+
+    def test_editar_un_turno_cambia_las_reglas(self):
+        siete = self.env.ref('quimibond_nomina.turno_7')
+        siete.dia_ids.write({'hora_entrada': 9.0, 'horas': 7.0})
+        self.assertEqual(siete.resumen.split(',')[0], 'Lu 09:00–16:00')
+        self.env['qb.nomina.turno']._cargar_en_reglas()
+        self.assertEqual(calc.TURNOS['7'][2], (dt(1, 1, 1, 9, 0).time(), 7.0))
+        marcas = []
+        for d in (12, 13, 14, 15, 16):
+            marcas += _dia(d, (8, 58), (16, 2))
+        r = calc.calcular_semana(LUNES, HORARIO, marcas, hoy=HOY, turno='7')
+        self.assertEqual((r['retardos'], r['salidas_antes'], r['faltas']), (0, 0, 0))
+
+    def test_turno_nuevo_se_puede_asignar(self):
+        nuevo = self.env['qb.nomina.turno'].create({
+            'codigo': '8', 'name': 'Medio turno', 'dia_ids': [(0, 0, {'dia': '0', 'hora_entrada': 14, 'horas': 4})]})
+        liberar_referencias(self.env, 'Q-990')
+        emp = self.env['hr.employee'].create({'name': 'Prueba turno nuevo', 'registration_number': 'Q-990'})
+        emp.qb_turno = '8'
+        self.assertEqual(emp.qb_turno, '8')
+        self.assertIn(('8', nuevo.display_name), self.env['hr.employee']._fields['qb_turno']._description_selection(self.env))

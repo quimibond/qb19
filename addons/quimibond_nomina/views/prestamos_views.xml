@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Préstamos internos a los trabajadores (models/prestamos.py, 1.46.0). -->
+    <record id="view_qb_nomina_prestamo_list" model="ir.ui.view">
+        <field name="name">qb.nomina.prestamo.list</field>
+        <field name="model">qb.nomina.prestamo</field>
+        <field name="arch" type="xml">
+            <list decoration-muted="state == 'cerrado'" decoration-warning="state == 'pausado'">
+                <field name="employee_id"/>
+                <field name="name"/>
+                <field name="fecha_inicio"/>
+                <field name="monto" sum="Total"/>
+                <field name="descuento"/>
+                <field name="frecuencia"/>
+                <field name="descontado" sum="Total"/>
+                <field name="saldo" sum="Total"/>
+                <field name="state" widget="badge" decoration-success="state == 'activo'"
+                       decoration-warning="state == 'pausado'"/>
+                <field name="currency_id" column_invisible="1"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_qb_nomina_prestamo_form" model="ir.ui.view">
+        <field name="name">qb.nomina.prestamo.form</field>
+        <field name="model">qb.nomina.prestamo</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_pausar" type="object" string="Pausar" invisible="state != 'activo'"/>
+                    <button name="action_reanudar" type="object" string="Reanudar" class="btn-primary"
+                            invisible="state != 'pausado'"/>
+                    <button name="action_cerrar" type="object" string="Cerrar"
+                            invisible="state == 'cerrado'"
+                            confirm="El préstamo deja de descontarse aunque tenga saldo. ¿Cerrarlo?"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="employee_id"/>
+                            <field name="name"/>
+                            <field name="fecha_prestamo"/>
+                            <field name="monto"/>
+                            <field name="currency_id" invisible="1"/>
+                        </group>
+                        <group>
+                            <field name="descuento"/>
+                            <field name="frecuencia"/>
+                            <field name="cada_n" invisible="frecuencia != 'cada_n'"/>
+                            <field name="fecha_inicio"/>
+                            <field name="descontado"/>
+                            <field name="saldo"/>
+                            <field name="pagado" invisible="not pagado"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Abonos" name="abonos">
+                            <field name="abono_ids">
+                                <list editable="bottom">
+                                    <field name="fecha"/>
+                                    <field name="importe" sum="Total"/>
+                                    <field name="payslip_id" readonly="1"/>
+                                    <field name="notas"/>
+                                    <field name="currency_id" column_invisible="1"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Notas" name="notas">
+                            <field name="notas"/>
+                        </page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_qb_nomina_prestamo_search" model="ir.ui.view">
+        <field name="name">qb.nomina.prestamo.search</field>
+        <field name="model">qb.nomina.prestamo</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="employee_id"/>
+                <field name="name"/>
+                <filter name="activos" string="Activos" domain="[('state', '=', 'activo')]"/>
+                <filter name="pausados" string="Pausados" domain="[('state', '=', 'pausado')]"/>
+                <filter name="cerrados" string="Cerrados" domain="[('state', '=', 'cerrado')]"/>
+                <separator/>
+                <filter name="archivados" string="Archivados" domain="[('active', '=', False)]"/>
+                <group>
+                    <filter name="por_trabajador" string="Trabajador" context="{'group_by': 'employee_id'}"/>
+                    <filter name="por_estado" string="Estado" context="{'group_by': 'state'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_qb_nomina_prestamo" model="ir.actions.act_window">
+        <field name="name">Préstamos a trabajadores</field>
+        <field name="res_model">qb.nomina.prestamo</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'search_default_activos': 1, 'search_default_pausados': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Dé de alta un préstamo de la empresa a un trabajador</p>
+            <p>Capture el monto, cuánto descontar y cada cuánto. La nómina lo descuenta en la regla «Préstamo
+               personal» y, al llegar al monto, el préstamo se cierra solo. Los abonos se registran cuando el
+               recibo se valida.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_qb_nomina_prestamo" name="Préstamos a trabajadores"
+              parent="menu_qb_nomina_incidencias" action="action_qb_nomina_prestamo" sequence="60"/>
+</odoo>

@@ -90,8 +90,9 @@ la nómina 49):
   los completa no lleva prima y queda la nota.
 * **Comida** permitida (solo se anota): empleados 60 minutos; sindicalizados
   30 en jornadas de 10 horas o menos y 45 en las de 12 (``comida_permitida``).
-* **Turno 7** (Ciruelos, CDMX): 09:00 a 16:00 de lunes a jueves y 09:00 a 14:00
-  el viernes. El checador no lo propone; solo cuenta si RH lo tiene en la ficha.
+* **Turno 7** (Ciruelos, CDMX): 08:00 a 18:30 de lunes a viernes (Jose, 8-dic-2026;
+  antes 09:00 a 16:00). El checador no lo propone; solo cuenta si RH lo tiene en la ficha.
+* Desde 1.45.0 los turnos se editan en Nómina → Incidencias → Turnos; estos son los de fábrica.
 * **Festivos** (calendario de RH, ``qb.nomina.festivo``): un festivo sin
   trabajar se paga («F», no es falta); trabajado se anota en «Festivos
   trabajados» para pagarlo como el art. 75 de la LFT (salario doble además del
@@ -153,8 +154,7 @@ TURNOS = {
     '4': {d: (time(19, 0), 12.0) for d in range(4)},
     '5': {1: (time(19, 0), 12.0), 2: (time(19, 0), 12.0), 3: (time(19, 0), 12.0), 6: (time(7, 0), 12.0)},
     '6': {5: (time(19, 0), 12.0), 6: (time(19, 0), 12.0), 0: (time(19, 0), 12.0)},
-    '7': {0: (time(9, 0), 7.0), 1: (time(9, 0), 7.0), 2: (time(9, 0), 7.0), 3: (time(9, 0), 7.0),
-          4: (time(9, 0), 5.0)},
+    '7': {d: (time(8, 0), 10.5) for d in range(5)},     # Jose, 8-dic-2026 (antes 09:00 a 16:00)
 }
 # Turnos que el checador no propone: solo cuentan si RH los tiene en la ficha (el 7 es de Ciruelos).
 SOLO_RH = ('7',)
@@ -183,8 +183,28 @@ TURNOS_NOMBRE = [
     ('4', "4 · 19:00 a 07:00, lunes a jueves"),
     ('5', "5 · 19:00 a 07:00, martes a jueves, y domingo 07:00 a 19:00"),
     ('6', "6 · 19:00 a 07:00, sábado a lunes"),
-    ('7', "7 · 09:00 a 16:00, lunes a viernes (Ciruelos)"),
+    ('7', "7 · 08:00 a 18:30, lunes a viernes (Ciruelos)"),
 ]
+# 1.45.0: los turnos se editan en Nómina → Incidencias → Turnos (``qb.nomina.turno``). Lo de arriba es el
+# catálogo de fábrica (y el de las pruebas puras); la lista carga el de la base con ``usar_turnos``.
+TURNOS_FABRICA = {
+    'turnos': {k: dict(v) for k, v in TURNOS.items()}, 'nombres': list(TURNOS_NOMBRE), 'solo_rh': SOLO_RH,
+    'dias': dict(TURNOS_DIAS), 'he_fijas': dict(HE_FIJAS), 'dom_completo': DOM_COMPLETO,
+}
+
+
+def usar_turnos(turnos, nombres=None, solo_rh=(), dias=None, he_fijas=None, dom_completo=()):
+    """Cambia el catálogo de turnos con que corren las reglas (el de la base, editable por RH).
+    ``turnos``: ``{código: {día: (time entrada, horas)}}``."""
+    global TURNOS, TURNOS_NOMBRE, SOLO_RH, TURNOS_DIAS, HE_FIJAS, DOM_COMPLETO
+    TURNOS = turnos
+    TURNOS_NOMBRE = nombres or [(k, k) for k in turnos]
+    SOLO_RH = tuple(solo_rh)
+    TURNOS_DIAS = dict(dias or {})
+    HE_FIJAS = dict(he_fijas or {})
+    DOM_COMPLETO = tuple(dom_completo)
+
+
 ENTRADAS_TURNOS = (time(7, 0), time(8, 0), time(19, 0))
 VENTANA_TURNO = timedelta(hours=4)      # la checada de entrada más lejos que esto no es de ese turno
 MEDIA_CHECADA = timedelta(hours=4)      # una checada sola cuenta como 8 h alrededor (para reconocer el turno)

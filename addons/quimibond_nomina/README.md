@@ -1517,8 +1517,7 @@ autorizadas» o en «Sencillas a mano»: las dos se pagan al 100 %.
 La lista semanal (sección 13) sale del checador y solo toma la nómina semanal.
 Las quincenales de Toluca y CDMX no tenían cómo sacar sus incidencias (pedido
 de Jose, 8-dic-2026). El asistente de reportes trae un tercer reporte, **Lista
-de incidencias**, en Nómina → Incidencias → Lista quincenal (por lote), en
-Nómina → Reportes NOI → Lista de incidencias o desde el lote (Acción →
+de incidencias**, en Nómina → Reportes NOI → Lista de incidencias o desde el lote (Acción →
 Reportes de nómina (NOI)). Por lote o por periodo, PDF o Excel; solo lee.
 El campo **Nómina** (Todas, Semanal, Quincenal Toluca, Quincenal CDMX, Otra)
 deja solo esos recibos, por el prefijo de la referencia (`S-`, `Q-`, `C-`) o,
@@ -1586,7 +1585,85 @@ que empiezan después de esa fecha ya no lo cobran. Sirve para un cambio de
 cuota con fecha: la ficha vieja con fin al último día y la nueva con inicio al
 día siguiente.
 
-### 41. Salario diario en el contrato y «Fondo de ahorros» oculto (1.45.0; en producción como 1.40.2)
+### 41. «Cómo checa»: solo entrada y no checa (1.45.0, con qb_checador 1.10.0)
+
+Jose, 8-dic-2026: los vendedores de Ciruelos solo checan entrada y hay quien no
+checa nunca (Verónica Luna). La ficha del empleado trae **Cómo checa** (de
+`qb_checador`). En la lista de incidencias: con **Solo entrada** cuenta su
+primera checada de cada día más una salida al cumplir su jornada, así el día
+cuenta trabajado y el que no checó es falta, pero sin salidas antes ni tiempo
+extra; con **No checa** se paga su horario, sin faltas, retardos ni extra por
+checador (las faltas van como ausencias). Hoy esas personas son quincenales
+(C-), que no entran a la lista semanal; la regla queda lista para quien sí.
+
+### 42. Turnos editables (1.45.0)
+
+Jose, 8-dic-2026: el turno 7 de Ciruelos estaba mal (09:00 a 16:00; es de 08:00
+a 18:30, lunes a viernes) y quiere editar los turnos él. Nuevo catálogo
+**Nómina → Incidencias → Turnos** (`qb.nomina.turno`, `models/turno_catalogo.py`):
+número, descripción y un renglón por día (entrada y horas, la comida dentro;
+la salida se calcula), más las reglas que antes eran constantes del código:
+días que le tocan (turno 3: 4 de 5), HE fijas (turno 4: 6 si completa el
+jueves), prima dominical solo con el domingo completo (5 y 6) y «solo si RH lo
+asigna» (7). Los siete de fábrica se crean con `data/turnos.xml` (`noupdate`,
+el 7 ya corregido). Los campos de turno (ficha, cuadrilla, renglón de la
+lista) toman sus opciones del catálogo, así que un turno nuevo se puede
+asignar sin versión nueva. La lista carga el catálogo antes de calcular
+(`incidencias_calculo.usar_turnos`); el cambio cuenta desde la siguiente vez
+que se genere.
+
+### 43. Lista de incidencias quincenal en el mismo menú (1.45.0)
+
+Jose (8-dic-2026) quiere la quincenal igual que la semanal, no solo un reporte.
+La lista (`qb.nomina.incidencias`) trae el campo **Nómina**: Semanal, Quincenal
+Toluca o Quincenal CDMX. Menú Nómina → Incidencias → Listas (semanal y
+quincenal); el menú «Lista quincenal (por lote)» de 1.41.0 se quitó (el reporte
+sigue en Reportes NOI).
+
+* **Periodo**: semanal de lunes a domingo; quincenal del 1 al 15 o del 16 a fin
+  de mes (la fecha se ajusta sola). La quincenal no tiene corte de miércoles
+  ni pendientes del periodo anterior: el corte por omisión es el último día.
+* **Quién**: la versión vigente al último día del periodo, no semanal y con la
+  nómina de su referencia (`Q-` Toluca, `C-` CDMX; sin prefijo, la periodicidad).
+* **Cálculo** (`_calcular_periodo`): las mismas reglas del checador
+  (`calcular_semana`, con «Cómo checa» y los turnos editables), semana por
+  semana de las que tocan el periodo, con el contrato recortado a las fechas
+  del periodo, y sumadas. Los topes (9 HE dobles, 12 h de prima dominical) son
+  por semana; una semana partida entre dos quincenas los aplica a cada parte.
+  En lugar de las columnas Lu–Do, el renglón trae **Días con incidencia**
+  (`13 falta, 20 F, 24 I`).
+* **Pasar a recibos** igual que la semanal; si la lista no tiene corrida, la
+  crea quincenal (`bi-weekly`).
+* **Por persona**: cada renglón trae Nómina, Periodicidad (semanal o
+  quincenal) y Sede (Toluca o México, `C-`), con filtros y agrupar por.
+  El premio de asistencia del mes sigue leyendo solo las listas semanales.
+
+### 44. Préstamos internos a los trabajadores (1.46.0)
+
+Pedido de Jose (8-dic-2026): llevar en Odoo los préstamos de la empresa a los
+trabajadores, por acumulación de monto. Nómina → Incidencias → **Préstamos a
+trabajadores** (`qb.nomina.prestamo`, `models/prestamos.py`). Por préstamo:
+trabajador, monto, **descuento por nómina**, **cada cuánto** (cada nómina,
+cada N nóminas, primera o última nómina del mes) y **descontar desde**. El
+préstamo cuelga del trabajador, no de la versión del contrato, así que un
+aumento no lo toca.
+
+* La regla `PRESTAMO` (id 493 en «Paga regular») debe llamar a
+  `result = -payslip._qb_prestamo_retencion()`. Si el recibo trae la entrada
+  `PRESTAMO`, manda esa (aunque sea 0, para saltar una nómina). Si no, se suma
+  el descuento de las propiedades del contrato (`prestamo_por_periodo`, el
+  control viejo) más lo que toca de cada préstamo activo, sin pasarse del saldo.
+* Cuando el recibo pasa a **Validado o Pagado**, lo retenido en `PRESTAMO` se
+  registra como **abono** del préstamo (del más viejo al más nuevo). Al llegar
+  al monto, el préstamo queda **Cerrado** solo y ya no se descuenta. Si el
+  recibo vuelve a borrador o se cancela, su abono se borra y el préstamo se
+  reabre. Los recibos en borrador (corridas piloto) no bajan el saldo.
+* Abonos a mano (pago en efectivo) en la pestaña Abonos. **Pausar** detiene el
+  descuento; **Cerrar** lo termina aunque tenga saldo. Un préstamo con abonos
+  no se borra: se cierra o se archiva.
+* Lógica de periodos con pytest puro en `tests_puros/nomina/test_prestamos.py`.
+
+### 45. Salario diario en el contrato y «Fondo de ahorros» oculto (1.47.0; en producción como 1.40.2)
 
 Pedido de Jose (8-dic-2026). El contrato muestra **Salario diario**
 (`qb_salario_diario`, calculado, no se guarda) junto al sueldo, con los mismos

@@ -35,6 +35,8 @@ from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 
 from . import incidencias_calculo as calc
+from .reporte_calculo import nomina_del_recibo
+from .turno_catalogo import seleccion_turnos
 
 _logger = logging.getLogger(__name__)
 
@@ -47,6 +49,11 @@ CORTE_DEFAULT = 2                                        # miércoles, como NOI 
 CAMPOS_PENDIENTES = ('faltas', 'falta_horas', 'retardos', 'retardo_min', 'extra_horas', 'he_propuestas',
                      'dias_con_extra', 'dom_horas', 'festivos_trabajados')
 TZ_DEFAULT = 'America/Mexico_City'
+NOMINAS = [('semanal', "Semanal"), ('quincenal', "Quincenal Toluca"), ('cdmx', "Quincenal CDMX")]
+# Lo que suman las semanas de un periodo quincenal (1.45.0).
+CAMPOS_SUMA = ('horas_base', 'faltas', 'falta_horas', 'incap_dias', 'horas_sin_goce', 'retardos', 'retardo_min',
+               'salidas_antes', 'salida_min', 'extra_horas', 'he_propuestas', 'dias_con_extra', 'dom_horas',
+               'comida_min', 'comidas_largas', 'festivos_trabajados')
 ESTADOS_CHECADA_FUERA = ('ignorada', 'sin_empleado', 'error')
 CODIGOS_INCAPACIDAD = ('LEAVE1000', 'LEAVE1100', 'LEAVE1200')
 CODIGO_SIN_GOCE = 'LEAVE90'
@@ -64,14 +71,20 @@ ENTRADAS_RECIBO = (
 
 class QbNominaIncidencias(models.Model):
     _name = 'qb.nomina.incidencias'
-    _description = 'Lista de incidencias semanal'
+    _description = 'Lista de incidencias'
     _inherit = ['mail.thread']
     _order = 'fecha_inicio desc, id desc'
 
     name = fields.Char(string="Lista", compute='_compute_name', store=True)
-    fecha_inicio = fields.Date(string="Lunes", required=True, tracking=True,
-                               default=lambda self: self._lunes(fields.Date.context_today(self)))
-    fecha_fin = fields.Date(string="Domingo", compute='_compute_fecha_fin', store=True)
+    nomina = fields.Selection(
+        NOMINAS, string="Nómina", required=True, default='semanal', tracking=True,
+        help="Semanal: lunes a domingo, con corte y pendientes de la semana anterior. Quincenal Toluca (Q-) y "
+             "Quincenal CDMX (C-): del 1 al 15 o del 16 al fin de mes, con las mismas reglas del checador "
+             "semana por semana.")
+    fecha_inicio = fields.Date(string="Desde", required=True, tracking=True,
+                               default=lambda self: self._lunes(fields.Date.context_today(self)),
+                               help="Semanal: el lunes. Quincenal: el 1 o el 16 (se ajusta solo).")
+    fecha_fin = fields.Date(string="Hasta", compute='_compute_fecha_fin', store=True)
     company_id = fields.Many2one('res.company', string="Empresa", required=True,
                                  default=lambda self: self.env.company)
     payslip_run_id = fields.Many2one(
@@ -97,15 +110,36 @@ class QbNominaIncidencias(models.Model):
         help="Primer día de la semana anterior que esta lista pagó como pendiente (el día después del corte "
              "de la lista anterior). Vacío: no hubo pendientes.")
     n_lineas = fields.Integer(string="Renglones", compute='_compute_resumen')
-    n_faltas = fields.Integer(string="Faltas de la semana", compute='_compute_resumen')
+    n_faltas = fields.Integer(string="Faltas del periodo", compute='_compute_resumen')
     n_sin_checadas = fields.Integer(string="Personas sin checadas", compute='_compute_resumen')
 
     @staticmethod
     def _lunes(dia):
         return dia - timedelta(days=dia.weekday()) if dia else dia
 
+    @classmethod
+    def _inicio_periodo(cls, dia, nomina):
+        """Semanal: el lunes. Quincenal: el 1 o el 16."""
+        if not dia or nomina == 'semanal':
+            return cls._lunes(dia)
+        return dia.replace(day=1 if dia.day <= 15 else 16)
+
+    @staticmethod
+    def _fin_periodo(inicio, nomina):
+        """Semanal: el domingo. Quincenal: el 15 o el último del mes."""
+        if not inicio:
+            return inicio
+        if nomina == 'semanal':
+            return inicio + timedelta(days=6)
+        if inicio.day <= 15:
+            return inicio.replace(day=15)
+        return (inicio.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
+
     @api.model
-    def _corte_default(self, lunes):
+    def _corte_default(self, lunes, nomina='semanal'):
+        if nomina != 'semanal':
+            # La quincenal cuenta el periodo completo (sin corte ni pendientes).
+            return self._fin_periodo(lunes, nomina)
         valor = self.env['ir.config_parameter'].sudo().get_param(PARAM_CORTE)
         try:
             dia = int(valor) if valor not in (None, False, '') else CORTE_DEFAULT
@@ -113,17 +147,22 @@ class QbNominaIncidencias(models.Model):
             dia = CORTE_DEFAULT
         return lunes and lunes + timedelta(days=min(max(dia, 0), 6))
 
-    @api.depends('fecha_inicio')
+    @api.depends('fecha_inicio', 'nomina')
     def _compute_fecha_fin(self):
         for rec in self:
-            rec.fecha_fin = rec.fecha_inicio and rec.fecha_inicio + timedelta(days=6)
+            rec.fecha_fin = self._fin_periodo(rec.fecha_inicio, rec.nomina or 'semanal')
 
-    @api.depends('fecha_inicio', 'fecha_fin')
+    @api.depends('fecha_inicio', 'fecha_fin', 'nomina')
     def _compute_name(self):
         for rec in self:
-            rec.name = rec.fecha_inicio and _("Incidencias del %(ini)s al %(fin)s",
-                                              ini=rec.fecha_inicio.strftime('%d/%m'),
-                                              fin=rec.fecha_fin.strftime('%d/%m/%Y')) or False
+            if not rec.fecha_inicio:
+                rec.name = False
+            elif rec.nomina and rec.nomina != 'semanal':
+                rec.name = _("Incidencias %(n)s del %(ini)s al %(fin)s", n=dict(NOMINAS)[rec.nomina],
+                             ini=rec.fecha_inicio.strftime('%d/%m'), fin=rec.fecha_fin.strftime('%d/%m/%Y'))
+            else:
+                rec.name = _("Incidencias del %(ini)s al %(fin)s", ini=rec.fecha_inicio.strftime('%d/%m'),
+                             fin=rec.fecha_fin.strftime('%d/%m/%Y'))
 
     @api.depends('linea_ids.faltas', 'linea_ids.sin_checadas')
     def _compute_resumen(self):
@@ -132,27 +171,32 @@ class QbNominaIncidencias(models.Model):
             rec.n_faltas = sum(rec.linea_ids.mapped('faltas'))
             rec.n_sin_checadas = len(rec.linea_ids.filtered('sin_checadas'))
 
-    @api.onchange('fecha_inicio')
+    @api.onchange('fecha_inicio', 'nomina')
     def _onchange_fecha_inicio(self):
-        if self.fecha_inicio and self.fecha_inicio.weekday():
-            self.fecha_inicio = self._lunes(self.fecha_inicio)
+        nomina = self.nomina or 'semanal'
         if self.fecha_inicio:
-            self.corte = self._corte_default(self.fecha_inicio)
+            inicio = self._inicio_periodo(self.fecha_inicio, nomina)
+            if inicio != self.fecha_inicio:
+                self.fecha_inicio = inicio
+            self.corte = self._corte_default(self.fecha_inicio, nomina)
 
     @api.model_create_multi
     def create(self, vals_list):
+        hoy = fields.Date.context_today(self)
         for vals in vals_list:
-            if vals.get('fecha_inicio'):
-                vals['fecha_inicio'] = self._lunes(fields.Date.to_date(vals['fecha_inicio']))
-                if 'corte' not in vals:
-                    vals['corte'] = self._corte_default(vals['fecha_inicio'])
+            nomina = vals.get('nomina') or self.env.context.get('default_nomina') or 'semanal'
+            vals['nomina'] = nomina
+            inicio = fields.Date.to_date(vals.get('fecha_inicio')) or hoy
+            vals['fecha_inicio'] = self._inicio_periodo(inicio, nomina)
+            if 'corte' not in vals or (nomina != 'semanal' and not vals.get('corte')):
+                vals['corte'] = self._corte_default(vals['fecha_inicio'], nomina)
         return super().create(vals_list)
 
-    @api.constrains('corte', 'fecha_inicio')
+    @api.constrains('corte', 'fecha_inicio', 'nomina')
     def _check_corte(self):
         for rec in self:
             if rec.corte and rec.fecha_inicio and not rec.fecha_inicio <= rec.corte <= rec.fecha_fin:
-                raise UserError(_("El corte tiene que caer entre el lunes y el domingo de la semana."))
+                raise UserError(_("El corte tiene que caer entre el primero y el último día del periodo."))
 
     # ------------------------------------------------------------------
     # Generar
@@ -174,6 +218,36 @@ class QbNominaIncidencias(models.Model):
         return (empleado.sudo().registration_number or '').upper().startswith('S-')
 
     def _contratos(self, lunes=None):
+        """Semanal: los de la semana del ``lunes``. Quincenal: los del periodo de la lista (1.45.0)."""
+        self.ensure_one()
+        if self.nomina and self.nomina != 'semanal' and not lunes:
+            return self._contratos_periodo(self.fecha_inicio, self.fecha_fin)
+        return self._contratos_semana(lunes)
+
+    def _contratos_periodo(self, desde, hasta):
+        """Un contrato vigente por persona de la nómina de la lista (quincenal Toluca o CDMX) en el periodo:
+        la versión vigente al último día, de periodicidad no semanal y con la nómina de su referencia
+        (``Q-`` Toluca, ``C-`` CDMX; sin prefijo, la periodicidad del contrato)."""
+        self.ensure_one()
+        Version = self.env['hr.version'].with_context(active_test=False)
+        versiones = Version.search([
+            ('company_id', '=', self.company_id.id),
+            ('employee_id', '!=', False),
+            ('contract_date_start', '!=', False),
+            ('contract_date_start', '<=', hasta),
+            '|', ('contract_date_end', '=', False), ('contract_date_end', '>=', desde),
+        ], order='employee_id, date_version desc, id desc')
+        por_empleado = {}
+        for v in versiones:
+            if v.employee_id.id in por_empleado or (v.date_version and v.date_version > hasta):
+                continue
+            por_empleado[v.employee_id.id] = v
+        return [v for v in por_empleado.values()
+                if v.schedule_pay != 'weekly'
+                and nomina_del_recibo(v.employee_id.registration_number, v.schedule_pay) == self.nomina
+                and (v.employee_id.active or (v.contract_date_end and v.contract_date_end >= desde))]
+
+    def _contratos_semana(self, lunes=None):
         """Un contrato vigente por persona de la nómina semanal en la semana.
 
         Se toma la versión vigente al domingo de cada persona, sea cual sea su periodicidad, y solo después
@@ -288,10 +362,11 @@ class QbNominaIncidencias(models.Model):
             rec._generar()
         return True
 
-    def _calcular(self, lunes, contratos, hoys):
+    def _calcular(self, lunes, contratos, hoys, desde=None, hasta=None):
         """Corre las reglas de la semana del ``lunes`` para cada contrato, una vez por cada fecha de ``hoys``
         (los días posteriores se proyectan). ``{employee_id: (version, turno, nota_turno, [r, …])}``; el
         turno se infiere con la primera fecha."""
+        self.env['qb.nomina.turno']._cargar_en_reglas()
         empleados = self.env['hr.employee'].with_context(active_test=False).browse(
             [v.employee_id.id for v in contratos])
         programado = {v.employee_id.id: self._programado(v) for v in contratos}
@@ -304,16 +379,101 @@ class QbNominaIncidencias(models.Model):
         resultado = {}
         for version in contratos:
             emp = version.employee_id
-            turno, nota_turno = self._turno_semana(emp, version, marcas.get(emp.id, []),
+            modo = emp.sudo().qb_modo_checada
+            marcas_emp = marcas.get(emp.id, [])
+            if modo == 'no_checa':
+                marcas_emp = []
+            elif modo == 'solo_entrada':
+                marcas_emp = self._con_salida_de_jornada(emp, marcas_emp)
+            turno, nota_turno = self._turno_semana(emp, version, marcas_emp,
                                                    ausencias.get(emp.id, {}), hoys[0], lunes)
             rs = [calc.calcular_semana(
-                lunes, programado[emp.id], calc.marcas_hasta(marcas.get(emp.id, []), hoy, turno=calc.TURNOS.get(turno)),
-                ausencias.get(emp.id, {}), version.contract_date_start, version.contract_date_end,
+                lunes, programado[emp.id], calc.marcas_hasta(marcas_emp, hoy, turno=calc.TURNOS.get(turno)),
+                ausencias.get(emp.id, {}), max(filter(None, (version.contract_date_start, desde))),
+                min(filter(None, (version.contract_date_end, hasta)), default=None),
                 hoy, entradas, turno=turno if turno in calc.TURNOS else None,
                 comida_max=comida_max, sindicalizado=self._sindicalizado(emp), festivos=festivos,
                 he_fijas=bool(emp.sudo().qb_cuadrilla_id.he_fijas)) for hoy in hoys]
+            for r in rs:
+                self._ajustar_modo_checada(r, modo, programado[emp.id])
             resultado[emp.id] = (version, turno, nota_turno, rs)
         return resultado
+
+    @staticmethod
+    def _con_salida_de_jornada(empleado, marcas):
+        """Quien solo checa entrada: su primera checada de cada día más una salida al cumplir su jornada
+        (``hr.employee._qb_horas_jornada``), para que el día cuente trabajado."""
+        primeras = {}
+        for m in sorted(marcas):
+            primeras.setdefault(m.date(), m)
+        salida = []
+        for dia, m in sorted(primeras.items()):
+            salida += [m, m + timedelta(hours=empleado.sudo()._qb_horas_jornada(dia))]
+        return salida
+
+    @staticmethod
+    def _ajustar_modo_checada(r, modo, programado):
+        """«Cómo checa» de la ficha: quien no checa no tiene faltas, retardos ni extra por checador (las
+        faltas van como ausencias); a quien solo checa entrada no se le mide la salida ni el tiempo extra."""
+        if modo == 'no_checa':
+            r['sin_checadas'] = False
+            r['dias'] = [calc._fmt(programado.get(i, 0.0)) if d == '?' else d for i, d in enumerate(r['dias'])]
+            r['notas'] = [n for n in r['notas'] if not n.startswith('Sin checadas')]
+            r['notas'].insert(0, 'No checa (ficha del empleado): se paga su horario; faltas solo como ausencias')
+        elif modo == 'solo_entrada':
+            r.update({'salidas_antes': 0, 'salida_min': 0, 'extra_horas': 0.0, 'he_propuestas': 0,
+                      'dias_con_extra': 0})
+            r['notas'] = [n for n in r['notas']
+                          if not any(t in n for t in ('extra', ' HE', 'salida antes'))]
+            r['notas'].insert(0, 'Solo checa entrada (ficha del empleado): sin tiempo extra ni salidas antes')
+
+    def _calcular_periodo(self, contratos, hoy):
+        """Quincenal (1.45.0): las reglas de la semanal, semana por semana (lunes a domingo) de las que tocan
+        el periodo, contando solo los días del periodo (el contrato se recorta a sus fechas), y sumadas. El
+        tope de 9 HE dobles y el de prima dominical siguen siendo por semana. Mismo formato que
+        ``_calcular``, con ``dias_periodo`` (los días con algo que anotar) en lugar de las columnas Lu–Do."""
+        self.ensure_one()
+        resultado = {}
+        lunes = self._lunes(self.fecha_inicio)
+        while lunes <= self.fecha_fin:
+            semana = self._calcular(lunes, contratos, [hoy], desde=self.fecha_inicio, hasta=self.fecha_fin)
+            for emp_id, (version, turno, nota_turno, (r,)) in semana.items():
+                if emp_id not in resultado:
+                    total = {c: 0 for c in CAMPOS_SUMA}
+                    total.update({'dias': [''] * 7, 'dias_periodo': [], 'notas': [], 'sin_checadas': True,
+                                  'proyectado': False, 'turnos': []})
+                    resultado[emp_id] = (version, turno, None, total)
+                total = resultado[emp_id][3]
+                for c in CAMPOS_SUMA:
+                    total[c] += r[c]
+                total['sin_checadas'] = total['sin_checadas'] and r['sin_checadas']
+                total['proyectado'] = total['proyectado'] or r['proyectado']
+                if turno and turno not in total['turnos']:
+                    total['turnos'].append(turno)
+                for i, codigo in enumerate(r['dias']):
+                    dia = lunes + timedelta(days=i)
+                    if not (self.fecha_inicio <= dia <= self.fecha_fin) or not codigo or codigo == '—':
+                        continue
+                    # Las horas trabajadas no se anotan; sí la falta («0») y las letras (I, V, P, SG, F, ?).
+                    if codigo == '0':
+                        total['dias_periodo'].append(_("%s falta", dia.strftime('%d')))
+                    elif not codigo.replace('.', '', 1).isdigit():
+                        total['dias_periodo'].append('%s %s' % (dia.strftime('%d'), codigo))
+                prefijo = _("Sem. %s: ", lunes.strftime('%d/%m'))
+                total['notas'] += [prefijo + n for n in ([nota_turno] if nota_turno else []) + r['notas']
+                                   if not n.startswith('Sin checadas')]
+            lunes += timedelta(days=7)
+        salida = {}
+        for emp_id, (version, turno, _nota, total) in resultado.items():
+            total['extra_horas'] = round(total['extra_horas'], 2)
+            total['dias_periodo'] = ', '.join(total['dias_periodo'])
+            if total['sin_checadas']:
+                total['notas'].insert(0, _("Sin checadas en el periodo: no se marcan faltas"))
+            nota = None
+            if len(total['turnos']) > 1:
+                nota = _("Turnos del periodo: %s", ', '.join(total['turnos']))
+            salida[emp_id] = (version, total['turnos'][-1] if total['turnos'] else turno, nota, (total,))
+        return salida
 
     def _corte_anterior(self):
         """Último día de la semana anterior que ya pagó su lista: lo que contó de verdad la lista anterior
@@ -321,6 +481,7 @@ class QbNominaIncidencias(models.Model):
         self.ensure_one()
         lunes_ant = self.fecha_inicio - timedelta(days=7)
         anteriores = self.search([('fecha_inicio', '=', lunes_ant), ('company_id', '=', self.company_id.id),
+                                  ('nomina', '=', 'semanal'),
                                   ('id', '!=', self.id), ('corte_aplicado', '!=', False)], order='id desc')
         # Manda la que se pasó a recibos, luego la revisada, luego la más nueva.
         orden = {'pasada': 0, 'revisada': 1, 'borrador': 2}
@@ -355,8 +516,12 @@ class QbNominaIncidencias(models.Model):
         # Solo cuentan los días ya terminados: un día en curso se proyecta y lo toma la lista siguiente.
         corte_aplicado = max(min(corte, hoy - timedelta(days=1)), self.fecha_inicio - timedelta(days=1))
         contratos = self._contratos()
-        calculos = self._calcular(self.fecha_inicio, contratos, [corte_aplicado])
-        desde_ant, pendientes = self._pendientes(hoy)
+        if self.nomina and self.nomina != 'semanal':
+            calculos = self._calcular_periodo(contratos, corte_aplicado)
+            desde_ant, pendientes = False, {}
+        else:
+            calculos = self._calcular(self.fecha_inicio, contratos, [corte_aplicado])
+            desde_ant, pendientes = self._pendientes(hoy)
         previas = {l.employee_id.id: l for l in self.linea_ids}
         vistos = set()
         Linea = self.env['qb.nomina.incidencias.linea']
@@ -385,6 +550,7 @@ class QbNominaIncidencias(models.Model):
                 'version_id': version.id, 'turno': turno or False, 'turno_rh': emp.sudo().qb_turno or False,
                 'dia_0': r['dias'][0], 'dia_1': r['dias'][1], 'dia_2': r['dias'][2], 'dia_3': r['dias'][3],
                 'dia_4': r['dias'][4], 'dia_5': r['dias'][5], 'dia_6': r['dias'][6],
+                'dias_periodo': r.get('dias_periodo') or False,
                 'horas_base': r['horas_base'],
                 'faltas': r['faltas'] + ant.get('faltas', 0),
                 'falta_horas': r['falta_horas'] + ant.get('falta_horas', 0.0),
@@ -418,8 +584,9 @@ class QbNominaIncidencias(models.Model):
         sin_renglon = [e for e in pendientes if e not in vistos]
         self.write({'generada_en': fields.Datetime.now(), 'corte_aplicado': corte_aplicado,
                     'pendientes_desde': desde_ant if pendientes else False})
-        cuerpo = _("Generada desde el checador: %(n)s personas, %(f)s faltas, %(s)s sin checadas. "
+        cuerpo = _("Generada desde el checador (%(nom)s): %(n)s personas, %(f)s faltas, %(s)s sin checadas. "
                    "Cuenta del %(i)s al %(c)s.",
+                   nom=dict(NOMINAS).get(self.nomina or 'semanal'),
                    n=len(contratos), f=sum(self.linea_ids.mapped('faltas')),
                    s=len(self.linea_ids.filtered('sin_checadas')),
                    i=self.fecha_inicio.strftime('%d/%m'), c=corte_aplicado.strftime('%d/%m'))
@@ -448,11 +615,14 @@ class QbNominaIncidencias(models.Model):
         vieja, sin días trabajados y con básico en cero; semana 50, 2-dic-2026). Devuelve los recibos nuevos."""
         self.ensure_one()
         if not self.payslip_run_id:
+            semanal = (self.nomina or 'semanal') == 'semanal'
+            nombre = (_("Semana del %(ini)s al %(fin)s", ini=self.fecha_inicio.strftime('%d/%m'),
+                        fin=self.fecha_fin.strftime('%d/%m/%Y')) if semanal else
+                      _("%(n)s del %(ini)s al %(fin)s", n=dict(NOMINAS)[self.nomina],
+                        ini=self.fecha_inicio.strftime('%d/%m'), fin=self.fecha_fin.strftime('%d/%m/%Y')))
             self.payslip_run_id = self.env['hr.payslip.run'].create({
-                'name': _("Semana del %(ini)s al %(fin)s", ini=self.fecha_inicio.strftime('%d/%m'),
-                          fin=self.fecha_fin.strftime('%d/%m/%Y')),
-                'date_start': self.fecha_inicio, 'date_end': self.fecha_fin,
-                'company_id': self.company_id.id, 'schedule_pay': 'weekly',
+                'name': nombre, 'date_start': self.fecha_inicio, 'date_end': self.fecha_fin,
+                'company_id': self.company_id.id, 'schedule_pay': 'weekly' if semanal else 'bi-weekly',
             })
         corrida = self.payslip_run_id
         vigente = {v.employee_id.id: v for v in self._contratos()}
@@ -550,7 +720,8 @@ class QbNominaIncidencias(models.Model):
         es None si alguna semana salió sin checadas (no hay con qué calificar)."""
         mes = fields.Date.to_date(mes)
         lunes = self._lunes_del_mes(mes)
-        listas = self.search([('fecha_inicio', 'in', lunes), ('company_id', '=', self.env.company.id)],
+        listas = self.search([('fecha_inicio', 'in', lunes), ('company_id', '=', self.env.company.id),
+                              ('nomina', '=', 'semanal')],
                              order='fecha_inicio, id desc')
         por_semana = {}
         for lista in listas:
@@ -607,11 +778,20 @@ class QbNominaIncidenciasLinea(models.Model):
     employee_id = fields.Many2one('hr.employee', string="Persona", required=True, index=True)
     version_id = fields.Many2one('hr.version', string="Contrato")
     registro = fields.Char(string="Referencia", related='employee_id.registration_number', store=True)
+    nomina = fields.Selection(related='incidencias_id.nomina', string="Nómina", store=True)
+    periodicidad = fields.Selection([('semanal', "Semanal"), ('quincenal', "Quincenal")], string="Periodicidad",
+                                    compute='_compute_sede', store=True)
+    sede = fields.Selection([('toluca', "Toluca"), ('mexico', "México")], string="Sede",
+                            compute='_compute_sede', store=True,
+                            help="Toluca: semanal (S-) y quincenal de Toluca (Q-). México: quincenal CDMX (C-).")
+    dias_periodo = fields.Char(string="Días con incidencia",
+                               help="Quincenal: día del mes y lo que se anotó (F festivo, I incapacidad, V "
+                                    "vacaciones, X falta…).")
     department_id = fields.Many2one(related='employee_id.department_id', string="Área", store=True)
-    turno = fields.Selection(calc.TURNOS_NOMBRE, string="Turno de la semana",
+    turno = fields.Selection(seleccion_turnos, string="Turno de la semana",
                              help="Con el que se midieron faltas, retardos y tiempo extra: el que reconoce el "
                                   "checador, con el de RH como confirmación. Vacío: contra el horario del contrato.")
-    turno_rh = fields.Selection(calc.TURNOS_NOMBRE, string="Turno según RH",
+    turno_rh = fields.Selection(seleccion_turnos, string="Turno según RH",
                                 help="El de la ficha del empleado al generar la lista.")
     dia_0 = fields.Char(string="Lu")
     dia_1 = fields.Char(string="Ma")
@@ -668,6 +848,13 @@ class QbNominaIncidenciasLinea(models.Model):
     sin_checadas = fields.Boolean(string="Sin checadas")
     proyectado = fields.Boolean(string="Con días proyectados")
     observaciones = fields.Text(string="Observaciones")
+
+    @api.depends('nomina')
+    def _compute_sede(self):
+        for linea in self:
+            nomina = linea.nomina or 'semanal'
+            linea.periodicidad = 'semanal' if nomina == 'semanal' else 'quincenal'
+            linea.sede = 'mexico' if nomina == 'cdmx' else 'toluca'
 
     @api.depends('falta_horas', 'he_autorizadas', 'sencillas_extra', 'dias_con_extra')
     def _compute_recibo(self):

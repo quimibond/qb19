@@ -10,7 +10,7 @@ empleado como hacen los demás campos de la localización."""
 from odoo import api, fields, models
 from odoo.tools import float_round
 
-from .incidencias_calculo import TURNOS_NOMBRE
+from .turno_catalogo import seleccion_turnos
 
 
 DIVISOR_SALARIO_DIARIO = {'daily': 1, 'weekly': 7, '10_days': 10, '14_days': 14, 'bi-weekly': 15.2083,
@@ -61,7 +61,7 @@ class HrEmployee(models.Model):
         related='version_id.qb_salario_diario', groups='hr.group_hr_user')
 
     qb_turno = fields.Selection(
-        TURNOS_NOMBRE, string="Turno (RH)", groups='hr.group_hr_user',
+        seleccion_turnos, string="Turno (RH)", groups='hr.group_hr_user',
         help="El turno en que RH tiene a la persona (archivo de turnos del mes). La lista de incidencias "
              "reconoce el turno de cada semana desde las checadas y usa este como confirmación.")
     qb_turno_fijo = fields.Boolean(
