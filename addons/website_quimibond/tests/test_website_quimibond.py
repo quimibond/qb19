@@ -103,6 +103,76 @@ class TestSitioB2B(HttpCase):
         self.assertEqual(self.url_open('/catalogo/producto/%s' % slug(self.producto)).status_code, 404)
         self.assertNotIn('ZQ9032BL152', self.url_open('/catalogo/familia/entretela-no-tejida').text)
 
+    def _vendedor(self, nombre, login):
+        from odoo import Command
+        return self.env['res.users'].create({
+            'name': nombre, 'login': login, 'email': '%s@example.com' % login,
+            'group_ids': [Command.set([self.env.ref('base.group_user').id, self.env.ref('sales_team.group_sale_salesman').id])],
+        })
+
+    def _enviar(self, **datos):
+        from odoo.http import Request
+        valores = {'csrf_token': Request.csrf_token(self), 'name': 'Scrim acústico', 'contact_name': 'Compradora',
+                   'partner_name': 'Cliente de prueba', 'email_from': 'compradora@example.com', 'description': 'Scrim de 60 g/m²'}
+        valores.update(datos)
+        return self.url_open('/website/form/crm.lead', data=valores).json()
+
+    def test_solicitud_se_atiende(self):
+        """Entra como oportunidad con vendedor, actividad, aviso y acuse; lo vencido va al respaldo."""
+        from datetime import date, timedelta
+        from odoo.addons.website_quimibond.models.solicitudes import TIPO_ACTIVIDAD, siguiente_dia_habil
+        self.assertEqual(siguiente_dia_habil(date(2026, 12, 11)), date(2026, 12, 14), 'viernes → lunes')
+        self.assertEqual(siguiente_dia_habil(date(2026, 12, 8)), date(2026, 12, 9))
+        Mail = self.env['mail.mail']
+        general = self._vendedor('Vendedora general', 'qb_sol_general')
+        confeccion = self._vendedor('Vendedora confección', 'qb_sol_confeccion')
+        self.website.write({'qb_diseno_b2b': True, 'qb_llamadas_user_id': general.id,
+                            'qb_llamadas_confeccion_user_id': confeccion.id,
+                            'qb_respaldo_correos': 'direccion@example.com', 'qb_acuse_cliente': True})
+        self.authenticate(None, None)
+        lead = self.env['crm.lead'].browse(self._enviar(qb_origen='cotizar', Mercado='Automotriz')['id'])
+        self.assertEqual(lead.type, 'opportunity')
+        self.assertTrue(lead.stage_id, 'con etapa: se ve en el tablero')
+        self.assertEqual(lead.user_id, general)
+        tipo = self.env.ref(TIPO_ACTIVIDAD)
+        actividad = lead.activity_ids.filtered(lambda a: a.activity_type_id == tipo)
+        self.assertEqual(len(actividad), 1)
+        self.assertEqual(actividad.user_id, general)
+        self.assertGreater(actividad.date_deadline, date.today() - timedelta(days=1))
+        aviso = Mail.search([('email_to', 'ilike', 'qb_sol_general@example.com'), ('subject', 'ilike', 'Solicitud del sitio')])
+        self.assertEqual(len(aviso), 1)
+        self.assertEqual(aviso.reply_to, 'compradora@example.com', 'al responder, le contesta al cliente')
+        self.assertIn('Scrim de 60', aviso.body_html)
+        acuse = Mail.search([('email_to', '=', 'compradora@example.com')])
+        self.assertEqual(len(acuse), 1)
+        self.assertIn('Vendedora general', acuse.body_html)
+        self.assertIn('qb_sol_general@example.com', acuse.reply_to)
+        # Confección va con su vendedora; sin acuse si se apaga.
+        self.website.qb_acuse_cliente = False
+        lead_c = self.env['crm.lead'].browse(self._enviar(qb_origen='cotizar', Mercado='Confección', email_from='otra@example.com')['id'])
+        self.assertEqual(lead_c.user_id, confeccion)
+        self.assertFalse(Mail.search([('email_to', '=', 'otra@example.com')]))
+        # Sin origen (página vieja, envío directo) también se etiqueta y se asigna.
+        suelto = self.env['crm.lead'].browse(self._enviar(email_from='suelto@example.com')['id'])
+        self.assertEqual(suelto.tag_ids.mapped('name'), ['Web · Contacto'])
+        self.assertEqual(suelto.user_id, general)
+        # El campo trampa: quien lo llena no crea nada.
+        antes = self.env['crm.lead'].search_count([])
+        self.assertFalse(self._enviar(qb_origen='cotizar', qb_sitio_web='http://spam.example.com').get('id'))
+        self.assertEqual(self.env['crm.lead'].search_count([]), antes)
+        self.assertNotIn('qb_sitio_web', lead.description or '')
+        # Respaldo: nada mientras no venza; vencida, sale la lista; hecha, deja de salir.
+        lunes = date(2030, 1, 7)
+        self.assertFalse(self.website._qb_cron_solicitudes_sin_atender(date(2020, 1, 6)))
+        self.assertFalse(self.website._qb_cron_solicitudes_sin_atender(date(2030, 1, 5)), 'sábado no')
+        correo = self.website._qb_cron_solicitudes_sin_atender(lunes)
+        self.assertEqual(correo.email_to, 'direccion@example.com')
+        self.assertIn('Scrim acústico', correo.body_html)
+        self.assertIn('qb_sol_general@example.com', correo.email_cc)
+        self.assertEqual(len(self.website._qb_solicitudes_sin_atender(lunes)), 3)
+        (lead | lead_c | suelto).activity_ids.action_done()
+        self.assertFalse(self.website._qb_cron_solicitudes_sin_atender(lunes))
+
     def test_formulario_crea_oportunidad(self):
         self.website.qb_diseno_b2b = True
         self.assertIn('data-model_name="crm.lead"', self.url_open('/cotizar').text)
@@ -238,8 +308,8 @@ class TestSitioB2B(HttpCase):
         self.assertEqual(lead.tag_ids.mapped('name'), [ORIGENES['automotriz']])
         self.assertNotIn('qb_origen', lead.description or '')
         # Las llamadas se asignan: confección a su vendedor, lo demás al general.
-        general = self.env['res.users'].create({'name': 'Ventas general', 'login': 'qb_ventas_general'})
-        confeccion = self.env['res.users'].create({'name': 'Ventas confección', 'login': 'qb_ventas_confeccion'})
+        general = self._vendedor('Ventas general', 'qb_ventas_general')
+        confeccion = self._vendedor('Ventas confección', 'qb_ventas_confeccion')
         self.website.write({'qb_llamadas_user_id': general.id, 'qb_llamadas_confeccion_user_id': confeccion.id})
         for mercado, vendedor in (('Confección', confeccion), ('Automotriz', general)):
             respuesta = self.url_open('/website/form/crm.lead', data={

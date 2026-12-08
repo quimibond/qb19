@@ -508,6 +508,7 @@ a:hover .qb-muestra__puntos { opacity: .9; }
 .qb-pasos div span { color: var(--qb-muted-fg); font-size: .9rem; }
 .qb-card--form { padding: 28px; box-shadow: var(--qb-sombra-lg); }
 .qb-form { padding: 0 !important; }
+.qb-trampa { position: absolute !important; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
 .qb-form__rejilla { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .qb-campo { display: grid; gap: 6px; margin: 0 !important; padding: 0 !important; }
 .qb-campo--ancho { grid-column: 1 / -1; }

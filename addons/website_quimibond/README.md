@@ -178,6 +178,26 @@ solicitud del sitio (cotización, llamada, diseñador…) se asigna al vendedor 
 **Atiende las solicitudes del sitio**; las del mercado de confección, al de
 **Atiende las solicitudes de confección**. Sin vendedor nadie recibe aviso.
 
+## Que cada solicitud se atienda (desde 1.18.0)
+
+Hasta 1.17 las solicitudes entraban a CRM como «lead», sin etapa: no salían en
+el tablero y nadie las veía (Lamitex esperó dos semanas). Ahora
+(`controllers/formulario.py` y `models/solicitudes.py`):
+
+- Entran como **oportunidad**, con etapa y vendedor. Lo que llega sin origen
+  (una página vieja con formulario) queda como «Web · Contacto» y también se asigna.
+- El vendedor recibe un **correo con la solicitud completa**; al responderlo,
+  la respuesta le llega al cliente. Sustituye al «Te asignaron…» de Odoo.
+- Nace la actividad **«Atender solicitud del sitio»** para el siguiente día
+  hábil. Marcarla como hecha es la señal de que se atendió.
+- El cliente recibe un **acuse** en su idioma con el nombre de quien le va a
+  contestar (casilla «Acuse al cliente» del sitio web).
+- **Respaldo**: de lunes a viernes a las 5 de la tarde, las solicitudes con esa
+  actividad vencida se mandan a «Correos de respaldo de las solicitudes» del
+  sitio web, con copia a quien las tiene. Vacío, no se envía.
+- Los formularios llevan un **campo trampa** invisible: el robot que lo llena
+  no crea nada. No detiene a una persona que escribe a mano.
+
 ## Dibujos de tejido (desde 1.16.0)
 
 `/planta#dibujos` anima cómo se forma cada dibujo de punto, con los nombres

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Quimibond - Sitio web B2B',
-    'version': '19.0.1.17.1',
+    'version': '19.0.1.18.0',
     'license': 'LGPL-3',
     'category': 'Website',
     'summary': 'Sitio web B2B de Quimibond: catálogo técnico desde los productos de Odoo, '
@@ -46,6 +46,7 @@ como está.
         'views/catalogo.xml',
         'views/prospectos.xml',
         'data/ir_cron.xml',
+        'data/solicitudes.xml',
         'views/cuenta.xml',
         'views/calidad.xml',
     ],
