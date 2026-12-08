@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Entrada de checadas y emparejamiento en asistencias, con horas reales de la planta
 (turnos de 12 horas, horario de Toluca)."""
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from odoo.tests.common import TransactionCase
 from odoo.tools import mute_logger
@@ -325,3 +325,68 @@ class TestChecadas(TransactionCase):
         self.equipo.autorizado = False
         with self.assertRaises(ValidationError):
             self.Checada.ingresar_api('TEST0001', [{'pin': '1', 'time': '2026-10-05 06:58:10'}])
+
+    # ------------------------------------------------------------------
+    # Solo entrada (vendedores de Ciruelos, 8-dic-2026)
+    # ------------------------------------------------------------------
+    def test_solo_entrada_se_cierra_con_su_jornada(self):
+        """Vendedor que checa entrada y sale a ruta: cada día su asistencia, cerrada a las 8 horas de su
+        horario flexible; una segunda checada del día no cambia nada y nada queda huérfano."""
+        self.por_referencia.qb_modo_checada = 'solo_entrada'
+        self._attlog('12\t2026-10-05 08:15:00\t0\t1\t0',
+                     '12\t2026-10-05 13:40:00\t0\t1\t0',     # regresó a la oficina y volvió a checar
+                     '12\t2026-10-06 08:05:00\t0\t1\t0')
+        self.Checada._cron_emparejar()
+        atts = self._asistencias(self.por_referencia)
+        self.assertEqual(len(atts), 2)
+        lunes, martes = atts
+        self.assertEqual(lunes.check_in, datetime(2026, 10, 5, 14, 15, 0))
+        self.assertEqual(lunes.check_out, datetime(2026, 10, 5, 22, 15, 0), '08:15 + 8 h = 16:15')
+        self.assertEqual(lunes.out_mode, 'technical')
+        self.assertEqual(martes.check_out, datetime(2026, 10, 6, 22, 5, 0))
+        estados = self.Checada.search([('pin', '=', '12')]).mapped('state')
+        self.assertNotIn('huerfana', estados)
+        segunda = self.Checada.search([('pin', '=', '12'), ('raw', 'like', '13:40:00')])
+        self.assertEqual(segunda.attendance_id, lunes)
+
+    def test_solo_entrada_espera_a_que_termine_la_jornada(self):
+        self.por_referencia.qb_modo_checada = 'solo_entrada'
+        self._attlog('12\t2026-10-05 08:15:00\t0\t1\t0')
+        Checada = self.Checada
+        Checada._emparejar_solo_entrada(self.por_referencia, Checada.search([('pin', '=', '12')]),
+                                        timedelta(minutes=2))
+        att = self._asistencias(self.por_referencia)
+        self.assertFalse(att.check_out)
+        self.assertEqual(Checada._cerrar_solo_entrada(ahora=datetime(2026, 10, 5, 20, 0, 0)), 0,
+                         'a las 14:00 sigue en su jornada')
+        self.assertFalse(att.check_out)
+        self.assertEqual(Checada._cerrar_solo_entrada(ahora=datetime(2026, 10, 5, 23, 0, 0)), 1)
+        self.assertEqual(att.check_out, datetime(2026, 10, 5, 22, 15, 0))
+
+    def test_solo_entrada_con_horario_fijo_usa_el_dia(self):
+        """Con horario fijo la jornada es del principio al fin del día en su horario, la comida dentro."""
+        fijo = self.env['resource.calendar'].create({
+            'name': 'Oficina L-V 9 a 18', 'tz': 'America/Mexico_City',
+            'attendance_ids': [(0, 0, {'name': 'Mañana', 'dayofweek': '0', 'hour_from': 9, 'hour_to': 14,
+                                       'day_period': 'morning'}),
+                               (0, 0, {'name': 'Tarde', 'dayofweek': '0', 'hour_from': 15, 'hour_to': 18,
+                                       'day_period': 'afternoon'})],
+        })
+        self.por_referencia.write({'resource_calendar_id': fijo.id, 'qb_modo_checada': 'solo_entrada'})
+        self._attlog('12\t2026-10-05 09:05:00\t0\t1\t0')
+        self.Checada._cron_emparejar()
+        att = self._asistencias(self.por_referencia)
+        self.assertAlmostEqual(att.worked_hours, 9.0, places=2, msg='lunes de 9 a 18 = 9 h')
+
+    def test_pasar_a_solo_entrada_rehace_las_huerfanas(self):
+        """Lo que ya se cerró en cero por no tener salida se rehace al marcar «Solo entrada»."""
+        ahora = datetime.now().replace(microsecond=0)
+        dia1 = (ahora - timedelta(days=3)).replace(hour=14, minute=15, second=0)
+        dia2 = dia1 + timedelta(days=1)
+        uno = self.Att.create({'employee_id': self.por_referencia.id, 'check_in': dia1, 'in_mode': 'checador'})
+        uno.write({'check_out': dia1 + timedelta(minutes=1)})
+        uno.write({'out_mode': 'technical'})
+        self.Att.create({'employee_id': self.por_referencia.id, 'check_in': dia2, 'in_mode': 'checador',
+                         'check_out': dia2 + timedelta(hours=9)})
+        self.por_referencia.qb_modo_checada = 'solo_entrada'
+        self.assertEqual(uno.check_out, dia1 + timedelta(hours=8))

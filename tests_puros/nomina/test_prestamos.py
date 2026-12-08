@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Pytest puro de los préstamos internos (quimibond_nomina 1.45.0, models/prestamos_calculo.py)."""
+"""Pytest puro de los préstamos internos (quimibond_nomina 1.46.0, models/prestamos_calculo.py)."""
 import importlib.util
 import os
 from datetime import date

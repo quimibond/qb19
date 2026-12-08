@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Cálculo de los préstamos internos (1.45.0), sin Odoo, para probarlo con pytest puro
+"""Cálculo de los préstamos internos (1.46.0), sin Odoo, para probarlo con pytest puro
 (``tests_puros/nomina/test_prestamos.py``). El modelo está en ``models/prestamos.py``."""
 from datetime import date, timedelta
 

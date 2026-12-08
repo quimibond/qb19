@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Préstamos internos de la empresa a los trabajadores (1.45.0).
+"""Préstamos internos de la empresa a los trabajadores (1.46.0).
 
 Pedido de Jose (8-dic-2026): RH captura el **monto del préstamo**, **cuánto descontar** y
 **cada cuánto** (cada nómina, cada N nóminas, la primera o la última del mes). La nómina lo va

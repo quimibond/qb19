@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Préstamos internos (models/prestamos.py, 1.45.0): cuánto retiene la regla PRESTAMO y el
+"""Préstamos internos (models/prestamos.py, 1.46.0): cuánto retiene la regla PRESTAMO y el
 cierre solo al llegar al monto. La lógica de periodos tiene pytest puro en
 ``tests_puros/nomina/test_prestamos.py``.
 

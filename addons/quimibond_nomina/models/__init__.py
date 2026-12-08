@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+from . import turno_catalogo
 from . import hr_version
 from . import hr_payslip
 from . import rule_sentinel
