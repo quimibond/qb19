@@ -1,14 +1,14 @@
 # -*- coding: utf-8 -*-
-"""Prima vacacional en el aniversario de ingreso, también para la planta (1.48.0; en producción como 1.40.3).
+"""Prima vacacional en el aniversario de ingreso, también para la planta (1.48.0).
 
-Hasta 1.40.2 las reglas ``PVAC_EXEMPT`` (467) y ``PVAC_TAX`` (468) de «Paga
+Hasta 1.47.0 las reglas ``PVAC_EXEMPT`` (467) y ``PVAC_TAX`` (468) de «Paga
 regular» pagaban la prima sola en la quincena del aniversario solo a los
 quincenales; a la planta semanal RH la capturaba a mano como entrada
 ``PRIMA_VAC`` (importe), igual que en NOI. Jose, 8-dic-2026: en planta también
 se paga por aniversario, así que la semana del aniversario la calcula Odoo.
 
 ``_qb_prima_vac_monto`` es lo que pagan las dos reglas (textos en el README,
-sección 40):
+sección 46):
 
 - Si el recibo trae la entrada «Prima vacacional» (``PRIMA_VAC``), manda lo
   capturado, aunque sea **cero** (así RH quita la automática en un caso

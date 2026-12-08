@@ -4,6 +4,8 @@ from . import test_cfdi_values
 from . import test_isr_mensual
 from . import test_imss
 from . import test_infonavit
+from . import test_creditos
+from . import test_prestamos
 from . import test_retenciones
 from . import test_incidencias
 from . import test_calendario

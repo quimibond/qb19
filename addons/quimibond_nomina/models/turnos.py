@@ -15,7 +15,7 @@ quien los trabaja, para pagarlos como dice el art. 75 de la LFT."""
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 
-from .incidencias_calculo import TURNOS_NOMBRE
+from .turno_catalogo import seleccion_turnos
 
 
 class QbNominaCuadrilla(models.Model):
@@ -26,7 +26,7 @@ class QbNominaCuadrilla(models.Model):
 
     name = fields.Char(string="Cuadrilla", required=True, tracking=True)
     department_id = fields.Many2one('hr.department', string="Área", tracking=True)
-    turno = fields.Selection(TURNOS_NOMBRE, string="Turno vigente", required=True, tracking=True)
+    turno = fields.Selection(seleccion_turnos, string="Turno vigente", required=True, tracking=True)
     rotacion = fields.Char(
         string="Rotación", tracking=True,
         help="Turnos por los que rota la cuadrilla, en orden y separados por coma (por ejemplo 3,4 o 3,5,6). "
@@ -51,12 +51,12 @@ class QbNominaCuadrilla(models.Model):
 
     def _ciclo(self):
         self.ensure_one()
-        validos = dict(TURNOS_NOMBRE)
+        validos = dict(seleccion_turnos(self))
         return [t.strip() for t in (self.rotacion or '').split(',') if t.strip() in validos]
 
     @api.constrains('rotacion')
     def _check_rotacion(self):
-        validos = dict(TURNOS_NOMBRE)
+        validos = dict(seleccion_turnos(self))
         for rec in self:
             malos = [t.strip() for t in (rec.rotacion or '').split(',') if t.strip() and t.strip() not in validos]
             if malos:

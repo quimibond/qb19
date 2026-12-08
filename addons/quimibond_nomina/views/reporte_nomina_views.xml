@@ -8,8 +8,10 @@
             <form>
                 <p>Los reportes de NOI armados con los recibos de Odoo: el <strong>Reporte de la nómina</strong>
                    (cada trabajador con sus percepciones y deducciones y el resumen por concepto) y el
-                   <strong>Percepción/deducción</strong> (por concepto, quién lo tiene y cuánto). Sólo lee los
-                   recibos: no recalcula ni valida nada.</p>
+                   <strong>Percepción/deducción</strong> (por concepto, quién lo tiene y cuánto), y la
+                   <strong>Lista de incidencias</strong> (por persona: días pagados, faltas, horas extra, prima
+                   dominical, festivos y las ausencias aprobadas de la app Vacaciones del periodo; para la quincenal
+                   de Toluca y CDMX). Sólo lee los recibos: no recalcula ni valida nada.</p>
                 <group>
                     <group>
                         <field name="reporte" widget="radio"/>
@@ -22,6 +24,7 @@
                                required="modo == 'lote'" options="{'no_create': true}"/>
                         <field name="date_from" invisible="modo != 'periodo'" required="modo == 'periodo'"/>
                         <field name="date_to" invisible="modo != 'periodo'" required="modo == 'periodo'"/>
+                        <field name="nomina"/>
                         <field name="company_id" groups="base.group_multi_company"/>
                     </group>
                 </group>
@@ -44,6 +47,15 @@
         <field name="res_model">qb.nomina.reporte</field>
         <field name="view_mode">form</field>
         <field name="target">new</field>
+    </record>
+
+    <!-- 1.41.0: el mismo asistente con la «Lista de incidencias» ya elegida (Nómina → Reportes NOI). -->
+    <record id="action_qb_nomina_reporte_incidencias" model="ir.actions.act_window">
+        <field name="name">Lista de incidencias por lote</field>
+        <field name="res_model">qb.nomina.reporte</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+        <field name="context">{'default_reporte': 'incidencias', 'default_formato': 'xlsx'}</field>
     </record>
 
     <!-- Desde el lote: menú Acción → Reportes de nómina (NOI), con el lote ya elegido. -->
@@ -119,6 +131,9 @@
               action="action_qb_nomina_reporte" sequence="10"/>
     <menuitem id="menu_qb_nomina_concepto_noi" name="Conceptos NOI" parent="menu_qb_nomina_reportes"
               action="action_qb_nomina_concepto_noi" sequence="20"/>
+
+    <menuitem id="menu_qb_nomina_reporte_incidencias" name="Lista de incidencias" parent="menu_qb_nomina_reportes"
+              action="action_qb_nomina_reporte_incidencias" sequence="15"/>
 
     <function model="qb.nomina.concepto.noi" name="qb_nomina_colgar_menu_reportes"/>
 </odoo>

@@ -64,3 +64,49 @@ class TestReporteNomina(TransactionCase):
             accion = wiz.action_generar()
             self.assertEqual(accion['type'], 'ir.actions.act_url')
             self.assertTrue(wiz.archivo)
+
+    def test_lista_de_incidencias(self):
+        """1.41.0: la lista de incidencias por lote sale en PDF y Excel con días, ausencias y entradas."""
+        slip = self.env['hr.payslip'].search([('payslip_run_id', '!=', False), ('state', '!=', 'cancel')],
+                                             limit=1, order='id desc')
+        if not slip:
+            self.skipTest("La base no tiene recibos en un lote.")
+        wiz = self.env['qb.nomina.reporte'].create({
+            'modo': 'lote', 'payslip_run_ids': [(6, 0, slip.payslip_run_id.ids)], 'reporte': 'incidencias',
+            'company_id': slip.company_id.id, 'incluir_borrador': True})
+        datos = wiz._qb_incidencias()
+        self.assertTrue(datos['renglones'])
+        self.assertEqual([c for c, _n in datos['cols_ausencias']],
+                         ['vacaciones', 'incapacidad', 'permiso', 'sin_goce'])
+        accion = wiz.with_context(discard_logo_check=True).action_generar()
+        self.assertEqual(accion['type'], 'ir.actions.report')
+        html, _tipo = self.env['ir.actions.report']._render_qweb_html(accion['report_name'], wiz.ids)
+        self.assertIn(b'Lista de incidencias', html)
+        wiz.formato = 'xlsx'
+        accion = wiz.action_generar()
+        self.assertEqual(accion['type'], 'ir.actions.act_url')
+        self.assertIn('Incidencias', wiz.archivo_nombre)
+
+    def test_filtro_por_nomina(self):
+        """1.41.0: «Nómina» deja solo los recibos de la semanal, la quincenal de Toluca o la de CDMX."""
+        slips = self.env['hr.payslip'].search([('payslip_run_id', '!=', False), ('state', '!=', 'cancel')],
+                                              limit=50, order='id desc')
+        if not slips:
+            self.skipTest("La base no tiene recibos en un lote.")
+        wiz = self.env['qb.nomina.reporte'].create({
+            'modo': 'lote', 'payslip_run_ids': [(6, 0, slips.payslip_run_id.ids)], 'reporte': 'incidencias',
+            'company_id': slips[0].company_id.id, 'incluir_borrador': True})
+        total = len(wiz._recibos())
+        partes = 0
+        for nomina in ('semanal', 'quincenal', 'cdmx', 'otra'):
+            wiz.nomina = nomina
+            try:
+                recibos = wiz._recibos()
+            except UserError:
+                continue
+            partes += len(recibos)
+            prefijo = {'semanal': 'S-', 'quincenal': 'Q-', 'cdmx': 'C-'}.get(nomina)
+            if prefijo:
+                for r in recibos.filtered(lambda s: '-' in (s.employee_id.registration_number or '')):
+                    self.assertTrue(r.employee_id.registration_number.upper().startswith(prefijo))
+        self.assertEqual(partes, total)

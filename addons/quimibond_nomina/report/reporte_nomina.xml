@@ -48,6 +48,17 @@
         <field name="paperformat_id" ref="paperformat_qb_nomina_vertical"/>
     </record>
 
+    <!-- 1.41.0: lista de incidencias del lote o periodo (sirve para la quincenal, sin lista de checador). -->
+    <record id="action_report_qb_incidencias" model="ir.actions.report">
+        <field name="name">Lista de incidencias</field>
+        <field name="model">qb.nomina.reporte</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">quimibond_nomina.report_qb_incidencias</field>
+        <field name="report_file">quimibond_nomina.report_qb_incidencias</field>
+        <field name="print_report_name">object._nombre_reporte()</field>
+        <field name="paperformat_id" ref="paperformat_qb_nomina_horizontal"/>
+    </record>
+
     <!-- Encabezado común: empresa, RFC, registro patronal, periodo y lotes. -->
     <template id="report_qb_nomina_encabezado">
         <div class="text-center">
@@ -201,6 +212,66 @@
                                     </tbody>
                                 </table>
                             </div>
+                        </t>
+                    </div>
+                </t>
+            </t>
+        </t>
+    </template>
+
+    <template id="report_qb_incidencias">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="doc">
+                <t t-set="d" t-value="doc._qb_incidencias()"/>
+                <t t-set="num" t-value="doc.qb_num"/>
+                <t t-set="fecha" t-value="doc.qb_fecha"/>
+                <!-- En el PDF solo van las columnas que tienen algo; el Excel las trae todas. -->
+                <t t-set="cd" t-value="[c for c in d['cols_dias'] if d['totales']['dias'][c[0]]]"/>
+                <t t-set="ca" t-value="[c for c in d['cols_ausencias'] if d['totales']['ausencias'][c[0]]]"/>
+                <t t-set="ce" t-value="[c for c in d['cols_entradas'] if d['totales']['entradas'][c[0]]]"/>
+                <t t-call="web.basic_layout">
+                    <div class="page" style="font-size:8.5px;">
+                        <t t-call="quimibond_nomina.report_qb_nomina_encabezado">
+                            <t t-set="titulo" t-value="'Lista de incidencias'"/>
+                        </t>
+                        <table class="table table-sm table-bordered" style="font-size:8.5px;">
+                            <thead>
+                                <tr>
+                                    <th>Clave</th><th>Nombre del trabajador</th><th>Nómina</th><th>Periodo</th>
+                                    <th t-foreach="cd" t-as="c" class="text-end">Días: <t t-out="c[1]"/></th>
+                                    <th t-foreach="ca" t-as="c" class="text-end" t-out="c[1]"/>
+                                    <th t-foreach="ce" t-as="c" class="text-end" t-out="c[1]"/>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr t-foreach="d['renglones']" t-as="r">
+                                    <td t-out="r['clave']"/><td t-out="r['nombre']"/><td t-out="r['nomina']"/>
+                                    <td><t t-out="fecha(r['periodo'][0])"/> al <t t-out="fecha(r['periodo'][1])"/></td>
+                                    <td t-foreach="cd" t-as="c" class="text-end" t-out="num(r['dias'].get(c[0]))"/>
+                                    <td t-foreach="ca" t-as="c" class="text-end" t-out="num(r['ausencias'][c[0]])"/>
+                                    <td t-foreach="ce" t-as="c" class="text-end" t-out="num(r['entradas'].get(c[0]))"/>
+                                </tr>
+                                <tr style="font-weight:bold;">
+                                    <td/><td colspan="3"><t t-out="len(d['renglones'])"/> recibos, <t t-out="d['con_incidencias']"/> con incidencias</td>
+                                    <td t-foreach="cd" t-as="c" class="text-end" t-out="num(d['totales']['dias'][c[0]])"/>
+                                    <td t-foreach="ca" t-as="c" class="text-end" t-out="num(d['totales']['ausencias'][c[0]])"/>
+                                    <td t-foreach="ce" t-as="c" class="text-end" t-out="num(d['totales']['entradas'][c[0]])"/>
+                                </tr>
+                            </tbody>
+                        </table>
+                        <t t-if="d['detalle']">
+                            <h6 style="margin-top:8px;">Ausencias del periodo (app Vacaciones)</h6>
+                            <table class="table table-sm" style="font-size:8.5px;">
+                                <thead><tr><th>Clave</th><th>Nombre del trabajador</th><th>Tipo de ausencia</th><th>Desde</th><th>Hasta</th><th class="text-end">Días</th><th class="text-end">En el periodo</th><th>Estado</th></tr></thead>
+                                <tbody>
+                                    <tr t-foreach="d['detalle']" t-as="a">
+                                        <td t-out="a['clave']"/><td t-out="a['nombre']"/><td t-out="a['tipo']"/>
+                                        <td t-out="fecha(a['desde'])"/><td t-out="fecha(a['hasta'])"/>
+                                        <td class="text-end" t-out="num(a['dias'])"/><td class="text-end" t-out="num(a['en_periodo'])"/>
+                                        <td><t t-out="a['estado']"/><t t-if="not a['aprobada']"> (no suma)</t></td>
+                                    </tr>
+                                </tbody>
+                            </table>
                         </t>
                     </div>
                 </t>
