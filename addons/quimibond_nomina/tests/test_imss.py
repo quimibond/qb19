@@ -234,8 +234,10 @@ class TestImss(TransactionCase):
         w.action_calcular()
         linea = w.linea_ids.filtered(lambda l: l.employee_id == self.emp)
         self.assertEqual(len(linea), 1)
-        self.assertEqual(linea.factor, 1.0521)            # primer año de servicio al 1-nov-2026
-        self.assertEqual(linea.sdi_nuevo, round(394.76 * 1.0521, 2))
+        factor = self.version._qb_imss_factor(date(2026, 11, 1), decimales=None)   # primer año de servicio
+        self.assertAlmostEqual(linea.factor, factor, places=6)
+        self.assertEqual(linea.dias, 39)                  # del alta (23-sep) al 31-oct
+        self.assertEqual(linea.sdi_nuevo, round(394.76 * factor, 2))
         self.assertEqual(w.tope, round(25 * 117.31, 2))
         self.assertTrue(linea.aplicar)
         # Solo el contrato de prueba: los empleados de demostración de la base de
@@ -245,6 +247,25 @@ class TestImss(TransactionCase):
         self.assertEqual(self.version._qb_imss_sdi(), linea.sdi_nuevo)
         mov = self.Mov.search([('employee_id', '=', self.emp.id), ('tipo', '=', '07')])
         self.assertEqual((mov.fecha, mov.sdi, mov.origen), (date(2026, 11, 1), linea.sdi_nuevo, 'bimestre'))
+
+    def test_sdi_bimestre_tarea_automatica(self):
+        """El día 5 de un mes non calcula el bimestre que cerró, deja actividad y no aplica nada."""
+        self.env['ir.config_parameter'].sudo().set_param('quimibond_nomina.uma_diaria', '117.31')
+        self.env['ir.config_parameter'].sudo().set_param(
+            'quimibond_nomina.sdi_bimestre_responsables', str(self.env.user.id))
+        self.version._qb_imss_escribir_sdi(400.0)
+        Bim = self.env['qb.nomina.imss.sdi.bimestre']
+        self.assertFalse(Bim._cron_calcular(hoy=date(2026, 12, 5)))     # mes par: nada
+        self.assertFalse(Bim._cron_calcular(hoy=date(2026, 11, 4)))     # antes del día 5: nada
+        creados = Bim._cron_calcular(hoy=date(2026, 11, 5))
+        w = creados.filtered(lambda b: b.company_id == self.emp.company_id)
+        self.assertEqual((w.anio, w.bimestre, w.state), (2026, '5', 'calculado'))
+        self.assertTrue(w.activity_ids.filtered(lambda a: a.user_id == self.env.user))
+        self.assertEqual(self.version._qb_imss_sdi(), 400.0)             # no aplica solo
+        self.assertFalse(Bim._cron_calcular(hoy=date(2026, 11, 6)).filtered(
+            lambda b: b.company_id == self.emp.company_id))               # no se repite
+        enero = Bim._cron_calcular(hoy=date(2027, 1, 5)).filtered(lambda b: b.company_id == self.emp.company_id)
+        self.assertEqual((enero.anio, enero.bimestre), (2026, '6'))
 
     def test_salario_diario_como_la_nomina(self):
         """Quincenal ÷ 15.2083 a 2 decimales (Abel Vallejo: 10,193.82 → 670.28), semanal ÷ 7."""

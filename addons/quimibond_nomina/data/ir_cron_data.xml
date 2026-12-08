@@ -15,5 +15,20 @@
             <field name="nextcall" eval="(DateTime.now().replace(hour=13, minute=0, second=0, microsecond=0) + timedelta(days=1)).strftime('%Y-%m-%d %H:%M:%S')"/>
         </record>
 
+        <!-- SDI del bimestre: corre a diario a las 14:00 UTC (8:00 en Ciudad de
+             México) y solo hace algo el día 5 o después de los meses nones, si el
+             bimestre que cerró no está calculado. Calcula y deja actividad a RH;
+             no aplica nada. -->
+        <record id="cron_qb_nomina_sdi_bimestre" model="ir.cron">
+            <field name="name">Nómina Quimibond - SDI del bimestre (calcular y avisar a RH)</field>
+            <field name="model_id" ref="model_qb_nomina_imss_sdi_bimestre"/>
+            <field name="state">code</field>
+            <field name="code">model._cron_calcular()</field>
+            <field name="interval_number">1</field>
+            <field name="interval_type">days</field>
+            <field name="active">True</field>
+            <field name="nextcall" eval="(DateTime.now().replace(hour=14, minute=0, second=0, microsecond=0) + timedelta(days=1)).strftime('%Y-%m-%d %H:%M:%S')"/>
+        </record>
+
     </data>
 </odoo>

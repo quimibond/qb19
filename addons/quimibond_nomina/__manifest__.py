@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Quimibond - Nómina (CFDI y centinela de reglas)',
-    'version': '19.0.1.48.0',
+    'version': '19.0.1.50.0',
     'license': 'LGPL-3',
     'category': 'Human Resources/Payroll',
     'summary': 'Registro patronal por contrato, SDI y SBC del recibo y nodo HorasExtra en el CFDI de nómina, '
@@ -65,6 +65,10 @@ resuelve y que hacen falta para timbrar la nómina de Quimibond:
   máxima, datos para timbrar) para que RH abra cada uno y lo corrija. No
   cambia nada sola; una ley nueva es una revisión más en
   ``models/revision_contratos.py``.
+* **SDI del bimestre automático** (1.50.0). El día 5 de los meses nones Odoo
+  calcula el SDI por salario variable del bimestre que cerró, con los
+  excedentes de premios y despensa (LSS art. 27), y le deja a RH una
+  actividad para revisarlo y aplicarlo. No aplica nada solo.
     """,
     'author': 'Quimibond',
     'website': 'https://www.quimibond.com',

@@ -214,11 +214,28 @@ class HrVersion(models.Model):
                 estructura=self.structure_id.display_name or '-', empleado=self.employee_id.name))
 
     def _qb_imss_salario_diario(self):
-        """Salario diario simple a partir del sueldo del contrato y su periodicidad."""
+        """Salario diario simple del contrato, como NOI (semanal ÷ 7, quincenal ÷ 15.2083)."""
         self.ensure_one()
-        divisor = {'daily': 1, 'weekly': 7, '10_days': 10, '14_days': 14, 'bi-weekly': 15,
-                   'monthly': 30, 'bi-monthly': 60}.get(self.schedule_pay or 'monthly', 30)
-        return round((self.wage or 0.0) / divisor, 2)
+        from .hr_version import salario_diario
+        return salario_diario(self.wage, self.schedule_pay)
+
+    def _qb_imss_prestaciones(self):
+        """(días de aguinaldo, prima vacacional) del contrato para el factor de integración:
+        días del tipo de estructura (25 planta semanal, 16 quincenales) y tasa de prima del
+        contrato (41 % / 25 %); los parámetros del sistema como respaldo."""
+        self.ensure_one()
+        icp = self.env['ir.config_parameter'].sudo()
+        dias = getattr(self.structure_type_id, 'qb_dias_aguinaldo', 0.0) or \
+            float(icp.get_param(PARAM_DIAS_AGUINALDO) or 16)
+        tasa = (self.l10n_mx_holiday_bonus_rate or 0.0) / 100.0 or \
+            float(icp.get_param(PARAM_PRIMA_VACACIONAL) or 0.25)
+        return dias, tasa
+
+    def _qb_imss_factor(self, fecha, decimales=4):
+        """Factor de integración del contrato en ``fecha`` (año de servicio a esa fecha)."""
+        self.ensure_one()
+        dias, tasa = self._qb_imss_prestaciones()
+        return factor_integracion(anio_de_servicio(self.contract_date_start, fecha), dias, tasa, decimales)
 
 
 class HrEmployee(models.Model):
@@ -591,7 +608,10 @@ PARAM_DIAS_AGUINALDO = 'quimibond_nomina.sdi_dias_aguinaldo'      # Quimibond pa
 PARAM_PRIMA_VACACIONAL = 'quimibond_nomina.sdi_prima_vacacional'  # 0.25 por ley
 PARAM_UMA_DIARIA = 'quimibond_nomina.uma_diaria'                  # respaldo si no hay parámetro de nómina
 PARAM_CODIGOS_VARIABLES = 'quimibond_nomina.sdi_variables_codigos'
-CODIGOS_VARIABLES_DEFAULT = 'COMMISSIONS,BONUS,LOGRO_OBJ,PDOM_EXEMPT,PDOM_TAX,TAX_TRANSPORT,NO_TAX_TRANSPORT'
+# Como la hoja de RH del 5.º bimestre 2026: logro de objetivos, otras percepciones (H_SENC),
+# prima dominical, retroactivo, comisiones y ayuda de transporte.
+CODIGOS_VARIABLES_DEFAULT = ('COMMISSIONS,BONUS,LOGRO_OBJ,H_SENC,PDOM_EXEMPT,PDOM_TAX,RETRO_SUELDO,'
+                             'TAX_TRANSPORT,NO_TAX_TRANSPORT')
 CODIGO_DIAS_COTIZADOS = 'DIAS_IMSS'
 UMA_TOPE_VECES = 25
 
@@ -606,10 +626,13 @@ def dias_vacaciones_lft(anio_de_servicio):
     return 22 + 2 * ((anio - 6) // 5)
 
 
-def factor_integracion(anio_de_servicio, dias_aguinaldo=16, prima_vacacional=0.25):
-    """1 + (aguinaldo + vacaciones × prima) / 365, a cuatro decimales como NOI."""
+def factor_integracion(anio_de_servicio, dias_aguinaldo=16, prima_vacacional=0.25, decimales=4):
+    """1 + (aguinaldo + vacaciones × prima) / 365, a cuatro decimales como la
+    tabla de NOI. Con ``decimales=None`` sin redondear, como la hoja del SDI
+    bimestral de RH."""
     vac = dias_vacaciones_lft(anio_de_servicio)
-    return round(1 + (dias_aguinaldo + vac * prima_vacacional) / 365.0, 4)
+    factor = 1 + (dias_aguinaldo + vac * prima_vacacional) / 365.0
+    return factor if decimales is None else round(factor, decimales)
 
 
 def anio_de_servicio(fecha_ingreso, fecha):

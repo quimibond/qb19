@@ -232,62 +232,90 @@
         <field name="target">new</field>
     </record>
 
+    <record id="view_qb_nomina_imss_sdi_bimestre_list" model="ir.ui.view">
+        <field name="name">qb.nomina.imss.sdi.bimestre.list</field>
+        <field name="model">qb.nomina.imss.sdi.bimestre</field>
+        <field name="arch" type="xml">
+            <list decoration-info="state == 'calculado'" decoration-muted="state == 'aplicado'">
+                <field name="name"/>
+                <field name="fecha_aplica"/>
+                <field name="cambian"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+                <field name="activity_ids" widget="list_activity" optional="show"/>
+                <field name="state" widget="badge" decoration-info="state == 'calculado'"
+                       decoration-success="state == 'aplicado'"/>
+            </list>
+        </field>
+    </record>
+
     <record id="view_qb_nomina_imss_sdi_bimestre_form" model="ir.ui.view">
         <field name="name">qb.nomina.imss.sdi.bimestre.form</field>
         <field name="model">qb.nomina.imss.sdi.bimestre</field>
         <field name="arch" type="xml">
             <form>
-                <field name="state" invisible="1"/>
-                <p invisible="state != 'nuevo'">Calcula el salario base de cotización de cada trabajador con las
-                   percepciones variables del bimestre (SD × factor de integración + variables / días cotizados,
-                   topado a 25 UMA), como lo hace NOI cada dos meses. Primero se revisa; al aplicar se escribe el
-                   SDI nuevo en el contrato y se crea la modificación de salario con fecha del primer día del
-                   bimestre siguiente, solo para quien cambia.</p>
-                <group>
-                    <group>
-                        <field name="anio"/>
-                        <field name="bimestre"/>
-                        <field name="registro_patronal" placeholder="Todos"/>
-                        <field name="company_id" groups="base.group_multi_company"/>
-                    </group>
-                    <group invisible="state != 'calculado'">
-                        <field name="fecha_aplica"/>
-                        <field name="tope"/>
-                        <field name="dias_aguinaldo"/>
-                    </group>
-                </group>
-                <div class="alert alert-info" role="status" invisible="state != 'calculado'">
-                    <field name="resumen" nolabel="1" readonly="1"/>
-                </div>
-                <field name="linea_ids" invisible="state != 'calculado'">
-                    <list editable="bottom" create="0" delete="0" decoration-muted="not aplicar"
-                          decoration-warning="topado">
-                        <field name="aplicar" widget="boolean_toggle"/>
-                        <field name="employee_id" readonly="1"/>
-                        <field name="registro_patronal" readonly="1" optional="hide"/>
-                        <field name="recibos" readonly="1" optional="hide"/>
-                        <field name="sd" readonly="1"/>
-                        <field name="factor" readonly="1"/>
-                        <field name="variables" readonly="1"/>
-                        <field name="dias" readonly="1"/>
-                        <field name="sdv" readonly="1"/>
-                        <field name="sdi_calculado" readonly="1" optional="hide"/>
-                        <field name="sdi_actual" readonly="1"/>
-                        <field name="sdi_nuevo" readonly="1"/>
-                        <field name="diferencia" readonly="1"/>
-                        <field name="topado" readonly="1" optional="hide"/>
-                    </list>
-                </field>
-                <footer>
+                <header>
                     <button name="action_calcular" type="object" string="Calcular" class="btn-primary"
                             invisible="state != 'nuevo'"/>
-                    <button name="action_calcular" type="object" string="Recalcular" class="btn-secondary"
+                    <button name="action_calcular" type="object" string="Recalcular"
                             invisible="state != 'calculado'"/>
                     <button name="action_aplicar" type="object" string="Aplicar y crear movimientos"
                             class="btn-primary" invisible="state != 'calculado'"
                             confirm="Se escribe el SDI nuevo en el contrato de cada trabajador marcado y se crean sus movimientos de modificación. ¿Continuar?"/>
-                    <button string="Cerrar" class="btn-secondary" special="cancel"/>
-                </footer>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1><field name="name" readonly="1"/></h1>
+                    </div>
+                    <p invisible="state != 'nuevo'">Calcula el salario base de cotización de cada trabajador con las
+                       percepciones variables del bimestre (SD × factor de integración + variables y excedentes /
+                       días, topado a 25 UMA), como lo hace RH cada dos meses. Odoo lo calcula solo el día 5 de
+                       enero, marzo, mayo, julio, septiembre y noviembre y deja una actividad a RH. Nada se aplica
+                       hasta que RH oprime «Aplicar»: entonces se escribe el SDI en el contrato y se crea la
+                       modificación de salario con fecha del primer día del bimestre siguiente.</p>
+                    <group>
+                        <group>
+                            <field name="anio" readonly="state != 'nuevo'"/>
+                            <field name="bimestre" readonly="state != 'nuevo'"/>
+                            <field name="registro_patronal" placeholder="Todos" readonly="state != 'nuevo'"/>
+                            <field name="company_id" groups="base.group_multi_company" readonly="state != 'nuevo'"/>
+                        </group>
+                        <group invisible="state == 'nuevo'">
+                            <field name="fecha_aplica"/>
+                            <field name="uma"/>
+                            <field name="tope"/>
+                            <field name="cambian"/>
+                        </group>
+                    </group>
+                    <div class="alert alert-info" role="status" invisible="state == 'nuevo'">
+                        <field name="resumen" nolabel="1" readonly="1"/>
+                    </div>
+                    <field name="linea_ids" invisible="state == 'nuevo'" readonly="state == 'aplicado'">
+                        <list editable="bottom" create="0" delete="0" decoration-muted="not aplicar"
+                              decoration-warning="topado or excedente_premios or excedente_despensa">
+                            <field name="aplicar" widget="boolean_toggle"/>
+                            <field name="referencia" readonly="1"/>
+                            <field name="employee_id" readonly="1"/>
+                            <field name="registro_patronal" readonly="1" optional="hide"/>
+                            <field name="recibos" readonly="1" optional="hide"/>
+                            <field name="sd" readonly="1"/>
+                            <field name="factor" readonly="1"/>
+                            <field name="variables" readonly="1"/>
+                            <field name="premios" readonly="1" optional="hide"/>
+                            <field name="excedente_premios" readonly="1"/>
+                            <field name="despensa" readonly="1" optional="hide"/>
+                            <field name="excedente_despensa" readonly="1" optional="hide"/>
+                            <field name="dias" readonly="1"/>
+                            <field name="sdv" readonly="1"/>
+                            <field name="sdi_calculado" readonly="1" optional="hide"/>
+                            <field name="sdi_actual" readonly="1"/>
+                            <field name="sdi_nuevo" readonly="1"/>
+                            <field name="diferencia" readonly="1"/>
+                            <field name="topado" readonly="1" optional="hide"/>
+                        </list>
+                    </field>
+                </sheet>
+                <chatter/>
             </form>
         </field>
     </record>
@@ -295,8 +323,8 @@
     <record id="action_qb_nomina_imss_sdi_bimestre" model="ir.actions.act_window">
         <field name="name">SDI del bimestre (salario variable)</field>
         <field name="res_model">qb.nomina.imss.sdi.bimestre</field>
-        <field name="view_mode">form</field>
-        <field name="target">new</field>
+        <field name="view_mode">list,form</field>
+        <field name="target">current</field>
     </record>
 
     <!-- ================= Menús =================

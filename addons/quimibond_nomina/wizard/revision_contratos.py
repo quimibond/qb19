@@ -10,7 +10,6 @@ from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 
 from ..models import revision_contratos as rev
-from ..models.imss import PARAM_DIAS_AGUINALDO, PARAM_PRIMA_VACACIONAL, anio_de_servicio, factor_integracion
 
 PARAM_JORNADA_MAX = 'quimibond_nomina.jornada_max_semanal'
 
@@ -42,13 +41,12 @@ class RevisionContratos(models.TransientModel):
         except Exception:  # noqa: BLE001 — sin parámetro a esa fecha
             return None
 
-    def _datos_contrato(self, emp, v, dias_aguinaldo, prima):
+    def _datos_contrato(self, emp, v):
         sd = v._qb_imss_salario_diario()
         return {
             'salario_diario': sd,
             'sdi': v._qb_imss_sdi(),
-            'factor_minimo': factor_integracion(anio_de_servicio(v.contract_date_start, self.fecha),
-                                                dias_aguinaldo, prima),
+            'factor_minimo': v._qb_imss_factor(self.fecha),
             'tasa_tiempo': v.work_time_rate or 1.0,
             'horas_semana': v.hours_per_week or 0.0,
             'tipo_contrato_codigo': (v.contract_type_id.code or '').strip(),
@@ -64,13 +62,11 @@ class RevisionContratos(models.TransientModel):
 
     def action_revisar(self):
         self.ensure_one()
-        minimo = self._parametro_nomina('l10n_mx_minimum_wage', self.fecha)
+        minimo = self._parametro_nomina('l10n_mx_daily_min_wage', self.fecha)
         if not minimo:
             raise UserError(_("No hay salario mínimo vigente al %s en los parámetros de nómina "
                               "(Nómina → Configuración → Parámetros de reglas).") % self.fecha)
         jornada_max = float(self._param(PARAM_JORNADA_MAX, '48'))
-        dias_aguinaldo = int(float(self._param(PARAM_DIAS_AGUINALDO, '16')))
-        prima = float(self._param(PARAM_PRIMA_VACACIONAL, '0.25'))
         params = {'fecha': self.fecha, 'minimo': float(minimo), 'jornada_max': jornada_max}
         codigos = set(self.revision_ids.mapped('codigo'))
 
@@ -83,7 +79,7 @@ class RevisionContratos(models.TransientModel):
             if not v or not v.contract_date_start or v.contract_date_start > self.fecha:
                 continue
             revisados += 1
-            datos = self._datos_contrato(emp, v, dias_aguinaldo, prima)
+            datos = self._datos_contrato(emp, v)
             for h in rev.revisar(datos, params, codigos):
                 lineas.append({
                     'wizard_id': self.id, 'employee_id': emp.id, 'version_id': v.id,
