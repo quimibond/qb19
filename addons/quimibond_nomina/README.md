@@ -1517,8 +1517,7 @@ autorizadas» o en «Sencillas a mano»: las dos se pagan al 100 %.
 La lista semanal (sección 13) sale del checador y solo toma la nómina semanal.
 Las quincenales de Toluca y CDMX no tenían cómo sacar sus incidencias (pedido
 de Jose, 8-dic-2026). El asistente de reportes trae un tercer reporte, **Lista
-de incidencias**, en Nómina → Incidencias → Lista quincenal (por lote), en
-Nómina → Reportes NOI → Lista de incidencias o desde el lote (Acción →
+de incidencias**, en Nómina → Reportes NOI → Lista de incidencias o desde el lote (Acción →
 Reportes de nómina (NOI)). Por lote o por periodo, PDF o Excel; solo lee.
 El campo **Nómina** (Todas, Semanal, Quincenal Toluca, Quincenal CDMX, Otra)
 deja solo esos recibos, por el prefijo de la referencia (`S-`, `Q-`, `C-`) o,
@@ -1569,3 +1568,30 @@ lista) toman sus opciones del catálogo, así que un turno nuevo se puede
 asignar sin versión nueva. La lista carga el catálogo antes de calcular
 (`incidencias_calculo.usar_turnos`); el cambio cuenta desde la siguiente vez
 que se genere.
+
+### 41. Lista de incidencias quincenal en el mismo menú (1.43.0)
+
+Jose (8-dic-2026) quiere la quincenal igual que la semanal, no solo un reporte.
+La lista (`qb.nomina.incidencias`) trae el campo **Nómina**: Semanal, Quincenal
+Toluca o Quincenal CDMX. Menú Nómina → Incidencias → Listas (semanal y
+quincenal); el menú «Lista quincenal (por lote)» de 1.41.0 se quitó (el reporte
+sigue en Reportes NOI).
+
+* **Periodo**: semanal de lunes a domingo; quincenal del 1 al 15 o del 16 a fin
+  de mes (la fecha se ajusta sola). La quincenal no tiene corte de miércoles
+  ni pendientes del periodo anterior: el corte por omisión es el último día.
+* **Quién**: la versión vigente al último día del periodo, no semanal y con la
+  nómina de su referencia (`Q-` Toluca, `C-` CDMX; sin prefijo, la periodicidad).
+* **Cálculo** (`_calcular_periodo`): las mismas reglas del checador
+  (`calcular_semana`, con «Cómo checa» y los turnos editables), semana por
+  semana de las que tocan el periodo, con el contrato recortado a las fechas
+  del periodo, y sumadas. Los topes (9 HE dobles, 12 h de prima dominical) son
+  por semana; una semana partida entre dos quincenas los aplica a cada parte.
+  En lugar de las columnas Lu–Do, el renglón trae **Días con incidencia**
+  (`13 falta, 20 F, 24 I`).
+* **Pasar a recibos** igual que la semanal; si la lista no tiene corrida, la
+  crea quincenal (`bi-weekly`).
+* **Por persona**: cada renglón trae Nómina, Periodicidad (semanal o
+  quincenal) y Sede (Toluca o México, `C-`), con filtros y agrupar por.
+  El premio de asistencia del mes sigue leyendo solo las listas semanales.
+
