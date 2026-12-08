@@ -91,6 +91,38 @@ class TestSalesActual(TransactionCase):
         self.assertAlmostEqual(sum(rows.mapped('qty_m_budget')), 120.0, places=2)
         self.assertEqual(set(rows.mapped('articulo_id')), {self.product.qb_articulo_id or self.product})
 
+    def test_03b_presupuesto_del_mes_contra_real(self):
+        """3.41.0: todo el presupuesto del mes entra con sus propias medidas, sin tocar las del anual."""
+        budget = self.env['sgi.sales.budget'].create({'year': 2069})
+        self.env['sgi.sales.budget.line'].create({
+            'budget_id': budget.id, 'product_id': self.product.id, 'partner_id': self.client.id,
+            'mercado': 'industrial', 'date': date(2069, 5, 1), 'uom_id': self.uom_m.id,
+            'qty_budget': 120.0, 'price_input': 2.0, 'price_currency_id': self.env.company.currency_id.id})
+        budget.state = 'aprobado'
+        plan = self.env['qb.sales.month.plan'].create({'month': date(2069, 5, 1), 'rate': 1.0})
+        self.env['qb.sales.month.plan.line'].create({
+            'plan_id': plan.id, 'product_id': self.product.id, 'partner_id': self.client.id,
+            'mercado': 'industrial', 'qty': 150.0, 'price_input': 2.0,
+            'price_currency_id': self.env.company.currency_id.id})
+        self._invoice(date(2069, 5, 10), [(self.product, 100.0, 2.0)])
+        self._rebuild()
+        Compare = self.env['qb.sales.compare']
+        self.env.flush_all()
+        Compare.invalidate_model()
+        rows = Compare.search([('partner_id', '=', self.client.id), ('month', '=', date(2069, 5, 1)),
+                               '|', ('fuente', 'not in', ('presupuesto', 'presupuesto_mes')),
+                               ('budget_state', '=', 'aprobado')])
+        self.assertAlmostEqual(sum(rows.mapped('amount_budget')), 240.0, places=2, msg="El anual no cambia")
+        self.assertAlmostEqual(sum(rows.mapped('amount_diff')), -40.0, places=2)
+        self.assertAlmostEqual(sum(rows.mapped('amount_month_plan')), 300.0, places=2)
+        self.assertAlmostEqual(sum(rows.mapped('amount_real')), 200.0, places=2)
+        self.assertAlmostEqual(sum(rows.mapped('amount_diff_month')), -100.0, places=2)
+        self.assertTrue(all(rows.mapped('con_mes')))
+        action = plan.action_qb_compare_real()
+        self.assertEqual(action['res_model'], 'qb.sales.compare')
+        mine = Compare.search(action['domain'] + [('partner_id', '=', self.client.id)])
+        self.assertEqual(set(mine.mapped('fuente')), {'mensual', 'real'})
+
     def test_04_faltantes(self):
         self._invoice(date(2069, 4, 10), [(self.product, 5.0, 2.0)], team=False)
         rows = self._rebuild()
