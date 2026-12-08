@@ -1585,3 +1585,28 @@ Infonavit también se puede poner **Fin del descuento** (1.44.0): los recibos
 que empiezan después de esa fecha ya no lo cobran. Sirve para un cambio de
 cuota con fecha: la ficha vieja con fin al último día y la nueva con inicio al
 día siguiente.
+
+### 41. Préstamos internos a los trabajadores (1.45.0)
+
+Pedido de Jose (8-dic-2026): llevar en Odoo los préstamos de la empresa a los
+trabajadores, por acumulación de monto. Nómina → Incidencias → **Préstamos a
+trabajadores** (`qb.nomina.prestamo`, `models/prestamos.py`). Por préstamo:
+trabajador, monto, **descuento por nómina**, **cada cuánto** (cada nómina,
+cada N nóminas, primera o última nómina del mes) y **descontar desde**. El
+préstamo cuelga del trabajador, no de la versión del contrato, así que un
+aumento no lo toca.
+
+* La regla `PRESTAMO` (id 493 en «Paga regular») debe llamar a
+  `result = -payslip._qb_prestamo_retencion()`. Si el recibo trae la entrada
+  `PRESTAMO`, manda esa (aunque sea 0, para saltar una nómina). Si no, se suma
+  el descuento de las propiedades del contrato (`prestamo_por_periodo`, el
+  control viejo) más lo que toca de cada préstamo activo, sin pasarse del saldo.
+* Cuando el recibo pasa a **Validado o Pagado**, lo retenido en `PRESTAMO` se
+  registra como **abono** del préstamo (del más viejo al más nuevo). Al llegar
+  al monto, el préstamo queda **Cerrado** solo y ya no se descuenta. Si el
+  recibo vuelve a borrador o se cancela, su abono se borra y el préstamo se
+  reabre. Los recibos en borrador (corridas piloto) no bajan el saldo.
+* Abonos a mano (pago en efectivo) en la pestaña Abonos. **Pausar** detiene el
+  descuento; **Cerrar** lo termina aunque tenga saldo. Un préstamo con abonos
+  no se borra: se cierra o se archiva.
+* Lógica de periodos con pytest puro en `tests_puros/nomina/test_prestamos.py`.

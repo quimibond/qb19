@@ -14,3 +14,4 @@ from . import incidencias
 from . import reporte_nomina
 from . import incapacidad
 from . import pension
+from . import prestamos
