@@ -1543,7 +1543,31 @@ días en el periodo y estado; las que están por aprobar salen marcadas «no
 suma»). El PDF muestra solo las columnas que tienen algo. Los retardos salen
 del checador y solo están en la lista semanal.
 
-### 39. Salario diario en el contrato y «Fondo de ahorros» oculto (1.42.0)
+### 39. Revisión de contratos contra la ley (1.42.0)
+
+Nómina → Reportes NOI → **Revisión de contratos**. Se escoge una fecha (y, si
+se quiere, qué revisiones correr) y la pantalla lista cada contrato que no
+cumple, con lo que tiene, lo que debería tener y un botón **Abrir contrato**.
+**No cambia ningún contrato**: RH revisa y, si procede, crea una versión nueva
+del contrato con la fecha del cambio.
+
+Revisiones de hoy (`models/revision_contratos.py`):
+
+| Revisión | Contra qué |
+|---|---|
+| Salario debajo del mínimo | `l10n_mx_minimum_wage` vigente a la fecha; proporcional si la tasa de tiempo es menor a 1 |
+| SDI menor al que corresponde | salario diario (o el mínimo) × factor de integración del año de servicio |
+| Jornada arriba del máximo legal | horas por semana del horario contra `quimibond_nomina.jornada_max_semanal` (48 por omisión) |
+| Contrato vencido | fin de contrato anterior a la fecha |
+| Datos para timbrar | tipo de contrato con clave SAT, régimen, jornada, registro patronal, NSS, CURP, RFC, referencia |
+
+Para un cambio de ley: primero se carga el parámetro nuevo con su fecha
+(Nómina → Configuración → Parámetros de reglas, p. ej. el salario mínimo 2027
+desde el 1-ene) o se cambia el parámetro del sistema (jornada máxima), y luego
+se revisa a esa fecha. Si la ley trae algo que no se revisa hoy, se agrega una
+función con `@revision(...)` en ese archivo y aparece sola en la pantalla.
+
+### 40. Salario diario en el contrato y «Fondo de ahorros» oculto (1.43.0)
 
 Pedido de Jose (8-dic-2026). El contrato muestra **Salario diario**
 (`qb_salario_diario`, calculado, no se guarda) junto al sueldo, con los mismos
