@@ -3,6 +3,25 @@
 Una sección por versión del manifest, la más nueva arriba. El PR que sube
 `version` en `__manifest__.py` agrega aquí su entrada.
 
+## 19.0.1.20.0 — 2026-12-08
+
+**Nuevo** (Jose: desde enero, hora máquina con horas estándar en casi todos
+los centros de trabajo)
+- **Variación de eficiencia por centro.** En los centros «Por horas estándar
+  de lo producido», la tarifa del período guarda las horas capturadas en las
+  órdenes de trabajo terminadas de sus máquinas, la eficiencia (horas
+  estándar ÷ capturadas) y la variación de eficiencia ((capturadas −
+  estándar) × tarifa). El producto sigue cargando el estándar: una mala
+  semana de una máquina o un error de captura no cambian su costo, quedan a
+  la vista por centro. El total va en el período.
+- **Órdenes cerradas con el tiempo teórico.** Por centro, cuántas órdenes de
+  trabajo del mes tienen la duración igual a la esperada (se cerraron sin
+  tiempo medido). Mientras sean la mayoría, la eficiencia no dice nada.
+
+Para pasar un centro a hora máquina no hace falta código: «Cómo absorbe el
+gasto» = «Por horas estándar de lo producido», sus tipos de operación, las
+horas por unidad de cada artículo y «Publicar tarifa a Odoo».
+
 ## 19.0.1.19.0 — 2026-12-08
 
 **Cambiado** (Jose: «con las mejores prácticas», revisando la COT-2026-0049)

@@ -351,6 +351,31 @@ class QbCentro(models.Model):
             fuente = 'operacion' if h_std else 'producto'
         return total, fuente
 
+    def horas_capturadas(self, date_from, date_to):
+        """1.20.0: el tiempo capturado en las órdenes de trabajo terminadas
+        de las máquinas del centro en la ventana, para comparar contra las
+        horas estándar de lo producido (variación de eficiencia).
+
+        Devuelve (horas, órdenes, órdenes cerradas con el tiempo teórico):
+        una orden cuya duración es igual a la esperada se cerró sola, sin
+        tiempo medido, y no dice nada de la eficiencia."""
+        self.ensure_one()
+        wcs = self.workcenter_ids.ids
+        if not wcs:
+            return 0.0, 0, 0
+        self.env.flush_all()
+        self.env.cr.execute("""
+            SELECT COALESCE(SUM(wo.duration), 0) / 60.0, COUNT(*),
+                   COUNT(*) FILTER (
+                       WHERE COALESCE(wo.duration_expected, 0) > 0
+                         AND ABS(wo.duration - wo.duration_expected) < 0.01)
+            FROM mrp_workorder wo
+            WHERE wo.workcenter_id IN %s AND wo.state = 'done'
+              AND wo.date_finished >= %s AND wo.date_finished < %s
+        """, (tuple(wcs), date_from, date_to))
+        horas, n, teoricas = self.env.cr.fetchone()
+        return horas or 0.0, n or 0, teoricas or 0
+
     def _horas_por_unidad_medidas(self):
         """1.13.0: horas por unidad producida del centro, medidas desde
         «Horas reales desde» (hasta `horas_historia_meses` meses completos,

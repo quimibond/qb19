@@ -22,6 +22,11 @@
                 <field name="absorbido" sum="Total" optional="show"/>
                 <field name="variacion_volumen" sum="Total" optional="show"/>
                 <field name="variacion_gasto" sum="Total" optional="show"/>
+                <field name="horas_capturadas" optional="show"/>
+                <field name="eficiencia_pct" optional="show"/>
+                <field name="variacion_eficiencia" sum="Total" optional="show"/>
+                <field name="ot_terminadas" optional="hide"/>
+                <field name="ot_teoricas" optional="hide"/>
                 <field name="capacidad_superada"/>
                 <field name="publicada"/>
                 <field name="state"/>
@@ -120,6 +125,7 @@
                 <field name="ociosidad_total"/>
                 <field name="variacion_volumen_total" optional="hide"/>
                 <field name="variacion_gasto_total" optional="hide"/>
+                <field name="variacion_eficiencia_total" optional="hide"/>
                 <field name="op_base" optional="hide"/>
                 <field name="op_pct"/>
                 <field name="sin_clasificar"/>
@@ -160,6 +166,7 @@
                             <field name="ociosidad_total"/>
                             <field name="variacion_volumen_total"/>
                             <field name="variacion_gasto_total"/>
+                            <field name="variacion_eficiencia_total"/>
                             <field name="sin_clasificar"/>
                         </group>
                         <group string="Gasto de operación">
@@ -193,6 +200,11 @@
                                     <field name="absorbido" optional="show"/>
                                     <field name="variacion_volumen" optional="show"/>
                                     <field name="variacion_gasto" optional="show"/>
+                                    <field name="horas_capturadas" optional="show"/>
+                                    <field name="eficiencia_pct" optional="show"/>
+                                    <field name="variacion_eficiencia" optional="show"/>
+                                    <field name="ot_terminadas" optional="hide"/>
+                                    <field name="ot_teoricas" optional="hide"/>
                                     <field name="capacidad_superada"/>
                                     <field name="publicada"/>
                                 </list>

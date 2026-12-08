@@ -263,6 +263,26 @@ apuntes y a las órdenes. Tejido y Tintorería ya no cargan energía: va dentro
 del metro acabado. Cambiar quién paga una cuenta es editar sus filas, sin
 código.
 
+## Hora máquina con horas estándar y variación de eficiencia (1.20.0)
+
+Decisión de Jose (2026-12-08) para enero de 2027, cuando casi todos los
+centros de trabajo estén en uso: cada proceso con máquina cobra por hora
+máquina, y el producto absorbe las **horas estándar** de su ficha, no el
+tiempo de reloj. Un centro se pasa así, sin código:
+
+1. «Cómo absorbe el gasto» = «Por horas estándar de lo producido».
+2. «Tipos de operación que produce» = los de sus órdenes de fabricación.
+3. Horas por unidad de cada artículo en el centro (Costeo → Horas por
+   producto; salen de la operación de la receta o de la ficha).
+4. «Publicar tarifa a Odoo»: al cerrar el período, la tarifa $/h queda en
+   «Costo por hora» de sus centros de trabajo.
+
+El tiempo capturado en las órdenes de trabajo se compara contra el estándar
+en la tarifa del período: **horas capturadas**, **eficiencia %** (estándar ÷
+capturadas) y **variación de eficiencia** ((capturadas − estándar) × tarifa).
+«Cerradas con tiempo teórico» cuenta las órdenes con duración igual a la
+esperada: no traen tiempo medido.
+
 ## Capacidad normal y variaciones del mes (1.19.0)
 
 Costeo por absorción a **capacidad normal** (IAS 2 ¶13): el producto lleva

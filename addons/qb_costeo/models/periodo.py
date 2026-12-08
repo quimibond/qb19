@@ -165,6 +165,11 @@ class QbPeriodo(models.Model):
              'mantenimiento mayor). Va al resultado del mes. Volumen + gasto '
              '= gasto real del mes − lo absorbido: así el mes cuadra con el '
              'mayor aunque la tarifa sea la normal.')
+    variacion_eficiencia_total = fields.Float(
+        string='Variación de eficiencia', readonly=True, digits=(16, 2),
+        help='1.20.0: Σ (horas capturadas − horas estándar) × tarifa de los '
+             'centros por horas estándar. Informativa: el producto carga el '
+             'estándar y el mes ya cuadra con volumen + gasto.')
     ventana_hasta = fields.Date(
         string='Promedios hasta', readonly=True,
         help='1.19.0: último día de la ventana de los promedios (gasto fijo, '
@@ -458,7 +463,7 @@ class QbPeriodo(models.Model):
         # 3. Tarifas.
         self.tarifa_ids.unlink()
         Tarifa = self.env['qb.tarifa']
-        tot_fijo = tot_var = tot_ocio = tot_vol = tot_gasto = 0.0
+        tot_fijo = tot_var = tot_ocio = tot_vol = tot_gasto = tot_efic = 0.0
         tarifa_fija_de = {}
         for c in directos:
             d = datos[c.id]
@@ -491,7 +496,20 @@ class QbPeriodo(models.Model):
             var_volumen = pool_fijo - absorbido if hn else 0.0
             var_gasto = pool_fijo_mes - pool_fijo
             ociosidad = max(var_volumen, 0.0)
+            # 1.20.0: con horas estándar, el tiempo capturado en las órdenes
+            # de trabajo no cambia el costo del producto: se compara contra
+            # el estándar y la diferencia es la variación de eficiencia.
+            capt = n_ot = n_teo = 0
+            var_efic = 0.0
+            if c.absorcion == 'estandar':
+                capt, n_ot, n_teo = c.horas_capturadas(
+                    self.date_from, self.date_to)
+                if capt and hr:
+                    var_efic = (capt - hr) * (tarifa_fija + tarifa_var)
+            tot_efic += var_efic
             Tarifa.create({
+                'horas_capturadas': capt, 'ot_terminadas': n_ot,
+                'ot_teoricas': n_teo, 'variacion_eficiencia': var_efic,
                 'periodo_id': self.id, 'centro_id': c.id,
                 'pool_fijo': pool_fijo, 'pool_variable': d['variable'],
                 'nomina_llave': d['nomina'],
@@ -541,6 +559,7 @@ class QbPeriodo(models.Model):
             'ociosidad_total': tot_ocio,
             'variacion_volumen_total': tot_vol,
             'variacion_gasto_total': tot_gasto,
+            'variacion_eficiencia_total': tot_efic,
             'ventana_hasta': fin - relativedelta(days=1),
             'sin_clasificar': self._gasto_sin_clasificar(
                 self.date_from, self.date_to),
@@ -946,6 +965,38 @@ class QbTarifa(models.Model):
     variacion_gasto = fields.Float(
         string='Variación de gasto', digits=(16, 2),
         help='1.19.0: gasto fijo real del mes − gasto fijo promedio.')
+
+    horas_capturadas = fields.Float(
+        string='Horas capturadas', digits=(16, 2),
+        help='1.20.0: centros por horas estándar: el tiempo de las órdenes '
+             'de trabajo terminadas en sus máquinas en el mes. No entra al '
+             'costo del producto; se compara contra las horas estándar.')
+    ot_terminadas = fields.Integer(
+        string='Órdenes de trabajo',
+        help='1.20.0: órdenes de trabajo terminadas en el mes en las '
+             'máquinas del centro.')
+    ot_teoricas = fields.Integer(
+        string='Cerradas con tiempo teórico',
+        help='1.20.0: órdenes de trabajo cuya duración es igual a la '
+             'esperada: se cerraron sin tiempo medido. Mientras sean la '
+             'mayoría, la eficiencia del centro no dice nada.')
+    eficiencia_pct = fields.Float(
+        string='Eficiencia %', compute='_compute_eficiencia', digits=(6, 1),
+        help='1.20.0: horas estándar de lo producido ÷ horas capturadas. '
+             'Arriba de 100: produjo más rápido que el estándar.')
+    variacion_eficiencia = fields.Float(
+        string='Variación de eficiencia', digits=(16, 2),
+        help='1.20.0: (horas capturadas − horas estándar) × tarifa. '
+             'Positiva: las máquinas tardaron más que el estándar y ese '
+             'tiempo costó esto. Es informativa: el producto carga el '
+             'estándar.')
+
+    @api.depends('horas_capturadas', 'horas_reales')
+    def _compute_eficiencia(self):
+        for rec in self:
+            rec.eficiencia_pct = (100.0 * rec.horas_reales
+                                  / rec.horas_capturadas
+                                  if rec.horas_capturadas else 0.0)
 
     @api.depends('tarifa_fija', 'tarifa_variable')
     def _compute_tarifa(self):
