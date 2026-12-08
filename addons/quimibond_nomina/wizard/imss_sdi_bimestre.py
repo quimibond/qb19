@@ -133,6 +133,18 @@ class ImssSdiBimestre(models.Model):
                 dia += timedelta(days=1)
         return len(dias)
 
+    @api.model
+    def _un_recibo_por_periodo(self, recibos):
+        """Un recibo por periodo y estructura: el más reciente. En las pilotos hay
+        recibos repetidos del mismo periodo en dos lotes (Quincena 18 Toluca) y
+        sumarlos duplicaba variables y premios."""
+        ultimo = {}
+        for r in recibos:
+            clave = (r.date_from, r.date_to, r.struct_id.id)
+            if clave not in ultimo or r.id > ultimo[clave].id:
+                ultimo[clave] = r
+        return self.env['hr.payslip'].browse(sorted(x.id for x in ultimo.values()))
+
     # --- cálculo -----------------------------------------------------
     def action_calcular(self):
         self.ensure_one()
@@ -166,7 +178,8 @@ class ImssSdiBimestre(models.Model):
             candidatos = self.env['hr.payslip'].search([
                 ('employee_id', '=', emp.id), ('state', '!=', 'cancel'),
                 ('date_from', '<=', fin), ('date_to', '>=', inicio)])
-            recibos = candidatos.filtered(lambda r: calc.recibo_en_bimestre(r.date_from, r.date_to, inicio, fin))
+            recibos = self._un_recibo_por_periodo(candidatos.filtered(
+                lambda r: calc.recibo_en_bimestre(r.date_from, r.date_to, inicio, fin)))
             totales = {}
             for linea in recibos.mapped('line_ids'):
                 codigo = (linea.code or '').upper()
