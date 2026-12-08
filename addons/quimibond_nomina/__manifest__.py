@@ -60,6 +60,11 @@ resuelve y que hacen falta para timbrar la nómina de Quimibond:
   Toluca y quincenal CDMX). Desde 1.41.0, también la **Lista de
   incidencias** por lote (días, ausencias aprobadas y entradas del recibo),
   para la quincenal, que no tiene lista de checador.
+* **Revisión de contratos** (1.42.0). Lista los contratos que no cumplen con
+  la ley o los parámetros vigentes a una fecha (salario mínimo, SDI, jornada
+  máxima, datos para timbrar) para que RH abra cada uno y lo corrija. No
+  cambia nada sola; una ley nueva es una revisión más en
+  ``models/revision_contratos.py``.
     """,
     'author': 'Quimibond',
     'website': 'https://www.quimibond.com',
@@ -89,6 +94,7 @@ resuelve y que hacen falta para timbrar la nómina de Quimibond:
         'report/reporte_nomina.xml',
         'views/reporte_nomina_views.xml',
         'views/dispersion_bbva_views.xml',
+        'views/revision_contratos_views.xml',
     ],
     'post_init_hook': 'post_init_hook',
     'installable': True,

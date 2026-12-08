@@ -26,3 +26,7 @@ access_qb_nomina_turno_manager,qb.nomina.turno manager,model_qb_nomina_turno,hr_
 access_qb_nomina_turno_dia_user,qb.nomina.turno.dia user,model_qb_nomina_turno_dia,hr_payroll.group_hr_payroll_user,1,1,1,1
 access_qb_nomina_turno_hr,qb.nomina.turno hr,model_qb_nomina_turno,hr.group_hr_user,1,0,0,0
 access_qb_nomina_turno_dia_hr,qb.nomina.turno.dia hr,model_qb_nomina_turno_dia,hr.group_hr_user,1,0,0,0
+access_qb_nomina_revision_contratos_user,qb.nomina.revision.contratos user,model_qb_nomina_revision_contratos,hr_payroll.group_hr_payroll_user,1,1,1,1
+access_qb_nomina_revision_contratos_linea_user,qb.nomina.revision.contratos.linea user,model_qb_nomina_revision_contratos_linea,hr_payroll.group_hr_payroll_user,1,1,1,1
+access_qb_nomina_revision_tipo_user,qb.nomina.revision.tipo user,model_qb_nomina_revision_tipo,hr_payroll.group_hr_payroll_user,1,0,0,0
+access_qb_nomina_revision_tipo_manager,qb.nomina.revision.tipo manager,model_qb_nomina_revision_tipo,hr_payroll.group_hr_payroll_manager,1,1,1,1

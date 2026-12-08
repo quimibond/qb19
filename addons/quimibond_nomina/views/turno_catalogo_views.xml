@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
 
-    <!-- ================= Catálogo de turnos (1.42.0) ================= -->
+    <!-- ================= Catálogo de turnos (1.43.0) ================= -->
     <record id="view_qb_nomina_turno_list" model="ir.ui.view">
         <field name="name">qb.nomina.turno.list</field>
         <field name="model">qb.nomina.turno</field>

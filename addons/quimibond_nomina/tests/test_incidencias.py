@@ -769,7 +769,7 @@ class TestIncidenciasPasarARecibos(TransactionCase):
 
 
 class TestCatalogoTurnos(TransactionCase):
-    """Los turnos se editan en la base (1.42.0) y la lista los usa."""
+    """Los turnos se editan en la base (1.43.0) y la lista los usa."""
 
     def tearDown(self):
         calc.usar_turnos(**calc.TURNOS_FABRICA)

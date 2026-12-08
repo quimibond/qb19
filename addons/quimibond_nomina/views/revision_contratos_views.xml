@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_qb_nomina_revision_contratos_form" model="ir.ui.view">
+        <field name="name">qb.nomina.revision.contratos.form</field>
+        <field name="model">qb.nomina.revision.contratos</field>
+        <field name="arch" type="xml">
+            <form>
+                <field name="state" invisible="1"/>
+                <p invisible="state != 'nuevo'">Revisa los contratos vigentes contra la ley y los parámetros de
+                   nómina de la fecha que indique (salario mínimo, SDI, jornada máxima, datos para timbrar). No
+                   cambia ningún contrato: lista lo que no cumple para que lo revise y, si procede, cree una
+                   versión nueva del contrato con la fecha del cambio. Para preparar un cambio de ley, cargue antes
+                   el parámetro nuevo con su fecha y revise a esa fecha.</p>
+                <group>
+                    <group>
+                        <field name="fecha"/>
+                        <field name="revision_ids" widget="many2many_tags" placeholder="Todas"
+                               options="{'no_create': True}"/>
+                        <field name="company_id" groups="base.group_multi_company"/>
+                    </group>
+                    <group invisible="state != 'revisado'">
+                        <field name="minimo"/>
+                        <field name="jornada_max"/>
+                    </group>
+                </group>
+                <div class="alert alert-info" role="status" invisible="state != 'revisado'">
+                    <field name="resumen" nolabel="1" readonly="1"/>
+                </div>
+                <field name="linea_ids" invisible="state != 'revisado'" readonly="1">
+                    <list create="0" delete="0" decoration-danger="gravedad == 'error'"
+                          decoration-warning="gravedad == 'aviso'">
+                        <field name="referencia"/>
+                        <field name="employee_id"/>
+                        <field name="revision"/>
+                        <field name="detalle"/>
+                        <field name="actual"/>
+                        <field name="esperado"/>
+                        <field name="gravedad" optional="hide"/>
+                        <field name="version_id" optional="hide"/>
+                        <field name="codigo" column_invisible="1"/>
+                        <button name="action_abrir_empleado" type="object" string="Abrir contrato"
+                                icon="fa-external-link"/>
+                    </list>
+                </field>
+                <footer>
+                    <button name="action_revisar" type="object" string="Revisar" class="btn-primary"
+                            invisible="state != 'nuevo'"/>
+                    <button name="action_revisar" type="object" string="Volver a revisar" class="btn-secondary"
+                            invisible="state != 'revisado'"/>
+                    <button string="Cerrar" class="btn-secondary" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_qb_nomina_revision_contratos" model="ir.actions.act_window">
+        <field name="name">Revisión de contratos</field>
+        <field name="res_model">qb.nomina.revision.contratos</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+
+    <menuitem id="menu_qb_nomina_revision_contratos" name="Revisión de contratos" parent="menu_qb_nomina_reportes"
+              action="action_qb_nomina_revision_contratos" sequence="50"/>
+
+    <function model="qb.nomina.revision.tipo" name="qb_nomina_sincronizar_revisiones"/>
+</odoo>

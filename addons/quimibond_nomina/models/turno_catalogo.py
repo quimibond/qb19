@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Catálogo de turnos editable (1.42.0).
+"""Catálogo de turnos editable (1.43.0).
 
 Hasta 1.41 los turnos vivían en el código (``incidencias_calculo.TURNOS``) y
 cambiar un horario pedía una versión nueva. Jose, 8-dic-2026: el turno 7 de

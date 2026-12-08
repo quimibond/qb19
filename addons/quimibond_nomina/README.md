@@ -1542,7 +1542,31 @@ días en el periodo y estado; las que están por aprobar salen marcadas «no
 suma»). El PDF muestra solo las columnas que tienen algo. Los retardos salen
 del checador y solo están en la lista semanal.
 
-### 39. «Cómo checa»: solo entrada y no checa (1.42.0, con qb_checador 1.10.0)
+### 39. Revisión de contratos contra la ley (1.42.0)
+
+Nómina → Reportes NOI → **Revisión de contratos**. Se escoge una fecha (y, si
+se quiere, qué revisiones correr) y la pantalla lista cada contrato que no
+cumple, con lo que tiene, lo que debería tener y un botón **Abrir contrato**.
+**No cambia ningún contrato**: RH revisa y, si procede, crea una versión nueva
+del contrato con la fecha del cambio.
+
+Revisiones de hoy (`models/revision_contratos.py`):
+
+| Revisión | Contra qué |
+|---|---|
+| Salario debajo del mínimo | `l10n_mx_minimum_wage` vigente a la fecha; proporcional si la tasa de tiempo es menor a 1 |
+| SDI menor al que corresponde | salario diario (o el mínimo) × factor de integración del año de servicio |
+| Jornada arriba del máximo legal | horas por semana del horario contra `quimibond_nomina.jornada_max_semanal` (48 por omisión) |
+| Contrato vencido | fin de contrato anterior a la fecha |
+| Datos para timbrar | tipo de contrato con clave SAT, régimen, jornada, registro patronal, NSS, CURP, RFC, referencia |
+
+Para un cambio de ley: primero se carga el parámetro nuevo con su fecha
+(Nómina → Configuración → Parámetros de reglas, p. ej. el salario mínimo 2027
+desde el 1-ene) o se cambia el parámetro del sistema (jornada máxima), y luego
+se revisa a esa fecha. Si la ley trae algo que no se revisa hoy, se agrega una
+función con `@revision(...)` en ese archivo y aparece sola en la pantalla.
+
+### 40. «Cómo checa»: solo entrada y no checa (1.43.0, con qb_checador 1.10.0)
 
 Jose, 8-dic-2026: los vendedores de Ciruelos solo checan entrada y hay quien no
 checa nunca (Verónica Luna). La ficha del empleado trae **Cómo checa** (de
@@ -1553,7 +1577,7 @@ extra; con **No checa** se paga su horario, sin faltas, retardos ni extra por
 checador (las faltas van como ausencias). Hoy esas personas son quincenales
 (C-), que no entran a la lista semanal; la regla queda lista para quien sí.
 
-### 40. Turnos editables (1.42.0)
+### 41. Turnos editables (1.43.0)
 
 Jose, 8-dic-2026: el turno 7 de Ciruelos estaba mal (09:00 a 16:00; es de 08:00
 a 18:30, lunes a viernes) y quiere editar los turnos él. Nuevo catálogo
@@ -1569,7 +1593,7 @@ asignar sin versión nueva. La lista carga el catálogo antes de calcular
 (`incidencias_calculo.usar_turnos`); el cambio cuenta desde la siguiente vez
 que se genere.
 
-### 41. Lista de incidencias quincenal en el mismo menú (1.43.0)
+### 42. Lista de incidencias quincenal en el mismo menú (1.43.0)
 
 Jose (8-dic-2026) quiere la quincenal igual que la semanal, no solo un reporte.
 La lista (`qb.nomina.incidencias`) trae el campo **Nómina**: Semanal, Quincenal
