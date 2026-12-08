@@ -50,8 +50,7 @@ class HrEmployee(models.Model):
             return 8.0
         if not cal.flexible_hours:
             del_dia = cal.attendance_ids.filtered(
-                lambda a: not a.display_type and a.dayofweek == str(dia.weekday())
-                and (not a.date_from or a.date_from <= dia) and (not a.date_to or a.date_to >= dia))
+                lambda a: not a.display_type and a.dayofweek == str(dia.weekday()))
             if del_dia:
                 return max(del_dia.mapped('hour_to')) - min(del_dia.mapped('hour_from'))
         return cal.hours_per_day or 8.0
