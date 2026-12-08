@@ -1,0 +1,213 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Bajas de personal y negociaciones de salida (models/baja.py, 1.51.0). -->
+    <record id="view_qb_nomina_baja_list" model="ir.ui.view">
+        <field name="name">qb.nomina.baja.list</field>
+        <field name="model">qb.nomina.baja</field>
+        <field name="arch" type="xml">
+            <list decoration-muted="state in ('pagado', 'cancelado')" decoration-info="state == 'negociacion'">
+                <field name="fecha_baja"/>
+                <field name="employee_id"/>
+                <field name="referencia" optional="show"/>
+                <field name="causa"/>
+                <field name="anios_servicio" optional="hide"/>
+                <field name="irr_neto" optional="show"/>
+                <field name="legal_neto" optional="show"/>
+                <field name="neto_negociado" optional="show"/>
+                <field name="escenario_recibo" optional="hide"/>
+                <field name="payslip_id" optional="hide"/>
+                <field name="fecha_limite_idse" optional="show"/>
+                <field name="aviso_idse" optional="show"/>
+                <field name="state" widget="badge" decoration-info="state == 'negociacion'"
+                       decoration-success="state in ('acordado', 'pagado')"/>
+                <field name="currency_id" column_invisible="1"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_qb_nomina_baja_form" model="ir.ui.view">
+        <field name="name">qb.nomina.baja.form</field>
+        <field name="model">qb.nomina.baja</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_calcular" type="object" string="Calcular" class="btn-primary"
+                            invisible="state in ('pagado', 'cancelado')"/>
+                    <button name="action_negociacion" type="object" string="En negociación"
+                            invisible="state != 'borrador'"/>
+                    <button name="action_acordado" type="object" string="Acordado"
+                            invisible="state not in ('borrador', 'negociacion')"/>
+                    <button name="action_imprimir_convenio" type="object" string="Convenio"
+                            invisible="not payslip_id"/>
+                    <button name="action_aplicar_baja_contrato" type="object" string="Capturar baja en el contrato"
+                            invisible="baja_en_contrato or state == 'cancelado'"
+                            confirm="Se pone la fecha de baja como fin del contrato del trabajador. ¿Continuar?"/>
+                    <button name="action_pagado" type="object" string="Marcar pagado"
+                            invisible="state != 'acordado'"/>
+                    <button name="action_cancelar" type="object" string="Cancelar"
+                            invisible="state in ('pagado', 'cancelado')"/>
+                    <button name="action_borrador" type="object" string="Volver a borrador"
+                            invisible="state != 'cancelado'"/>
+                    <field name="state" widget="statusbar" statusbar_visible="borrador,negociacion,acordado,pagado"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_ver_recibo" type="object" class="oe_stat_button" icon="fa-file-text-o"
+                                invisible="not payslip_id">
+                            <div class="o_stat_info">
+                                <span class="o_stat_text">Recibo</span>
+                                <field name="payslip_state" readonly="1"/>
+                            </div>
+                        </button>
+                    </div>
+                    <div class="oe_title">
+                        <h1><field name="name" readonly="1"/></h1>
+                    </div>
+                    <group>
+                        <group string="Baja">
+                            <field name="employee_id" readonly="state in ('pagado', 'cancelado')"/>
+                            <field name="version_id" readonly="state in ('pagado', 'cancelado')"/>
+                            <field name="referencia"/>
+                            <field name="puesto"/>
+                            <field name="fecha_alta"/>
+                            <field name="fecha_baja"/>
+                            <field name="causa"/>
+                            <field name="anios_servicio"/>
+                            <field name="anios_completos" invisible="1"/>
+                        </group>
+                        <group string="Contrato">
+                            <field name="periodicidad"/>
+                            <field name="salario_diario"/>
+                            <field name="sdi_imss"/>
+                            <field name="pct_premios"/>
+                            <field name="dias_aguinaldo"/>
+                            <field name="tasa_prima_vacacional"/>
+                            <field name="salario_minimo"/>
+                            <field name="currency_id" invisible="1"/>
+                        </group>
+                    </group>
+                    <group string="Resultado" invisible="not calculado">
+                        <group string="Irrenunciable (finiquito)">
+                            <field name="irr_percepciones" string="Percepciones"/>
+                            <field name="irr_deducciones" string="Deducciones"/>
+                            <field name="irr_neto" string="Neto"/>
+                        </group>
+                        <group string="Legal completo">
+                            <field name="legal_percepciones" string="Percepciones"/>
+                            <field name="legal_deducciones" string="Deducciones"/>
+                            <field name="legal_neto" string="Neto"/>
+                        </group>
+                        <group string="Negociado" invisible="not neto_negociado">
+                            <field name="neg_percepciones" string="Percepciones"/>
+                            <field name="neg_deducciones" string="Deducciones"/>
+                            <field name="neg_neto" string="Neto"/>
+                            <field name="neg_pago_adicional"/>
+                            <field name="neg_pct_legal"/>
+                        </group>
+                    </group>
+                    <group>
+                        <group string="Negociación">
+                            <field name="neto_negociado"/>
+                            <field name="escenario_recibo"/>
+                            <field name="payslip_id"/>
+                            <field name="calculado"/>
+                        </group>
+                        <group string="Pendientes">
+                            <field name="fecha_limite_idse"/>
+                            <field name="aviso_idse"/>
+                            <field name="baja_en_contrato"/>
+                            <field name="convenio_ratificado"/>
+                            <field name="fecha_pago"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Días y bases" name="bases">
+                            <group>
+                                <group string="Finiquito">
+                                    <field name="ultimo_recibo_id"/>
+                                    <field name="dias_sueldo"/>
+                                    <field name="vac_proporcionales"/>
+                                    <field name="vac_anteriores"/>
+                                    <field name="vac_tomadas"/>
+                                    <field name="dias_vacaciones"/>
+                                    <field name="prima_pagada_dias"/>
+                                    <field name="dias_prima"/>
+                                    <field name="dias_aguinaldo_prop"/>
+                                    <field name="prima_antiguedad"/>
+                                    <field name="fondo_acumulado"/>
+                                </group>
+                                <group string="Indemnización legal">
+                                    <field name="base_indemnizacion"/>
+                                    <field name="salario_integrado"/>
+                                    <field name="base_diaria_indemnizacion"/>
+                                    <field name="incluir_20_dias"/>
+                                    <field name="indem_tres_meses"/>
+                                    <field name="indem_20_dias"/>
+                                    <field name="indem_legal"/>
+                                </group>
+                            </group>
+                            <group string="Descuentos">
+                                <field name="prestamo_ids" widget="many2many_tags"/>
+                                <field name="saldo_prestamos"/>
+                                <field name="otros_descuentos"/>
+                            </group>
+                        </page>
+                        <page string="Desglose" name="desglose" invisible="not calculado">
+                            <field name="linea_ids">
+                                <list>
+                                    <field name="escenario"/>
+                                    <field name="tipo"/>
+                                    <field name="codigo" optional="hide"/>
+                                    <field name="concepto"/>
+                                    <field name="importe"/>
+                                    <field name="currency_id" column_invisible="1"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Motivo" name="motivo">
+                            <field name="motivo" placeholder="Por qué sale, qué se platicó, quién autorizó…"/>
+                        </page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_qb_nomina_baja_search" model="ir.ui.view">
+        <field name="name">qb.nomina.baja.search</field>
+        <field name="model">qb.nomina.baja</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="employee_id"/>
+                <filter name="abiertas" string="Abiertas" domain="[('state', 'in', ('borrador', 'negociacion', 'acordado'))]"/>
+                <filter name="pagadas" string="Pagadas" domain="[('state', '=', 'pagado')]"/>
+                <separator/>
+                <filter name="sin_idse" string="Sin aviso al IMSS" domain="[('aviso_idse', '=', False), ('state', '!=', 'cancelado')]"/>
+                <group>
+                    <filter name="por_causa" string="Causa" context="{'group_by': 'causa'}"/>
+                    <filter name="por_estado" string="Estado" context="{'group_by': 'state'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_qb_nomina_baja" model="ir.actions.act_window">
+        <field name="name">Bajas y finiquitos</field>
+        <field name="res_model">qb.nomina.baja</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'search_default_abiertas': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Registre una baja de personal</p>
+            <p>Capture trabajador, fecha y causa. «Calcular» arma el recibo de finiquito en borrador y le muestra
+               tres escenarios: el finiquito irrenunciable, lo legal completo y, si captura el neto acordado, lo
+               negociado. Nada se valida ni se timbra desde aquí.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_qb_nomina_baja" name="Bajas y finiquitos"
+              parent="menu_qb_nomina_incidencias" action="action_qb_nomina_baja" sequence="70"/>
+
+    <!-- La estructura de finiquito queda lista (entradas y reglas que faltan) en cada actualización. -->
+    <function model="hr.payslip" name="qb_nomina_asegurar_estructura_finiquito"/>
+</odoo>

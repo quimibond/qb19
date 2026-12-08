@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Convenio de la baja (1.51.0): renuncia voluntaria con recibo de finiquito, o convenio de
+         terminación por mutuo consentimiento (arts. 33 y 53 fracc. I LFT) para ratificar ante el
+         Centro de Conciliación. El desglose es el del escenario con que quedó el recibo. Es un
+         borrador para que RH o el abogado lo revisen antes de firmarlo. -->
+    <record id="action_report_qb_nomina_baja_convenio" model="ir.actions.report">
+        <field name="name">Convenio de baja</field>
+        <field name="model">qb.nomina.baja</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">quimibond_nomina.report_qb_nomina_baja_convenio</field>
+        <field name="report_file">quimibond_nomina.report_qb_nomina_baja_convenio</field>
+        <field name="print_report_name">'Convenio - %s' % object.employee_id.name</field>
+        <field name="paperformat_id" ref="paperformat_qb_nomina_vertical"/>
+    </record>
+
+    <template id="report_qb_nomina_baja_convenio">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="o">
+                <t t-set="percepciones" t-value="o._convenio_lineas()[0]"/>
+                <t t-set="deducciones" t-value="o._convenio_lineas()[1]"/>
+                <t t-set="neto" t-value="o._convenio_neto()"/>
+                <t t-set="empresa" t-value="o.company_id"/>
+                <div class="page" style="font-size: 11pt;">
+                    <h4 class="text-center" t-out="o._convenio_titulo()"/>
+                    <t t-if="o.causa == 'renuncia'">
+                        <p class="text-end"><t t-out="empresa.city or ''"/>, a <t t-out="o._fecha_txt(o.fecha_baja)"/></p>
+                        <p><strong t-out="empresa.name"/><br/>Presente.</p>
+                        <p>Por medio de la presente, yo, <strong t-out="o.employee_id.name"/>, renuncio de manera
+                           voluntaria e irrevocable al puesto de <t t-out="o.puesto or ''"/> que desempeñé desde el
+                           <t t-out="o._fecha_txt(o.fecha_alta)"/>, con efectos al <t t-out="o._fecha_txt(o.fecha_baja)"/>.</p>
+                        <p>Recibo en este acto la cantidad neta de <strong>$ <t t-out="'{:,.2f}'.format(neto)"/></strong>
+                           (<t t-out="o._importe_con_letra(neto)"/>) por concepto de finiquito, con el desglose
+                           siguiente:</p>
+                    </t>
+                    <t t-else="">
+                        <p>Convenio que celebran, por una parte, <strong t-out="empresa.name"/> (en adelante «la
+                           empresa») y, por la otra, <strong t-out="o.employee_id.name"/> (en adelante «el
+                           trabajador»), al tenor de las declaraciones y cláusulas siguientes:</p>
+                        <p><strong>DECLARACIONES</strong></p>
+                        <p>I. El trabajador prestó sus servicios a la empresa desde el <t t-out="o._fecha_txt(o.fecha_alta)"/>
+                           con el puesto de <t t-out="o.puesto or ''"/> y un salario diario de
+                           $ <t t-out="'{:,.2f}'.format(o.salario_diario)"/>.</p>
+                        <p>II. Es voluntad de las partes dar por terminada la relación de trabajo por mutuo
+                           consentimiento, en términos de los artículos 33 y 53 fracción I de la Ley Federal del
+                           Trabajo, con efectos al <t t-out="o._fecha_txt(o.fecha_baja)"/>.</p>
+                        <p><strong>CLÁUSULAS</strong></p>
+                        <p>PRIMERA. Las partes dan por terminada la relación de trabajo por mutuo consentimiento
+                           con efectos al <t t-out="o._fecha_txt(o.fecha_baja)"/>.</p>
+                        <p>SEGUNDA. La empresa paga al trabajador la cantidad neta de
+                           <strong>$ <t t-out="'{:,.2f}'.format(neto)"/></strong>
+                           (<t t-out="o._importe_con_letra(neto)"/>), que incluye todas las prestaciones
+                           devengadas y cualquier otra cantidad a que tuviera derecho, con el desglose
+                           siguiente:</p>
+                    </t>
+                    <table class="table table-sm" style="width: 80%; margin: auto;">
+                        <thead>
+                            <tr><th>Concepto</th><th class="text-end">Importe</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr t-foreach="percepciones" t-as="l">
+                                <td t-out="l.concepto"/>
+                                <td class="text-end" t-out="'{:,.2f}'.format(l.importe)"/>
+                            </tr>
+                            <tr><td><strong>Total de percepciones</strong></td>
+                                <td class="text-end"><strong t-out="'{:,.2f}'.format(sum(percepciones.mapped('importe')))"/></td></tr>
+                            <tr t-foreach="deducciones" t-as="l">
+                                <td>Menos: <t t-out="l.concepto"/></td>
+                                <td class="text-end" t-out="'{:,.2f}'.format(l.importe)"/>
+                            </tr>
+                            <tr><td><strong>Neto a recibir</strong></td>
+                                <td class="text-end"><strong t-out="'{:,.2f}'.format(neto)"/></td></tr>
+                        </tbody>
+                    </table>
+                    <t t-if="o.causa != 'renuncia'">
+                        <p class="mt-3">TERCERA. El trabajador manifiesta que durante la relación de trabajo recibió
+                           el pago de todos sus salarios, vacaciones, prima vacacional, aguinaldo, tiempo extra,
+                           días de descanso y festivos, y que no sufrió riesgo de trabajo; por lo que no se reserva
+                           acción ni derecho alguno que ejercitar en contra de la empresa.</p>
+                        <p>CUARTA. Las partes acuerdan presentar este convenio para su ratificación ante el Centro
+                           de Conciliación competente, en términos del artículo 33 de la Ley Federal del Trabajo.</p>
+                    </t>
+                    <t t-else="">
+                        <p class="mt-3">Manifiesto que durante la relación de trabajo recibí el pago de todos mis
+                           salarios y prestaciones, que no sufrí riesgo de trabajo y que no me reservo acción ni
+                           derecho alguno que ejercitar en contra de la empresa.</p>
+                    </t>
+                    <div class="row" style="margin-top: 70px;">
+                        <div class="col-6 text-center" t-if="o.causa != 'renuncia'">
+                            ______________________________<br/>
+                            <t t-out="empresa.name"/><br/>La empresa
+                        </div>
+                        <div t-attf-class="col-6 text-center #{'offset-3' if o.causa == 'renuncia' else ''}">
+                            ______________________________<br/>
+                            <t t-out="o.employee_id.name"/><br/>El trabajador
+                        </div>
+                    </div>
+                </div>
+            </t>
+        </t>
+    </template>
+</odoo>

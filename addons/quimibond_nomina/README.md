@@ -1321,6 +1321,7 @@ lectura o valores en memoria del CFDI de cada recibo.
 | Tipo de entrada `FESTIVO`, campo `he_fijas` en `qb.nomina.cuadrilla` y concepto NOI «FESTIVO TRABAJADO» (1.26.0) | al instalar; la entrada se liga a `MX_REGULAR` en cada actualización | registros propios del módulo (`noupdate`) |
 | Campos `en_semanal`, `en_quincenal`, `en_cdmx` en `qb.nomina.concepto.noi`, conceptos P021 OTRAS PERCEPCIONES, P014 DESPENSA (quincenales) y D008 (CDMX) y, en una base con el catálogo cargado, xmlid de P015 PREMIOS DE ASISTENCIA y P026, nóminas de P015/P017/D006/vales y clave P028 del festivo (1.29.0) | al actualizar a 1.29.0 | sólo en conceptos que siguen en las tres nóminas y el festivo sin clave; lo que RH haya cambiado se respeta |
 | Fila de `hr.salary.rule`, `l10n.mx.concept`, `res.company`, `res.partner`; `hr.payslip` fuera de «Pasar a recibos» | nunca | — |
+| Estructura «Finiquito y liquidación» (`MX_SEPARATION`): entrada `FIN_FONDO`, reglas `PA`, `PP`, `FAP`, `FAE`, `FA_EMPRESA` (copias de «Paga regular») y `FONDO_FIN` (1.51.0, `qb_nomina_asegurar_estructura_finiquito`) | al instalar/actualizar y antes de calcular una baja | solo crea lo que falta; no cambia reglas existentes. Modelos `qb.nomina.baja` y `qb.nomina.baja.linea` nacen vacíos |
 
 Las reglas `H_SENC`, `ISR`, `SUBSIDY` (2026-09-29), `FONACOT` (2026-10-02 y
 1.16.0), `INFONAVIT` (1.12.0 y 1.16.0), `SUBSIDY_CURRENT_MONTH` y `PVAC_TAX`
@@ -1786,3 +1787,43 @@ estructura (el más reciente): en las pilotos la Quincena 18 Toluca está en dos
 variables y premios (con eso Flores Vázquez Q-4 queda en 536.26 como RH). La Revisión de contratos
 usa el factor sin redondear (los avisos de 1 a 5 centavos eran del redondeo a 4 decimales) y topa el
 SDI esperado a 25 UMA.
+
+### 49. Bajas y finiquitos (1.51.0)
+
+Pedido de Jose (8-dic-2026): un lugar en Nómina para las bajas de personal y las negociaciones
+de salida que calcule todo solo. **Nómina → Incidencias → Bajas y finiquitos**
+(`qb.nomina.baja`, `models/baja.py`; cálculo puro en `models/baja_calculo.py`, pruebas en
+`tests_puros/nomina/test_baja_calculo.py` con el finiquito de Oscar González de RH).
+
+* **La baja** lleva trabajador, contrato, fecha de baja y causa (renuncia, mutuo
+  consentimiento, despido sin causa, despido justificado, fin de contrato, fallecimiento).
+  Propone, editables: días de sueldo pendientes (del día siguiente al último recibo normal;
+  en la quincenal 15.2083 − días no trabajados, como NOI), vacaciones del año de servicio en
+  curso (días LFT × días desde el aniversario ÷ 365) menos las tomadas (ausencias `LEAVE120`
+  aprobadas desde el aniversario), prima sobre los días completos (la de las tomadas no se ha
+  pagado), aguinaldo proporcional con los días del grupo, prima de antigüedad (12 días por año
+  topados a 2 salarios mínimos; en renuncia y mutuo acuerdo solo con 15 años), indemnización
+  legal (despido sin causa: 90 días + 20 por año proporcionales, apagable) a salario integrado
+  con premios o al SDI del IMSS, fondo de ahorro acumulado (FAP + FAE de los recibos normales
+  del año; lo de NOI hay que corregirlo a mano) y préstamos internos con saldo.
+* **«Calcular»** crea (o reusa) el recibo de la estructura «Finiquito y liquidación» en
+  **borrador** y lo calcula tres veces: irrenunciable, legal completo y, si se capturó el
+  **neto acordado**, negociado (busca por secante el importe de `FIN_INDEM` que da ese neto,
+  con el ISR de separación de la regla `ISR_SEP`). Guarda percepciones, deducciones y neto de
+  cada escenario, el desglose por concepto y el % del negociado contra lo legal; el recibo queda
+  con el escenario elegido. Si el neto acordado es menor que el irrenunciable, avisa y no
+  calcula. **Nunca valida ni timbra.**
+* **Estructura de finiquito.** Al instalar/actualizar (y antes de calcular) se agregan a la
+  estructura 11 solo las piezas que faltan: entrada `FIN_FONDO`, copias de `PA`, `PP`, `FAP`,
+  `FAE` y `FA_EMPRESA` de «Paga regular» (premios y fondo sobre el sueldo pendiente, como el
+  finiquito de NOI) y la regla `FONDO_FIN` (copia de `FAP` con fórmula nueva: `FIN_FONDO` + FAP
+  + FAE del recibo, exenta). No cambia ninguna regla que ya exista. Las reglas 480/481 pagan la
+  prima al 25 %; con otra tasa (planta, 41 %) la baja ajusta los días de `FIN_PVAC`.
+* **Convenio** (PDF): renuncia voluntaria con recibo de finiquito, o convenio de terminación
+  por mutuo consentimiento (arts. 33 y 53-I LFT) para ratificar ante el Centro de Conciliación,
+  con el desglose del escenario del recibo. Es un borrador para revisión.
+* **Pendientes**: fecha límite del aviso de baja al IMSS (5 días hábiles, LSS art. 15),
+  «Capturar baja en el contrato» (fin del contrato = fecha de baja, de ahí la toman IMSS,
+  Infonavit y SUA/IDSE, y deja una actividad para el IDSE), convenio ratificado y «Marcar
+  pagado» (solo con el recibo ya validado: abona a los préstamos lo que descontó el finiquito
+  y se cierran solos).
