@@ -1,0 +1,830 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- 3.34.0: metraje por rollo y empalmes por cliente y artículo (DAT P-I01-07 y P-I01-08, tablas de Calidad). -->
+    <data noupdate="1">
+        <record id="metraje_001" model="mrp.rollo.metraje">
+            <field name="cliente">QUIMIBOND</field>
+            <field name="codigo">TJU953221BL152</field>
+            <field name="codigo_cliente">TJ090Q21JBL170</field>
+            <field name="metros_texto">500 ± 100</field>
+            <field name="mts_entre_empalmes">15</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_002" model="mrp.rollo.metraje">
+            <field name="cliente">QUIMIBOND</field>
+            <field name="codigo">TJU953221NG152</field>
+            <field name="codigo_cliente">TJ090Q21JNG170</field>
+            <field name="metros_texto">500 ± 100</field>
+            <field name="mts_entre_empalmes">15</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_003" model="mrp.rollo.metraje">
+            <field name="cliente">QUIMIBOND</field>
+            <field name="codigo">WM4032BL152</field>
+            <field name="codigo_cliente">WB038Q47JBL172</field>
+            <field name="metros_texto">500 ± 100</field>
+            <field name="mts_entre_empalmes">15</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_004" model="mrp.rollo.metraje">
+            <field name="cliente">QUIMIBOND</field>
+            <field name="codigo">WM4032NG152</field>
+            <field name="codigo_cliente">WB038Q47JNG172</field>
+            <field name="metros_texto">500 ± 100</field>
+            <field name="mts_entre_empalmes">15</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_005" model="mrp.rollo.metraje">
+            <field name="cliente">QUIMIBOND</field>
+            <field name="codigo">WM4032NG152</field>
+            <field name="codigo_cliente">WB038B46JNG166 (Hilo Preteñido)</field>
+            <field name="metros_texto">500 ± 100</field>
+            <field name="mts_entre_empalmes">15</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_006" model="mrp.rollo.metraje">
+            <field name="cliente">QUIMIBOND</field>
+            <field name="codigo">WM4032NT160</field>
+            <field name="codigo_cliente">WB038Q47JNT172</field>
+            <field name="metros_texto">500 ± 100</field>
+            <field name="mts_entre_empalmes">15</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_007" model="mrp.rollo.metraje">
+            <field name="cliente">QUIMIBOND</field>
+            <field name="codigo">WM4032OW152</field>
+            <field name="codigo_cliente">WB038Q47JOW172</field>
+            <field name="metros_texto">500 ± 100</field>
+            <field name="mts_entre_empalmes">15</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_008" model="mrp.rollo.metraje">
+            <field name="cliente">QUIMIBOND</field>
+            <field name="codigo">WP4032COLOR152</field>
+            <field name="codigo_cliente">WB045Q47JCOLOR172</field>
+            <field name="metros_texto">1200 ± 150</field>
+            <field name="mts_entre_empalmes">15</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_009" model="mrp.rollo.metraje">
+            <field name="cliente">QUIMIBOND</field>
+            <field name="codigo">WP4032BL152</field>
+            <field name="codigo_cliente">WB045Q47JBL172</field>
+            <field name="metros_texto">1200 ± 150</field>
+            <field name="mts_entre_empalmes">15</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_010" model="mrp.rollo.metraje">
+            <field name="cliente">QUIMIBOND</field>
+            <field name="codigo">WP4032NG152</field>
+            <field name="codigo_cliente">WB045Q47JNG172</field>
+            <field name="metros_texto">1200 ± 150</field>
+            <field name="mts_entre_empalmes">15</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_011" model="mrp.rollo.metraje">
+            <field name="cliente">QUIMIBOND</field>
+            <field name="codigo">WP4032RO152</field>
+            <field name="codigo_cliente">WB045Q47JNG172</field>
+            <field name="metros_texto">1200 ± 150</field>
+            <field name="mts_entre_empalmes">15</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_012" model="mrp.rollo.metraje">
+            <field name="cliente">QUIMIBOND</field>
+            <field name="codigo">WP4032HU152</field>
+            <field name="codigo_cliente">WB045Q47JNG172</field>
+            <field name="metros_texto">1200 ± 150</field>
+            <field name="mts_entre_empalmes">15</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_013" model="mrp.rollo.metraje">
+            <field name="cliente">QUIMIBOND</field>
+            <field name="codigo">WR4032BL152</field>
+            <field name="codigo_cliente">WB054Q66JBL172</field>
+            <field name="metros_texto">1200 ± 150</field>
+            <field name="mts_entre_empalmes">15</field>
+            <field name="max_empalmes">12</field>
+        </record>
+        <record id="metraje_014" model="mrp.rollo.metraje">
+            <field name="cliente">QUIMIBOND</field>
+            <field name="codigo">WR4032NG152</field>
+            <field name="codigo_cliente">WB054Q66JNG172</field>
+            <field name="metros_texto">1200 ± 150</field>
+            <field name="mts_entre_empalmes">15</field>
+            <field name="max_empalmes">12</field>
+        </record>
+        <record id="metraje_015" model="mrp.rollo.metraje">
+            <field name="cliente">QUIMIBOND</field>
+            <field name="codigo">WNS403266BL152</field>
+            <field name="codigo_cliente">WN055Q66JBL172</field>
+            <field name="metros_texto">1200 ± 150</field>
+            <field name="mts_entre_empalmes">15</field>
+            <field name="max_empalmes">12</field>
+        </record>
+        <record id="metraje_016" model="mrp.rollo.metraje">
+            <field name="cliente">QUIMIBOND</field>
+            <field name="codigo">WNS403266NG152</field>
+            <field name="codigo_cliente">WN055Q66JNG172</field>
+            <field name="metros_texto">1200 ± 150</field>
+            <field name="mts_entre_empalmes">15</field>
+            <field name="max_empalmes">12</field>
+        </record>
+        <record id="metraje_017" model="mrp.rollo.metraje">
+            <field name="cliente">QUIMIBOND</field>
+            <field name="codigo">WP4032NG152</field>
+            <field name="codigo_cliente">WB045B46JNG166 (Hilo Preteñido)</field>
+            <field name="metros_texto">1200 ± 150</field>
+            <field name="mts_entre_empalmes">15</field>
+            <field name="max_empalmes">12</field>
+        </record>
+        <record id="metraje_018" model="mrp.rollo.metraje">
+            <field name="cliente">QUIMIBOND</field>
+            <field name="codigo">WR4032NG152</field>
+            <field name="codigo_cliente">WB054B46JNG170 (Hilo Preteñido)</field>
+            <field name="metros_texto">1200 ± 150</field>
+            <field name="mts_entre_empalmes">15</field>
+            <field name="max_empalmes">12</field>
+        </record>
+        <record id="metraje_019" model="mrp.rollo.metraje">
+            <field name="cliente">QUIMIBOND</field>
+            <field name="codigo">ZN4032BL152</field>
+            <field name="codigo_cliente">WD038Q46JBL166</field>
+            <field name="metros_texto">1200 ± 150</field>
+            <field name="mts_entre_empalmes">15</field>
+            <field name="max_empalmes">12</field>
+        </record>
+        <record id="metraje_020" model="mrp.rollo.metraje">
+            <field name="cliente">QUIMIBOND</field>
+            <field name="codigo">ZN4032NG152</field>
+            <field name="codigo_cliente">WD038Q46JNG166</field>
+            <field name="metros_texto">1200 ± 150</field>
+            <field name="mts_entre_empalmes">15</field>
+            <field name="max_empalmes">12</field>
+        </record>
+        <record id="metraje_021" model="mrp.rollo.metraje">
+            <field name="cliente">QUIMIBOND</field>
+            <field name="codigo">ZN4032COLOR152</field>
+            <field name="codigo_cliente">WD038Q46COLOR166</field>
+            <field name="metros_texto">1200 ± 150</field>
+            <field name="mts_entre_empalmes">15</field>
+            <field name="max_empalmes">12</field>
+        </record>
+        <record id="metraje_022" model="mrp.rollo.metraje">
+            <field name="cliente">QUIMIBOND</field>
+            <field name="codigo">ZN4032NG152</field>
+            <field name="codigo_cliente">WD038B46JNG166 (Hilo Preteñido)</field>
+            <field name="metros_texto">1200 ± 150</field>
+            <field name="mts_entre_empalmes">15</field>
+            <field name="max_empalmes">12</field>
+        </record>
+        <record id="metraje_023" model="mrp.rollo.metraje">
+            <field name="cliente">QUIMIBOND</field>
+            <field name="codigo">ZN4032BL152J</field>
+            <field name="codigo_cliente">WJ038Q22JBL174</field>
+            <field name="metros_texto">1000 +/- 150</field>
+            <field name="mts_entre_empalmes">15</field>
+            <field name="max_empalmes">12</field>
+        </record>
+        <record id="metraje_024" model="mrp.rollo.metraje">
+            <field name="cliente">QUIMIBOND</field>
+            <field name="codigo">ZN4032NG152J</field>
+            <field name="codigo_cliente">WJ038Q22JNG174</field>
+            <field name="metros_texto">1000 +/- 150</field>
+            <field name="mts_entre_empalmes">15</field>
+            <field name="max_empalmes">12</field>
+        </record>
+        <record id="metraje_025" model="mrp.rollo.metraje">
+            <field name="cliente">QUIMIBOND</field>
+            <field name="codigo">ZN4032OW152J</field>
+            <field name="codigo_cliente">WJ038Q22JNT174</field>
+            <field name="metros_texto">1000 +/- 150</field>
+            <field name="mts_entre_empalmes">15</field>
+            <field name="max_empalmes">12</field>
+        </record>
+        <record id="metraje_026" model="mrp.rollo.metraje">
+            <field name="cliente">QUIMIBOND</field>
+            <field name="codigo">WPR403231BL152</field>
+            <field name="codigo_cliente">WP060Q31JBL170</field>
+            <field name="metros_texto">1000 +/- 150</field>
+            <field name="mts_entre_empalmes">15</field>
+            <field name="max_empalmes">12</field>
+        </record>
+        <record id="metraje_027" model="mrp.rollo.metraje">
+            <field name="cliente">QUIMIBOND</field>
+            <field name="codigo">WPR403231NG152</field>
+            <field name="codigo_cliente">WP060Q31JNG170</field>
+            <field name="metros_texto">1000 +/- 150</field>
+            <field name="mts_entre_empalmes">15</field>
+            <field name="max_empalmes">12</field>
+        </record>
+        <record id="metraje_028" model="mrp.rollo.metraje">
+            <field name="cliente">QUIMIBOND</field>
+            <field name="codigo">WPR403231NG152</field>
+            <field name="codigo_cliente">WP060B31JNG170 (Hilo Preteñido)</field>
+            <field name="metros_texto">800 ± 50</field>
+            <field name="mts_entre_empalmes">15</field>
+            <field name="max_empalmes">8</field>
+        </record>
+        <record id="metraje_029" model="mrp.rollo.metraje">
+            <field name="cliente">QUIMIBOND</field>
+            <field name="codigo">WTT403266BL152</field>
+            <field name="codigo_cliente">WT070Q66JBL172</field>
+            <field name="metros_texto">800 ± 50</field>
+            <field name="mts_entre_empalmes">15</field>
+            <field name="max_empalmes">8</field>
+        </record>
+        <record id="metraje_030" model="mrp.rollo.metraje">
+            <field name="cliente">QUIMIBOND</field>
+            <field name="codigo">WTT403266NG152</field>
+            <field name="codigo_cliente">WT070Q66JNG172</field>
+            <field name="metros_texto">800 ± 50</field>
+            <field name="mts_entre_empalmes">15</field>
+            <field name="max_empalmes">8</field>
+        </record>
+        <record id="metraje_031" model="mrp.rollo.metraje">
+            <field name="cliente">QUIMIBOND</field>
+            <field name="codigo">WTT403266NG152</field>
+            <field name="codigo_cliente">WT070B66JBL172 (Hilo Preteñido)</field>
+            <field name="metros_texto">800 ± 50</field>
+            <field name="mts_entre_empalmes">15</field>
+            <field name="max_empalmes">8</field>
+        </record>
+        <record id="metraje_032" model="mrp.rollo.metraje">
+            <field name="cliente">TQ-1 MEXICO</field>
+            <field name="codigo">WJ032Q22JNT155</field>
+            <field name="codigo_cliente">WJ032Q22JNT155</field>
+            <field name="metros_texto">500 ± 100</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_033" model="mrp.rollo.metraje">
+            <field name="cliente">TQ-1 MEXICO</field>
+            <field name="codigo">WJ032B22JNG155</field>
+            <field name="codigo_cliente">WJ032B22JNG155</field>
+            <field name="metros_texto">500 ± 100</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_034" model="mrp.rollo.metraje">
+            <field name="cliente">TQ-1 MEXICO</field>
+            <field name="codigo">WJ042Q22JNT160</field>
+            <field name="codigo_cliente">WJ042Q22JNT160</field>
+            <field name="metros_texto">500 ± 100</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_035" model="mrp.rollo.metraje">
+            <field name="cliente">TQ-1 MEXICO</field>
+            <field name="codigo">WJ042Q22JNN160</field>
+            <field name="codigo_cliente">WJ042Q22JNN160</field>
+            <field name="metros_texto">500 ± 100</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_036" model="mrp.rollo.metraje">
+            <field name="cliente">TQ-1 MEXICO</field>
+            <field name="codigo">WJ053Q22JNT150</field>
+            <field name="codigo_cliente">WJ053Q22JNT150</field>
+            <field name="metros_texto">500 ± 100</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_037" model="mrp.rollo.metraje">
+            <field name="cliente">TQ-1 MEXICO</field>
+            <field name="codigo">WJ060Q21JNT165</field>
+            <field name="codigo_cliente">WJ060Q21JNT165</field>
+            <field name="metros_texto">500 ± 100</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_038" model="mrp.rollo.metraje">
+            <field name="cliente">FIBRAS CONFORTABLES</field>
+            <field name="codigo">WJ115Q46JBL162</field>
+            <field name="codigo_cliente">IW115BL162</field>
+            <field name="metros_texto">105 ± 5</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">3</field>
+        </record>
+        <record id="metraje_039" model="mrp.rollo.metraje">
+            <field name="cliente">BELSUEÑO</field>
+            <field name="codigo">XJ16547COLOR165</field>
+            <field name="codigo_cliente">IXJ16547COLOR165</field>
+            <field name="metros_texto">90 ± 10</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">3</field>
+        </record>
+        <record id="metraje_040" model="mrp.rollo.metraje">
+            <field name="cliente">BELSUEÑO</field>
+            <field name="codigo">XK21066COLOR170</field>
+            <field name="codigo_cliente">IXK21066COLOR170</field>
+            <field name="metros_texto">75 ± 5</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">3</field>
+        </record>
+        <record id="metraje_041" model="mrp.rollo.metraje">
+            <field name="cliente">BELSUEÑO</field>
+            <field name="codigo">XT23046COLOR170</field>
+            <field name="codigo_cliente">IXT23046COLOR170</field>
+            <field name="metros_texto">50 ± 5</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">3</field>
+        </record>
+        <record id="metraje_042" model="mrp.rollo.metraje">
+            <field name="cliente">BLANCOS MILENIUM</field>
+            <field name="codigo">WN057Q66JBL205</field>
+            <field name="codigo_cliente">WN057Q66JBL205</field>
+            <field name="metros_texto">120 [-10/+0]</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">3</field>
+        </record>
+        <record id="metraje_043" model="mrp.rollo.metraje">
+            <field name="cliente">BLANCOS MILENIUM</field>
+            <field name="codigo">WN065Q66JBL205</field>
+            <field name="codigo_cliente">WN065Q66JBL205</field>
+            <field name="metros_texto">120 [-10/+0]</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">3</field>
+        </record>
+        <record id="metraje_044" model="mrp.rollo.metraje">
+            <field name="cliente">BLANCOS MILENIUM</field>
+            <field name="codigo">WN075Q66JBL205</field>
+            <field name="codigo_cliente">WN075Q66JBL205</field>
+            <field name="metros_texto">100 [-10/+10]</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">3</field>
+        </record>
+        <record id="metraje_045" model="mrp.rollo.metraje">
+            <field name="cliente">ENTEX</field>
+            <field name="codigo">WN075Q66JBL210</field>
+            <field name="codigo_cliente">WN075Q66JBL210</field>
+            <field name="metros_texto">120 [-10/+0]</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">3</field>
+        </record>
+        <record id="metraje_046" model="mrp.rollo.metraje">
+            <field name="cliente">CONTITECH MEXICANA</field>
+            <field name="codigo">WC090Q11JNT165</field>
+            <field name="codigo_cliente">WC090Q11JNT165</field>
+            <field name="metros_texto">800 ± 100</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">2</field>
+        </record>
+        <record id="metraje_047" model="mrp.rollo.metraje">
+            <field name="cliente">CONTITECH MEXICANA</field>
+            <field name="codigo">XJ140Q21JGO165</field>
+            <field name="codigo_cliente">X140GO165</field>
+            <field name="metros_texto">800 ± 100</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_048" model="mrp.rollo.metraje">
+            <field name="cliente">CONTITECH MEXICANA</field>
+            <field name="codigo">XJ140Q21JNT165</field>
+            <field name="codigo_cliente">X140NT165</field>
+            <field name="metros_texto">800 ± 50</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_049" model="mrp.rollo.metraje">
+            <field name="cliente">CONTITECH MEXICANA</field>
+            <field name="codigo">WN055Q66JNT172</field>
+            <field name="codigo_cliente">W55NT172</field>
+            <field name="metros_texto">1000 ± 100</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_050" model="mrp.rollo.metraje">
+            <field name="cliente">COPO TEXTILE</field>
+            <field name="codigo">WJ032Q22JNT160</field>
+            <field name="codigo_cliente">WJ032Q22JNT160</field>
+            <field name="metros_texto">1000 ± 100</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_051" model="mrp.rollo.metraje">
+            <field name="cliente">COPO TEXTILE</field>
+            <field name="codigo">WJ040Q22JNT195</field>
+            <field name="codigo_cliente">WJ040Q22JNT195</field>
+            <field name="metros_texto">1000 ± 100</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_052" model="mrp.rollo.metraje">
+            <field name="cliente">COPO TEXTILE, TQ-1, SALTILLO, SALTILLO(LEON)</field>
+            <field name="codigo">WJ053Q22JNT160</field>
+            <field name="codigo_cliente">WJ053Q22JNT160</field>
+            <field name="metros_texto">500 ± 100</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_053" model="mrp.rollo.metraje">
+            <field name="cliente">FXI CUAUTITLAN / SANTA TERESA</field>
+            <field name="codigo">WD038Q46JNT168</field>
+            <field name="codigo_cliente">WD3846NT168</field>
+            <field name="metros_texto">1000 ± 100</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_054" model="mrp.rollo.metraje">
+            <field name="cliente">FXI SANTA TERESA / FXI CD JUAREZ</field>
+            <field name="codigo">WD038Q46JNT159</field>
+            <field name="codigo_cliente">WD3846NT159M2</field>
+            <field name="metros_texto">1000 ± 100</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_055" model="mrp.rollo.metraje">
+            <field name="cliente">FXI SANTA TERESA / FXI CD JUAREZ</field>
+            <field name="codigo">WD040Q46JNT159</field>
+            <field name="codigo_cliente">WD4046NT159M2</field>
+            <field name="metros_texto">1000 ± 100</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_056" model="mrp.rollo.metraje">
+            <field name="cliente">FXI SANTA TERESA / FXI CD JUAREZ</field>
+            <field name="codigo">WD038Q46JNT163</field>
+            <field name="codigo_cliente">WD3846NT163M2</field>
+            <field name="metros_texto">1000 ± 100</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_057" model="mrp.rollo.metraje">
+            <field name="cliente">FXI SANTA TERESA / FXI CD JUAREZ</field>
+            <field name="codigo">WD038Q46JNG163</field>
+            <field name="codigo_cliente">WD038Q46JNG163</field>
+            <field name="metros_texto">1000 ± 100</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_058" model="mrp.rollo.metraje">
+            <field name="cliente">FXI SANTA TERESA / FXI CD JUAREZ</field>
+            <field name="codigo">WD038B46JNG163</field>
+            <field name="codigo_cliente">WD038B46JNG163</field>
+            <field name="metros_texto">1000 ± 100</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_059" model="mrp.rollo.metraje">
+            <field name="cliente">FXI SANTA TERESA</field>
+            <field name="codigo">WJ042Q22JNT160</field>
+            <field name="codigo_cliente">WJ042Q22JNT160M2</field>
+            <field name="metros_texto">500 ± 100</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_060" model="mrp.rollo.metraje">
+            <field name="cliente">FXI SANTA TERESA</field>
+            <field name="codigo">WJ042Q22JNT155</field>
+            <field name="codigo_cliente">WJ042Q22JNT155M2</field>
+            <field name="metros_texto">500 ± 100</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_061" model="mrp.rollo.metraje">
+            <field name="cliente">ORIGINALES MELY</field>
+            <field name="codigo">XJ150Q21JBL150</field>
+            <field name="codigo_cliente">IXJ15021BL150</field>
+            <field name="metros_texto">100 ± 5</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">3</field>
+        </record>
+        <record id="metraje_062" model="mrp.rollo.metraje">
+            <field name="cliente">ORIGINALES MELY</field>
+            <field name="codigo">XJ150Q21JCOLOR150</field>
+            <field name="codigo_cliente">IXJ15021COLOR150</field>
+            <field name="metros_texto">100 ± 5</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">3</field>
+        </record>
+        <record id="metraje_063" model="mrp.rollo.metraje">
+            <field name="cliente">ORIGINALES MELY</field>
+            <field name="codigo">XJ150Q21JNG150</field>
+            <field name="codigo_cliente">IXJ15021NG150</field>
+            <field name="metros_texto">100 ± 5</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">3</field>
+        </record>
+        <record id="metraje_064" model="mrp.rollo.metraje">
+            <field name="cliente">POLIURETANOS / COTTON DREAMS</field>
+            <field name="codigo">WJ070Q46JBL165</field>
+            <field name="codigo_cliente">WJ070Q46JBL165</field>
+            <field name="metros_texto">120 ± 5</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">3</field>
+        </record>
+        <record id="metraje_065" model="mrp.rollo.metraje">
+            <field name="cliente">POLIURETANOS / COTTON DREAMS</field>
+            <field name="codigo">WJ070Q66JBL205</field>
+            <field name="codigo_cliente">WJ070Q66JBL205</field>
+            <field name="metros_texto">120 ± 5</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">3</field>
+        </record>
+        <record id="metraje_066" model="mrp.rollo.metraje">
+            <field name="cliente">SEIREN VISCOTEC</field>
+            <field name="codigo">WD038Q46JNT175</field>
+            <field name="codigo_cliente">WD038Q46JNT175</field>
+            <field name="metros_texto">500 ± 100</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_067" model="mrp.rollo.metraje">
+            <field name="cliente">SEIREN VISCOTEC</field>
+            <field name="codigo">WJ042Q22JNT165</field>
+            <field name="codigo_cliente">WJ042Q22JNT165</field>
+            <field name="metros_texto">500 ± 100</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_068" model="mrp.rollo.metraje">
+            <field name="cliente">SEIREN VISCOTEC</field>
+            <field name="codigo">WJ060Q21JNT170</field>
+            <field name="codigo_cliente">WJ060Q21JNT170</field>
+            <field name="metros_texto">500 ± 100</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_069" model="mrp.rollo.metraje">
+            <field name="cliente">SEIREN VISCOTEC, TQ-1</field>
+            <field name="codigo">WJ042Q22JNN160</field>
+            <field name="codigo_cliente">WJ042Q22JNN160</field>
+            <field name="metros_texto">500 ± 50</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_070" model="mrp.rollo.metraje">
+            <field name="cliente">SEIREN VISCOTEC, TQ-1</field>
+            <field name="codigo">WJ042Q22JNT160</field>
+            <field name="codigo_cliente">WJ042Q22JNT160</field>
+            <field name="metros_texto">500 ± 50</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_071" model="mrp.rollo.metraje">
+            <field name="cliente">SEIREN VISCOTEC, FXI SANTA TERESA, TQ1</field>
+            <field name="codigo">WJ060Q21JNT165</field>
+            <field name="codigo_cliente">WJ060Q21JNT165</field>
+            <field name="metros_texto">500 ± 50</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_072" model="mrp.rollo.metraje">
+            <field name="cliente">SALTILLO (LEON) / SALTILLO(SALTILLO)</field>
+            <field name="codigo">WJ060Q21JNT160</field>
+            <field name="codigo_cliente">WJ060Q21JNT160M2</field>
+            <field name="metros_texto">500 ± 50</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_073" model="mrp.rollo.metraje">
+            <field name="cliente">LEAR</field>
+            <field name="codigo">WJ045Q22JNT160</field>
+            <field name="codigo_cliente">IWJ045Q22JNT160</field>
+            <field name="metros_texto">500 ± 100</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_074" model="mrp.rollo.metraje">
+            <field name="cliente">SHAWMUT TENNESSEE</field>
+            <field name="codigo">K20BL155</field>
+            <field name="codigo_cliente">IK20BL155</field>
+            <field name="metros_texto">2000 ± 100</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">1</field>
+        </record>
+        <record id="metraje_075" model="mrp.rollo.metraje">
+            <field name="cliente">SHAWMUT / SHAWMUT TENNESSEE</field>
+            <field name="codigo">WJ038Q22JNT160</field>
+            <field name="codigo_cliente">WJ038Q22JNT160</field>
+            <field name="metros_texto">500 ± 100</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_076" model="mrp.rollo.metraje">
+            <field name="cliente">SHAWMUT, CGT</field>
+            <field name="codigo">WJ038Q22JNT163</field>
+            <field name="codigo_cliente">WJ038Q22JNT163M2</field>
+            <field name="metros_texto">500 ± 100</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_077" model="mrp.rollo.metraje">
+            <field name="cliente">SHAWMUT SILAO / SHAWMUT TENNESSEE</field>
+            <field name="codigo">WJ042Q22JNT160</field>
+            <field name="codigo_cliente">WJ042Q22JNT160</field>
+            <field name="metros_texto">500 ± 100</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_078" model="mrp.rollo.metraje">
+            <field name="cliente">SHAWMUT SILAO / SHAWMUT TENNESSEE</field>
+            <field name="codigo">WJ042Q22JNT155</field>
+            <field name="codigo_cliente">WJ042Q22JNT155</field>
+            <field name="metros_texto">500 ± 100</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_079" model="mrp.rollo.metraje">
+            <field name="cliente">SHAWMUT SILAO / SHAWMUT TENNESSEE</field>
+            <field name="codigo">WJ045Q22JNT155</field>
+            <field name="codigo_cliente">WJ045Q22JNT155</field>
+            <field name="metros_texto">500 ± 100</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_080" model="mrp.rollo.metraje">
+            <field name="cliente">SHAWMUT SILAO / SHAWMUT TENNESSEE</field>
+            <field name="codigo">WJ045Q22JNT160</field>
+            <field name="codigo_cliente">WJ045Q22JNT160</field>
+            <field name="metros_texto">500 ± 100</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_081" model="mrp.rollo.metraje">
+            <field name="cliente">SHAWMUT, CGT</field>
+            <field name="codigo">WJ053Q22JNT142</field>
+            <field name="codigo_cliente">WJ053Q22JNT142</field>
+            <field name="metros_texto">500 ± 100</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_082" model="mrp.rollo.metraje">
+            <field name="cliente">SHAWMUT, CGT</field>
+            <field name="codigo">WJ053Q22JNT145</field>
+            <field name="codigo_cliente">WJ053Q22JNT145</field>
+            <field name="metros_texto">500 ± 100</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_083" model="mrp.rollo.metraje">
+            <field name="cliente">SHAWMUT, CGT</field>
+            <field name="codigo">WJ053Q22JNT148</field>
+            <field name="codigo_cliente">WJ053Q22JNT148</field>
+            <field name="metros_texto">500 ± 100</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_084" model="mrp.rollo.metraje">
+            <field name="cliente">SHAWMUT, CGT</field>
+            <field name="codigo">WJ053Q22JNT150</field>
+            <field name="codigo_cliente">WJ053Q22JNT150</field>
+            <field name="metros_texto">500 ± 100</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_085" model="mrp.rollo.metraje">
+            <field name="cliente">SHAWMUT SILAO / SHAWMUT TENNESSEE</field>
+            <field name="codigo">WJ053Q22JNT155</field>
+            <field name="codigo_cliente">WJ053Q22JNT155</field>
+            <field name="metros_texto">500 ± 100</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_086" model="mrp.rollo.metraje">
+            <field name="cliente">SHAWMUT SILAO / SHAWMUT TENNESSEE</field>
+            <field name="codigo">WJ053Q22JNT165</field>
+            <field name="codigo_cliente">WJ053Q22JNT165</field>
+            <field name="metros_texto">500 ± 100</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_087" model="mrp.rollo.metraje">
+            <field name="cliente">SHAWMUT SILAO / SHAWMUT TENNESSEE</field>
+            <field name="codigo">WJ060Q21JNT157</field>
+            <field name="codigo_cliente">WJ060Q21JNT157M2</field>
+            <field name="metros_texto">500 ± 100</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_088" model="mrp.rollo.metraje">
+            <field name="cliente">SHAWMUT, CGT</field>
+            <field name="codigo">WJ060Q21JNT160</field>
+            <field name="codigo_cliente">WJ060Q21JNT160M2</field>
+            <field name="metros_texto">500 ± 100</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_089" model="mrp.rollo.metraje">
+            <field name="cliente">SHAWMUT, CGT</field>
+            <field name="codigo">WJ060Q21JNT165</field>
+            <field name="codigo_cliente">WJ060Q21JNT165M2</field>
+            <field name="metros_texto">500 ± 100</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_090" model="mrp.rollo.metraje">
+            <field name="cliente">SHAWMUT, CGT</field>
+            <field name="codigo">WJ060Q21JNT168</field>
+            <field name="codigo_cliente">WJ060Q21JNT168M2</field>
+            <field name="metros_texto">500 ± 100</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_091" model="mrp.rollo.metraje">
+            <field name="cliente">SHAWMUT, CGT</field>
+            <field name="codigo">WJ060Q21JNT175</field>
+            <field name="codigo_cliente">WJ060Q21JNT175M2</field>
+            <field name="metros_texto">500 ± 100</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_092" model="mrp.rollo.metraje">
+            <field name="cliente">ZWISSTEX</field>
+            <field name="codigo">WJ050R46JNT152</field>
+            <field name="codigo_cliente">WJ050R46JNT152</field>
+            <field name="metros_texto">1000 ± 100</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_093" model="mrp.rollo.metraje">
+            <field name="cliente">ZWISSTEX</field>
+            <field name="codigo">WJ053Q22JNT170</field>
+            <field name="codigo_cliente">WJ053Q22JNT170</field>
+            <field name="metros_texto">500 ± 100</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_094" model="mrp.rollo.metraje">
+            <field name="cliente">MACLIN</field>
+            <field name="codigo">TJ085Q22JNT155</field>
+            <field name="codigo_cliente">ITJ085Q22JNT157</field>
+            <field name="metros_texto">350 ± 50</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_095" model="mrp.rollo.metraje">
+            <field name="cliente">PIELES SINTÉTICAS</field>
+            <field name="codigo">WJ070B66JNG155</field>
+            <field name="codigo_cliente">IWJ070B66JNG155</field>
+            <field name="metros_texto">450 ± 50</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_096" model="mrp.rollo.metraje">
+            <field name="cliente">PIELES SINTÉTICAS</field>
+            <field name="codigo">WC090Q11JNT162</field>
+            <field name="codigo_cliente">IWC090Q11JNT162</field>
+            <field name="metros_texto">200 ± 50</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_097" model="mrp.rollo.metraje">
+            <field name="cliente">PIELES SINTÉTICAS</field>
+            <field name="codigo">WN070B66JNG155</field>
+            <field name="codigo_cliente">IWN070B66JNG155</field>
+            <field name="metros_texto">450 ± 50</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_098" model="mrp.rollo.metraje">
+            <field name="cliente">PIELES SINTÉTICAS</field>
+            <field name="codigo">TJ080Q21JNT155</field>
+            <field name="codigo_cliente">ITJ080Q21JNT155</field>
+            <field name="metros_texto">450 ± 50</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_099" model="mrp.rollo.metraje">
+            <field name="cliente">PIELES SINTÉTICAS</field>
+            <field name="codigo">WK120Q46JAZ155</field>
+            <field name="codigo_cliente">IWK120Q46JAZ155</field>
+            <field name="metros_texto">350 ± 50</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_100" model="mrp.rollo.metraje">
+            <field name="cliente">PIELES SINTÉTICAS</field>
+            <field name="codigo">WK117Q46JBL155</field>
+            <field name="codigo_cliente">IWK117Q46JBL155</field>
+            <field name="metros_texto">350 ± 50</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_101" model="mrp.rollo.metraje">
+            <field name="cliente">PIELES SINTÉTICAS</field>
+            <field name="codigo">WN135Q21JNT154</field>
+            <field name="codigo_cliente">IWN135Q21JNT154</field>
+            <field name="metros_texto">250 ± 50</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">4</field>
+        </record>
+        <record id="metraje_102" model="mrp.rollo.metraje">
+            <field name="cliente">HARODITE</field>
+            <field name="codigo">A60BL155</field>
+            <field name="codigo_cliente">A60BL155 EXP</field>
+            <field name="metros_texto">1500</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">1</field>
+        </record>
+        <record id="metraje_103" model="mrp.rollo.metraje">
+            <field name="cliente">MW CANADA</field>
+            <field name="codigo">A40BL155</field>
+            <field name="codigo_cliente">IA40BL287</field>
+            <field name="metros_texto">1000</field>
+            <field name="mts_entre_empalmes">30</field>
+            <field name="max_empalmes">1</field>
+        </record>
+    </data>
+</odoo>

@@ -27,6 +27,28 @@ Diseño técnico v5.4 (§3.2, §8, §9, §10, §12, §13, §16). Entregas: **Ram
 - En las órdenes con Rama se oculta el lote único de la orden (los lotes son los de cada rollo).
 - Ajustes de Manufactura: alertas de metros y tamaño de las etiquetas de Rama y preliminar.
 
+## Ajustes de la prueba en piso con operadores (3.34.0, 2026-12-08)
+
+- **El rollo de Rama es solo registro.** Ya no se lee su etiqueta en Inspección, no se corta ni se junta, y la bitácora ya no
+  lleva «pendiente/inspeccionado»: el rollo de Inspección (`mrp.rollo.final`, lote `<baño>-F001`) es el definitivo y se
+  registra directo contra la orden. El baño ya no se bloquea por rollos de Rama sin inspeccionar ni por tramos; solo exige
+  al menos un rollo registrado en Inspección. Los campos viejos (`estado_inspeccion`, `rollo_final_insp_ids`, `mrp.rollo.tramo`)
+  se quedan para ver lo registrado antes.
+- **Metraje y empalmes por cliente** (`mrp.rollo.metraje`, Manufactura → Configuración → «Metraje por cliente»; 103 renglones de
+  las tablas P-I01-07 y P-I01-08 cargados con `noupdate`). El cliente se pone en la orden (`cliente_metraje_id`, pestaña Rollos): se
+  llena solo si el artículo tiene un solo cliente; con varios, la estación lo pregunta y lo deja en la orden. El artículo se busca
+  por su código sin la «I» de kg. Los metros del rollo se validan contra el rango de la tabla (`500 ± 100`, `120 [-10/+0]`) y los
+  empalmes contra el máximo; fuera de la tabla avisa y pide «Sí, registrar fuera de la tabla» con motivo (queda en el rollo y en
+  el chatter). Renglones sin rango (`1000`, `1500` sin tolerancia) solo muestran la referencia; sin renglón no se valida.
+- **Merma del baño**: ya no se compara rollo contra rollo con Rama. Se compara el total de kg pesados en Rama contra el total
+  registrado en Inspección (rollos, tramos y desperdicio). La estación lo muestra y, al cerrar, si pasa del límite de Ajustes
+  (3 %) deja una nota en el chatter; nunca bloquea. El baño cierra al terminar INSPECCION.
+- **QUITAR TRAMO se retira** y **JUNTAR TRAMOS pasa a ETIQUETAR TRAMOS** (`rollo.tramos.etiquetar.wizard`, misma clave de acceso
+  `juntar_tramos`): el botón siempre está junto a INSPECCIONAR, pregunta si el tramo es de FE, Segunda o Desperdicio, y se usa las
+  veces que haga falta. Cada tramo de FE o Segunda toma el siguiente número de rollo final y sus metros los captura el operador
+  (alerta contra los teóricos de la ficha). El Desperdicio se etiqueta DESPERDICIO TEJIDO y sus kg se suman al mismo lote mensual
+  del desperdicio de Rama (`<baño>-<mm-aaaa>`), no a un lote por tramo (revierte esa parte de 3.33.0).
+
 ## 3.24.2 (2026-11-25)
 
 - La casilla del exceso de peso se llama «Sí, registrar con el exceso»: tenía la misma etiqueta que la de «sin tramo» y Odoo.sh marcaba el aviso de etiquetas duplicadas.

@@ -148,6 +148,12 @@ class MrpRolloFinal(models.Model):
              'quede dentro de la tolerancia, para medir la diferencia entre básculas en reporte.')
     exceso_rama_pct = fields.Float('Exceso contra Rama (%)', digits=(12, 3), readonly=True, copy=False)
     exceso_rama_motivo = fields.Char('Motivo del exceso contra Rama', readonly=True, copy=False)
+    # 3.34.0: tablas de metraje y empalmes por cliente (P-I01-07 y P-I01-08).
+    metraje_id = fields.Many2one('mrp.rollo.metraje', 'Cliente (metraje)', readonly=True, copy=False,
+                                 help='Renglón de la tabla de metraje contra el que se validó el rollo.')
+    motivo_excepcion = fields.Char(
+        'Motivo de la excepción', readonly=True, copy=False,
+        help='3.34.0: el operador registró el rollo con metros o empalmes fuera de la tabla del cliente y explicó por qué.')
     reetiquetado = fields.Boolean(
         'Reetiquetado', compute='_compute_valores_registro', store=True,
         help='Empaque cambió la calidad que Inspección había puesto: hay que reimprimir la etiqueta final.')

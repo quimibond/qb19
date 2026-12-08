@@ -13,7 +13,7 @@ CLAVES_ACCESO = [
     ('rama_pesaje', 'Rama: registro y etiquetado de rollos', 'manufactura'),
     ('rama_desperdicio', 'Rama: registro y etiquetado de desperdicios', 'manufactura'),
     ('inspeccion', 'Inspección: registro y etiquetado de rollos', 'manufactura'),
-    ('juntar_tramos', 'Inspección: Juntar Tramos', 'manufactura'),
+    ('juntar_tramos', 'Inspección: Etiquetar Tramos', 'manufactura'),
     ('clasificacion', 'Empaque: Clasificar y etiquetar rollos (Clasificación)', 'manufactura'),
     ('calidad_rama', 'Calidad: Registro Rama', 'calidad'),
     ('calidad_revision', 'Calidad: Revisión tela acabada', 'calidad'),

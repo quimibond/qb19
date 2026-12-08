@@ -30,6 +30,7 @@ from odoo.exceptions import UserError
 from odoo.tools import float_compare, float_is_zero
 
 from .mrp_rollo_bitacora import CALIDADES_EN_METROS, CLASIFICACIONES
+from .mrp_rollo_final import PARAM_ALERTA_MERMA_PCT
 from .mrp_production import DESPERDICIO_RAMA
 
 PARAM_CIERRE_MINIMO_PCT = 'quimibond_rollos_bitacora.cierre_minimo_pct'
@@ -57,34 +58,49 @@ class MrpProductionInspeccion(models.Model):
                                       compute='_compute_resumen_rollos')
     rollos_rama_pct = fields.Float('Pesado en Rama contra lo planeado (%)', digits=(12, 1),
                                    compute='_compute_resumen_rollos')
-    rollos_pendientes_count = fields.Integer('Rollos de Rama por inspeccionar', compute='_compute_resumen_rollos')
     rollos_final_count = fields.Integer('No. de rollos finales', compute='_compute_resumen_rollos')
     rollos_final_kg = fields.Float('Kg de rollos finales', digits=(12, 2), compute='_compute_resumen_rollos')
     rollos_final_metros = fields.Float('Metros de rollos finales', digits=(12, 2), compute='_compute_resumen_rollos')
     rollos_merma_kg = fields.Float('Merma de Inspección (kg)', digits=(12, 2), compute='_compute_resumen_rollos',
-                                   help='Kg de Rama de los rollos ya inspeccionados menos los kg de sus rollos finales.')
+                                   help='3.34.0: kg pesados en Rama menos los kg registrados en Inspección (rollos finales, tramos '
+                                        'y desperdicio de tejido). Se compara el baño completo, no rollo contra rollo.')
     rollos_merma_pct = fields.Float('Merma de Inspección (%)', digits=(12, 1), compute='_compute_resumen_rollos')
     rollos_por_calidad = fields.Char('Kg por calidad', compute='_compute_resumen_rollos')
+    # 3.34.0: los tramos ya no se quitan a un rollo de Rama (se pesan y etiquetan al final con ETIQUETAR TRAMOS). El campo y
+    # el modelo se quedan para ver lo registrado antes.
     tramo_ids = fields.One2many('mrp.rollo.tramo', 'production_id', 'Tramos quitados', readonly=True)
-    tramos_pendientes_count = fields.Integer('Tramos sin juntar', compute='_compute_tramos_pendientes', store=True,
-                                             help='3.22.0: tramos quitados a los rollos que aún no se juntan en un rollo '
-                                                  'de FE o Segunda. El baño no cierra mientras haya alguno.')
     inspeccion_completa_sin_cerrar = fields.Boolean(
         'Rollos inspeccionados, sin cerrar', compute='_compute_inspeccion_completa_sin_cerrar', store=True,
-        help='Orden en kg abierta con todos sus rollos de Rama inspeccionados: el baño ya se puede cerrar. Sus rollos '
+        help='Orden en kg abierta con rollos finales registrados en Inspección: el baño ya se puede cerrar. Sus rollos '
              'finales no están en inventario hasta que se cierre.')
+    cliente_metraje_id = fields.Many2one(
+        'mrp.rollo.metraje', 'Cliente (metraje y empalmes)', compute='_compute_cliente_metraje', store=True,
+        readonly=False, domain="[('id', 'in', metraje_disponible_ids)]",
+        help='3.34.0: el renglón de las tablas P-I01-07 y P-I01-08 contra el que Inspección valida los metros y los '
+             'empalmes de cada rollo. Se llena solo si el artículo tiene un solo cliente; con varios, se elige aquí o en la '
+             'estación de Inspección. Sin renglón no se valida.')
+    metraje_disponible_ids = fields.Many2many('mrp.rollo.metraje', compute='_compute_metraje_disponible')
 
-    @api.depends('tramo_ids.rollo_final_id')
-    def _compute_tramos_pendientes(self):
+    @api.depends('product_id')
+    def _compute_metraje_disponible(self):
+        Metraje = self.env['mrp.rollo.metraje']
         for orden in self:
-            orden.tramos_pendientes_count = len(orden.tramo_ids.filtered(lambda t: not t.rollo_final_id))
+            orden.metraje_disponible_ids = Metraje._para_producto(orden.product_id)
 
-    @api.depends('state', 'rollo_bitacora_ids.estado_inspeccion', 'tramos_pendientes_count')
+    @api.depends('product_id')
+    def _compute_cliente_metraje(self):
+        Metraje = self.env['mrp.rollo.metraje']
+        for orden in self:
+            renglones = Metraje._para_producto(orden.product_id)
+            if orden.cliente_metraje_id and orden.cliente_metraje_id in renglones:
+                continue
+            orden.cliente_metraje_id = renglones if len(renglones) == 1 else False
+
+    @api.depends('state', 'rollo_bitacora_ids', 'rollo_final_kg_ids')
     def _compute_inspeccion_completa_sin_cerrar(self):
         for orden in self:
-            rollos = orden.rollo_bitacora_ids
-            orden.inspeccion_completa_sin_cerrar = bool(rollos) and orden.state not in ('done', 'cancel') \
-                and all(r.estado_inspeccion == 'inspeccionado' for r in rollos) and not orden.tramos_pendientes_count
+            orden.inspeccion_completa_sin_cerrar = bool(orden.rollo_bitacora_ids) and bool(orden.rollo_final_kg_ids) \
+                and orden.state not in ('done', 'cancel')
 
     def _insp_orden_metros(self):
         """La orden en metros abierta que consume el acabado en kg de esta orden (destino MTO de su terminado). 3.3.0:
@@ -95,12 +111,10 @@ class MrpProductionInspeccion(models.Model):
         return ordenes.filtered(lambda p: p.state not in ('done', 'cancel'))[:1]
 
     @api.depends('product_qty', 'rollo_bitacora_ids.kg_rama', 'rollo_bitacora_ids.metros_rama',
-                 'rollo_bitacora_ids.estado_inspeccion',
-                 'rollo_final_kg_ids.kg_neto', 'rollo_final_kg_ids.metros', 'rollo_final_kg_ids.clasificacion',
-                 'rollo_final_kg_ids.bitacora_ids', 'tramo_ids.kg_neto', 'tramo_ids.bitacora_id')
+                 'rollo_final_kg_ids.kg_neto', 'rollo_final_kg_ids.metros', 'rollo_final_kg_ids.clasificacion')
     def _compute_resumen_rollos(self):
-        """3.3.8: lo que la pestaña Rollos resume arriba. La merma se mide sobre los rollos de Rama ya inspeccionados y
-        los rollos finales que salen solo de ellos, para no contar un rollo cortado a la mitad."""
+        """3.3.8: lo que la pestaña Rollos resume arriba. 3.34.0: la merma compara el total de kg pesados en Rama contra el
+        total de kg registrados en Inspección (rollos finales, tramos y desperdicio), no rollo contra rollo."""
         etiquetas = dict(CLASIFICACIONES)
         for orden in self:
             rama = orden.rollo_bitacora_ids
@@ -109,17 +123,12 @@ class MrpProductionInspeccion(models.Model):
             orden.rollos_rama_kg = sum(rama.mapped('kg_rama'))
             orden.rollos_rama_metros = sum(rama.mapped('metros_rama'))
             orden.rollos_rama_pct = orden.rollos_rama_kg / orden.product_qty * 100.0 if orden.product_qty else 0.0
-            orden.rollos_pendientes_count = len(rama.filtered(lambda r: r.estado_inspeccion == 'pendiente'))
             orden.rollos_final_count = len(finales)
             orden.rollos_final_kg = sum(finales.mapped('kg_neto'))
             orden.rollos_final_metros = sum(finales.mapped('metros'))
-            inspeccionados = rama.filtered(lambda r: r.estado_inspeccion == 'inspeccionado')
-            cerrados = finales.filtered(lambda f: f.bitacora_ids and not (f.bitacora_ids - inspeccionados))
-            base = sum(inspeccionados.mapped('kg_rama'))
-            # 3.22.0: lo quitado como tramo a estos rollos salió de ellos y está en un rollo de tramos: no es merma.
-            tramos = orden.tramo_ids.filtered(lambda t: t.bitacora_id in inspeccionados)
-            orden.rollos_merma_kg = base - sum(cerrados.mapped('kg_neto')) - sum(tramos.mapped('kg_neto')) if base else 0.0
-            orden.rollos_merma_pct = orden.rollos_merma_kg / base * 100.0 if base else 0.0
+            base = orden.rollos_rama_kg
+            orden.rollos_merma_kg = base - orden.rollos_final_kg if (base and finales) else 0.0
+            orden.rollos_merma_pct = orden.rollos_merma_kg / base * 100.0 if (base and finales) else 0.0
             partes = []
             for clave, _etiqueta in CLASIFICACIONES:
                 del_tipo = finales.filtered(lambda f, c=clave: f.clasificacion == c)
@@ -165,6 +174,20 @@ class MrpProductionInspeccion(models.Model):
                  '%(pl).2f kg de crudo surtido (%(pct).1f %%); merma %(m).2f kg.',
                  r=en_rollos, d=desperdicio, p=pesado, pl=base, pct=pct, m=max(base - pesado, 0.0))
 
+    def _insp_aviso_merma(self):
+        """3.34.0 (pruebas en piso, 2026-12-08): merma del baño = kg pesados en Rama contra kg registrados en Inspección
+        (rollos, tramos y desperdicio). Solo avisa en el chatter al cerrar; nunca bloquea."""
+        self.ensure_one()
+        if not (self.rollos_rama_kg and self.rollo_final_kg_ids):
+            return False
+        limite = float(self.env['ir.config_parameter'].sudo().get_param(PARAM_ALERTA_MERMA_PCT, 3.0))
+        if self.rollos_merma_pct <= limite:
+            return False
+        return _('⚠ Merma de Inspección: Rama pesó %(r).2f kg y Inspección registró %(i).2f kg (rollos, tramos y '
+                 'desperdicio): %(m).2f kg de diferencia (%(p).1f %%), arriba del límite de %(l).1f %%. Revisa las '
+                 'básculas y los tramos.', r=self.rollos_rama_kg, i=self.rollos_final_kg, m=self.rollos_merma_kg,
+                 p=self.rollos_merma_pct, l=limite)
+
     def _insp_modo(self):
         """Cómo se registra el baño al cerrarlo (3.2.0):
 
@@ -205,6 +228,9 @@ class MrpProductionInspeccion(models.Model):
                 modo = 'empaque'
             orden._validar_rollos_inspeccionados()
             avisos[orden.id] = orden._insp_aviso_cierre(orden.product_qty)
+            merma = orden._insp_aviso_merma()
+            if merma:
+                orden.message_post(body=merma)
             modos[orden.id] = modo
             if modo == 'kg':
                 orden._insp_preparar_kg()

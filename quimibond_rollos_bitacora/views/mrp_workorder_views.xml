@@ -19,7 +19,6 @@
                 <!-- 3.14.0 (A3.4b): CLASIFICAR de Empaque en la operación CLASIFICACION de la orden
                      en metros, mientras la orden tiene rollos que le pasó un baño (Clasificación final en Empaque). -->
                 <field name="es_clasificacion" column_invisible="1"/>
-                <field name="tramos_pendientes" column_invisible="1"/>
                 <field name="empaque_pendiente" column_invisible="1"/>
                 <field name="clasificacion_disponible" column_invisible="1"/>
                 <!-- 3.20.1: laboratorio libera desde Calidad → Liberar para Empaque; aquí solo se ve que falta. -->
@@ -32,11 +31,11 @@
                 <button name="action_inspeccionar_rollo" type="object" string="INSPECCIONAR"
                         class="btn-primary" icon="fa-search"
                         invisible="not es_inspeccion or state not in ('ready', 'progress')"/>
-                <!-- 3.22.0: «QUITAR TRAMO» vive dentro de INSPECCIONAR (3.22.1); aquí solo se juntan al final los tramos
-                     de todos los rollos en un rollo de FE o Segunda, sin rollo de Rama. -->
-                <button name="action_juntar_tramos" type="object" string="JUNTAR TRAMOS"
-                        class="btn-secondary" icon="fa-compress"
-                        invisible="not es_inspeccion or not tramos_pendientes or state not in ('ready', 'progress')"/>
+                <!-- 3.34.0 (pruebas en piso, 2026-12-08): los tramos se registran al final de la orden; el botón siempre
+                     está junto a INSPECCIONAR y pregunta qué tramo se va a pesar (FE, Segunda o Desperdicio Tejido). -->
+                <button name="action_etiquetar_tramos" type="object" string="ETIQUETAR TRAMOS"
+                        class="btn-secondary" icon="fa-tags"
+                        invisible="not es_inspeccion or state not in ('ready', 'progress')"/>
             </xpath>
         </field>
     </record>

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Quimibond - Taras y Bitácora de Rollos (Tela Acabada)',
-    'version': '19.0.3.33.1',
+    'version': '19.0.3.34.0',
     'category': 'Manufacturing',
     'summary': 'Tabla de taras por producto y operación, bitácora de rollos y pesaje en Rama de la MO en kg',
     'description': """
@@ -63,6 +63,9 @@ Diseño técnico v5.4, §8, §9, §12.1 y §13.
   o Desperdicio, que se registra como DESPERDICIO TEJIDO) y su número de rollo; la tara es opcional («Lleva tara»).
 * 3.29.0: Empaque ya no pesa desperdicio en la Clasificación (se retira el botón PESAR DESPERDICIO y su ventana); lo ya pesado
   en órdenes anteriores se conserva y se sigue sumando al cerrar. La ficha (2.30.0) deja de poner SALDO TEJIDO D en la lista en metros.
+* 3.34.0 (pruebas en piso, 2026-12-08): el rollo de Rama es solo registro y el de Inspección se registra directo (sin leer la
+  etiqueta de Rama); metraje y empalmes por cliente (P-I01-07 y P-I01-08); merma por total de kg Rama contra Inspección;
+  ETIQUETAR TRAMOS sustituye a QUITAR y JUNTAR TRAMOS; el desperdicio de tramos va al lote mensual de Rama.
 * 3.30.0: los rollos clasificados entran todos a Toluca/Stock/Liberación (sin transferencias 10 → 14/15/16/17); el lote de cada
   rollo guarda su clasificación y las siglas de sus defectos. Interruptor en Ajustes para volver al flujo anterior.
 * 3.31.3: sin «Toluca/Stock» (base nueva del build) el aviso del Piso queda en INFO, no WARNING.
@@ -83,9 +86,11 @@ Diseño técnico v5.4, §8, §9, §12.1 y §13.
         'data/calidad.defecto.tela.csv',
         'data/ir_config_parameter.xml',
         'data/mrp_rollo_acceso_data.xml',
+        'data/mrp_rollo_metraje_data.xml',
         'views/calidad_defecto_tela_views.xml',
         'views/mrp_inspeccion_restriccion_views.xml',
         'views/mrp_tara_producto_views.xml',
+        'views/mrp_rollo_metraje_views.xml',
         'views/mrp_rollo_bitacora_views.xml',
         'views/mrp_rollo_final_views.xml',
         'views/mrp_production_views.xml',
@@ -95,12 +100,11 @@ Diseño técnico v5.4, §8, §9, §12.1 y §13.
         'views/stock_lot_views.xml',
         'views/hr_employee_views.xml',
         'wizard/rollo_pesaje_rama_wizard_views.xml',
-        'wizard/rollo_inspeccion_wizard_views.xml',
         'wizard/rollo_desperdicio_rama_wizard_views.xml',
         'wizard/rollo_inspeccion_estacion_wizard_views.xml',
         'wizard/rollo_empaque_clasificacion_wizard_views.xml',
         'wizard/rollo_liberacion_lab_wizard_views.xml',
-        'wizard/rollo_tramo_wizard_views.xml',
+        'wizard/rollo_tramos_etiquetar_wizard_views.xml',
         'report/report_etiqueta_rama.xml',
         'views/mrp_rollo_acceso_views.xml',
         'views/menus.xml',

@@ -2,6 +2,7 @@
 from . import calidad_defecto_tela
 from . import mrp_inspeccion_restriccion
 from . import mrp_tara_producto
+from . import mrp_rollo_metraje  # 3.34.0: metraje y empalmes por cliente (tablas P-I01-07 / P-I01-08)
 from . import mrp_rollo_bitacora
 from . import mrp_rollo_final  # 3.1.0: después de la bitácora (la extiende)
 from . import mrp_rollo_tramo  # 3.22.0: tramos quitados a los rollos (los junta un rollo final)
