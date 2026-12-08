@@ -721,11 +721,13 @@ class HrPayslip(models.Model):
                             ESTRUCTURA_FINIQUITO)
             return False
         Tipo = self.env['hr.payslip.input.type'].sudo().with_context(active_test=False)
-        fondo = Tipo.search([('code', '=', 'FIN_FONDO')], limit=1)
-        if not fondo:
-            mx = self.env.ref('base.mx', raise_if_not_found=False)
-            fondo = Tipo.create({'name': ENTRADAS['FIN_FONDO'], 'code': 'FIN_FONDO',
-                                 'country_id': mx.id if mx else False, 'struct_ids': [(4, fin.id)]})
+        mx = self.env.ref('base.mx', raise_if_not_found=False)
+        # FIN_FONDO es nueva; las demás FIN_* existen en producción pero pueden faltar en otra base
+        # (main no tenía FIN_PVAC): se crean para que la baja no se detenga.
+        for codigo, nombre in ENTRADAS.items():
+            if codigo.startswith('FIN_') and not Tipo.search([('code', '=', codigo)], limit=1):
+                Tipo.create({'name': nombre, 'code': codigo, 'country_id': mx.id if mx else False,
+                             'struct_ids': [(4, fin.id)]})
         for codigo in ('FIN_FONDO', 'DEDUCTION', 'PA', 'PP') + tuple(c for c in ENTRADAS if c.startswith('FIN_')):
             tipo = Tipo.search([('code', '=', codigo)], limit=1)
             if tipo and tipo.struct_ids and fin not in tipo.struct_ids:

@@ -1827,3 +1827,8 @@ de salida que calcule todo solo. **Nómina → Incidencias → Bajas y finiquito
   Infonavit y SUA/IDSE, y deja una actividad para el IDSE), convenio ratificado y «Marcar
   pagado» (solo con el recibo ya validado: abona a los préstamos lo que descontó el finiquito
   y se cierran solos).
+
+**1.51.1:** si a la base le falta alguna entrada `FIN_*` del finiquito (en `main` faltaba `FIN_PVAC`, que
+solo existía en producción), se crea al actualizar en lugar de detener la baja con «Faltan tipos de entrada».
+Prueba en main (recibo 5832, Oscar con baja 11-dic): sueldo, premios, vacaciones, aguinaldo y fondo de
+ahorro a 1–3 centavos del finiquito de RH.
