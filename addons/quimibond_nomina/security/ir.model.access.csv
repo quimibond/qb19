@@ -33,3 +33,6 @@ access_qb_nomina_revision_tipo_manager,qb.nomina.revision.tipo manager,model_qb_
 access_qb_nomina_prestamo_user,qb.nomina.prestamo user,model_qb_nomina_prestamo,hr_payroll.group_hr_payroll_user,1,1,1,0
 access_qb_nomina_prestamo_manager,qb.nomina.prestamo manager,model_qb_nomina_prestamo,hr_payroll.group_hr_payroll_manager,1,1,1,1
 access_qb_nomina_prestamo_abono_user,qb.nomina.prestamo.abono user,model_qb_nomina_prestamo_abono,hr_payroll.group_hr_payroll_user,1,1,1,1
+access_qb_nomina_baja_user,qb.nomina.baja user,model_qb_nomina_baja,hr_payroll.group_hr_payroll_user,1,1,1,0
+access_qb_nomina_baja_manager,qb.nomina.baja manager,model_qb_nomina_baja,hr_payroll.group_hr_payroll_manager,1,1,1,1
+access_qb_nomina_baja_linea_user,qb.nomina.baja.linea user,model_qb_nomina_baja_linea,hr_payroll.group_hr_payroll_user,1,1,1,1

@@ -17,3 +17,4 @@ from . import incapacidad
 from . import pension
 from . import prestamos
 from . import prima_vacacional
+from . import baja
