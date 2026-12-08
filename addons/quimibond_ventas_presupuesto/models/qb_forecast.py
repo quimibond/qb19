@@ -199,7 +199,7 @@ class QbForecastLine(models.Model):
         string="Propuesta (unidad del cliente)", digits='Product Unit', compute='_compute_qty_propuesta_cliente',
         help="La propuesta del release en la unidad del cliente de la línea.")
     propuesta_distinta = fields.Boolean(
-        string="Propuesta distinta", compute='_compute_qty_propuesta_cliente', store=True,
+        string="Propuesta distinta", compute='_compute_propuesta_distinta', store=True,
         help="La semana está ajustada por Ventas y el release propone otra cantidad.")
     mes_cubre = fields.Date(
         string="Mes que cubre", readonly=True, index=True,
@@ -237,6 +237,12 @@ class QbForecastLine(models.Model):
             if qty and line.uom_origen and line.product_id:
                 qty = line.product_id.qb_convertir(qty, 'venta', line.uom_origen) or 0.0
             line.qty_propuesta_cliente = qty
+
+    # 3.41.1: método propio. Compartido con ``qty_propuesta_cliente`` (no guardado, sin sudo) Odoo avisaba
+    # en cada arranque de worker («inconsistent 'compute_sudo'» e «inconsistent 'store'»).
+    @api.depends('qty_propuesta', 'qty_venta', 'ajustado')
+    def _compute_propuesta_distinta(self):
+        for line in self:
             line.propuesta_distinta = bool(line.ajustado and line.qty_propuesta
                                            and abs(line.qty_propuesta - line.qty_venta) > 1e-6)
 
@@ -683,9 +689,13 @@ class QbForecastLine(models.Model):
                   ('product_id', '!=', False), ('display_type', '=', False)]
         if partners:
             domain.append(('order_id.partner_id.commercial_partner_id', 'in', partners.ids))
+        # 3.41.1: la entrega abierta se filtra en SQL. Antes se buscaban todas las líneas confirmadas
+        # (23,183 en producción, 8-dic-2026) y se leían sus movimientos uno por uno: el cron diario
+        # cargaba cientos de miles de ``stock.move`` y Odoo.sh le cerraba la conexión («cursor already
+        # closed»). Con entrega abierta quedan ~180.
+        domain.append(('move_ids', 'any', [('state', 'not in', ('done', 'cancel'))]))
         sols = self.env['sale.order.line'].sudo().search(domain)
-        return sols.filtered(lambda s: s.product_uom_qty - s.qty_delivered > 1e-6 and any(
-            move.state not in ('done', 'cancel') for move in s.move_ids))
+        return sols.filtered(lambda s: s.product_uom_qty - s.qty_delivered > 1e-6)
 
     @staticmethod
     def _qb_sol_week(sol):
