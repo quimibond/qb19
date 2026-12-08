@@ -1554,7 +1554,7 @@ Revisiones de hoy (`models/revision_contratos.py`):
 
 | Revisión | Contra qué |
 |---|---|
-| Salario debajo del mínimo | `l10n_mx_minimum_wage` vigente a la fecha; proporcional si la tasa de tiempo es menor a 1 |
+| Salario debajo del mínimo | `l10n_mx_daily_min_wage` (Mexico: Daily Minimum Wage) vigente a la fecha; proporcional si la tasa de tiempo es menor a 1 |
 | SDI menor al que corresponde | salario diario (o el mínimo) × factor de integración del año de servicio |
 | Jornada arriba del máximo legal | horas por semana del horario contra `quimibond_nomina.jornada_max_semanal` (48 por omisión) |
 | Contrato vencido | fin de contrato anterior a la fecha |
@@ -1741,3 +1741,40 @@ En la ficha del empleado el campo se calcula del sueldo del empleado (no es
 relacionado) para que el sueldo cambie en pantalla al capturarlo. Un aumento
 sigue siendo una versión nueva del contrato.
 
+### 48. SDI del bimestre automático y con excedentes (1.50.0)
+
+Pregunta de Jose (8-dic-2026): cómo se actualiza el SDI cada bimestre y si se
+calcula solo. «SDI del bimestre» (sección 10) ya calculaba, pero había que
+abrirlo a mano, se perdía al cerrarlo y no cuadraba con la hoja de RH. Desde
+1.50.0:
+
+* **Se guarda y se calcula solo.** `qb.nomina.imss.sdi.bimestre` es un
+  registro con historial y actividades (Nómina → IMSS → SDI del bimestre). La
+  tarea «SDI del bimestre (calcular y avisar a RH)» corre a diario y el día 5
+  o después de enero, marzo, mayo, julio, septiembre y noviembre calcula el
+  bimestre que cerró (en enero, el 6.º del año anterior) si no existe, y le
+  deja una actividad a los usuarios de
+  `quimibond_nomina.sdi_bimestre_responsables` (ids separados por coma; vacío:
+  los administradores de Nómina). **No aplica**: RH revisa, desmarca lo que no
+  proceda y oprime «Aplicar», que escribe el SDI y crea las modificaciones 07.
+* **Igual que la hoja de RH** «MOD SALARIAL VARIABLES 5o BIMESTRE 2026»
+  (pruebas en `tests_puros/nomina/test_sdi_bimestral.py`, al centavo con
+  Genaro Gerónimo S-1 772.59, Daniel Ramírez S-3 608.12 con incapacidad y
+  Flores Vázquez Q-4 536.26):
+  * SD como NOI (quincenal ÷ 15.2083; antes ÷ 15, también en la Revisión de
+    contratos).
+  * Factor **por contrato y sin redondear**: días de aguinaldo del tipo de
+    estructura (25 planta semanal, 16 quincenales) y prima vacacional del
+    contrato (41 % / 25 %). Antes era 16 días y 25 % para todos, lo que daba
+    el SDI de la planta semanal bajo.
+  * Recibos con más de la mitad de sus días en el bimestre (la semana del
+    31-ago al 6-sep cuenta en septiembre-octubre).
+  * Días naturales del bimestre dentro del contrato menos incapacidades del
+    IMSS (antes, la suma de `DIAS_IMSS`).
+  * Variables por omisión: además, `H_SENC` (otras percepciones: horas
+    sencillas arriba de 9) y `RETRO_SUELDO`.
+* **Excedentes (LSS art. 27).** Premios de asistencia y puntualidad
+  (`quimibond_nomina.sdi_premios_codigos`, `PA,PP`) arriba del 10 % del SDI
+  vigente por los días del bimestre, cada uno por separado, y despensa
+  (`quimibond_nomina.sdi_despensa_codigos`, `TAX_MEAL_VOUCH,NO_TAX_MEAL_VOUCHER`)
+  arriba del 40 % de la UMA diaria por día. Salen en columnas propias.
