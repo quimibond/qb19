@@ -21,6 +21,15 @@ propios, sin borrar datos»).
   `_sgi_monthly_close_steps`), cobertura semanal del pronóstico vigente y revaluación
   del S2 (crons `sgi_cron_forecast_coverage` y `sgi_cron_budget_revaluation`).
 
+## El cron del pronóstico ya no lee todos los movimientos (19.0.3.41.1, 2026-12-08)
+
+El cron «Pronóstico de ventas: zona, pedidos y Demanda por cliente» falló en main el 8-dic con «cursor already
+closed»: para saber qué líneas de pedido tienen entrega abierta buscaba todas las líneas confirmadas (23,183) y leía
+sus movimientos de almacén uno por uno, hasta que Odoo.sh cortó la conexión. Ahora la entrega abierta va en el
+dominio de la búsqueda (`move_ids any state not in done/cancel`, ~180 líneas) y solo la cantidad pendiente se
+revisa en Python. Además `propuesta_distinta` tiene su propio método de cálculo: compartirlo con
+`qty_propuesta_cliente` (no guardado) dejaba dos avisos en cada arranque de worker.
+
 ## Entrega por mes calendario: la regla de FXI Juárez (19.0.3.40.0, 2026-12-07)
 
 Jose precisó la regla de «Por mes calendario» con el release 21536 (4-dic). **El mes** es el de la fecha del cliente
