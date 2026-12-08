@@ -317,3 +317,62 @@ def por_concepto(recibos, llaves=None):
                         exento=r2(c['exento'])))
     res.sort(key=lambda c: (_ORDEN_TIPO[c['tipo']],) + clave_orden(c['clave'], c['nombre']))
     return res
+
+
+# ---------------------------------------------------------------------------
+# Lista de incidencias del periodo (1.41.0)
+# ---------------------------------------------------------------------------
+# La lista semanal (``qb.nomina.incidencias``) sale del checador y solo toma la
+# nómina semanal. Para las quincenales (Toluca y CDMX) RH necesita ver lo mismo
+# por persona: faltas, ausencias, tiempo extra, prima dominical y festivos. Aquí
+# se arma con lo que ya está en Odoo: las entradas de cada recibo del lote y las
+# ausencias aprobadas de la app Vacaciones que caen en su periodo.
+
+NOMINA_ETIQUETA = {'semanal': 'Semanal', 'quincenal': 'Quincenal Toluca', 'cdmx': 'Quincenal CDMX'}
+# Entradas del recibo que son incidencias, en el orden de la lista semanal; las demás entradas del
+# recibo (préstamos, vales, prima vacacional…) salen después, por nombre.
+ENTRADAS_INCIDENCIA = ('FALTAS', 'HE_DOBLE', 'H_SENCILLA', 'DOM', 'FESTIVO', 'HE_DIAS')
+# Tipo de entrada de trabajo de la ausencia → columna de la lista (como ``incidencias.py``).
+CODIGOS_INCAPACIDAD = ('LEAVE1000', 'LEAVE1100', 'LEAVE1200')
+CODIGO_SIN_GOCE = 'LEAVE90'
+CODIGO_VACACIONES = 'LEAVE120'
+AUSENCIAS = (('vacaciones', 'Vacaciones (días)'), ('incapacidad', 'Incapacidad (días)'),
+             ('permiso', 'Permiso con goce (días)'), ('sin_goce', 'Permiso sin goce (días)'))
+
+
+def categoria_ausencia(codigo_entrada, sin_goce=False):
+    """Código del tipo de entrada de trabajo de la ausencia → ``vacaciones``, ``incapacidad``,
+    ``sin_goce`` o ``permiso`` (cualquier otra ausencia aprobada)."""
+    codigo = codigo_entrada or ''
+    if codigo in CODIGOS_INCAPACIDAD:
+        return 'incapacidad'
+    if codigo == CODIGO_SIN_GOCE or sin_goce:
+        return 'sin_goce'
+    if codigo == CODIGO_VACACIONES:
+        return 'vacaciones'
+    return 'permiso'
+
+
+def dias_en_periodo(desde, hasta, dias, p_desde, p_hasta):
+    """Días de una ausencia (``desde``–``hasta``, ``dias`` según Odoo) que caen en el periodo.
+
+    Completa dentro del periodo: sus días de Odoo (vacaciones en días hábiles, medio día, horas).
+    Si solo una parte cae dentro: los días naturales de esa parte, sin pasar de los de Odoo.
+    Fuera del periodo: 0."""
+    hasta = hasta or desde
+    if not desde or hasta < p_desde or desde > p_hasta:
+        return 0.0
+    if desde >= p_desde and hasta <= p_hasta:
+        return r2(dias or 0.0)
+    ini, fin = max(desde, p_desde), min(hasta, p_hasta)
+    naturales = (fin - ini).days + 1
+    return r2(min(naturales, dias) if dias else naturales)
+
+
+def orden_entradas(codigos_nombres):
+    """``{código: nombre}`` de las entradas que hay en los recibos → lista de códigos en el orden de
+    la lista: primero las incidencias (``ENTRADAS_INCIDENCIA``) y luego las demás por nombre."""
+    primero = [c for c in ENTRADAS_INCIDENCIA if c in codigos_nombres]
+    resto = sorted((c for c in codigos_nombres if c not in ENTRADAS_INCIDENCIA),
+                   key=lambda c: (codigos_nombres[c] or '', c))
+    return primero + resto

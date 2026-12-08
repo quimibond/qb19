@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Quimibond - Nómina (CFDI y centinela de reglas)',
-    'version': '19.0.1.40.1',
+    'version': '19.0.1.41.0',
     'license': 'LGPL-3',
     'category': 'Human Resources/Payroll',
     'summary': 'Registro patronal por contrato, SDI y SBC del recibo y nodo HorasExtra en el CFDI de nómina, '
@@ -57,7 +57,9 @@ resuelve y que hacen falta para timbrar la nómina de Quimibond:
   los trabajadores y el total), por lote o por periodo, en PDF o Excel. Un
   catálogo editable dice qué reglas forman cada concepto de NOI y a qué
   nómina aplica (NOI tiene un catálogo por nómina: semanal, quincenal
-  Toluca y quincenal CDMX).
+  Toluca y quincenal CDMX). Desde 1.41.0, también la **Lista de
+  incidencias** por lote (días, ausencias aprobadas y entradas del recibo),
+  para la quincenal, que no tiene lista de checador.
     """,
     'author': 'Quimibond',
     'website': 'https://www.quimibond.com',

@@ -12,6 +12,13 @@ total en especie y en efectivo):
   final (validados) son el mismo reporte.
 * **Percepción/deducción**: por concepto, los trabajadores con su importe y el
   total del concepto; se pueden elegir los conceptos o sacar todos.
+* **Lista de incidencias** (1.41.0): un renglón por recibo con los días
+  pagados por tipo, las incidencias capturadas en el recibo (faltas, horas
+  extra, sencillas, prima dominical, festivos y las demás entradas) y las
+  ausencias aprobadas de la app Vacaciones que caen en su periodo
+  (vacaciones, incapacidad, permisos con y sin goce), más una hoja con el
+  detalle de cada ausencia. Sirve para la quincenal de Toluca y CDMX, que no
+  tienen lista semanal de checador.
 
 Ambos en PDF o en Excel. Sólo lee: no recalcula ni valida recibos."""
 import base64
@@ -20,8 +27,12 @@ import io
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 
-from ..models.reporte_calculo import (clave_empleado_orden, conceptos_de_recibo, conceptos_para,
-                                      nomina_del_recibo, por_concepto, resumen, totales_de_recibo)
+from ..models.reporte_calculo import (AUSENCIAS, NOMINA_ETIQUETA, categoria_ausencia, clave_empleado_orden,
+                                      conceptos_de_recibo, conceptos_para, dias_en_periodo, nomina_del_recibo,
+                                      orden_entradas, por_concepto, r2, resumen, totales_de_recibo)
+
+# Ausencias que salen en la hoja de detalle; solo las aprobadas suman en la lista.
+ESTADOS_AUSENCIA = ('confirm', 'validate1', 'validate')
 
 
 class NominaReporte(models.TransientModel):
@@ -36,7 +47,8 @@ class NominaReporte(models.TransientModel):
     company_id = fields.Many2one('res.company', string="Empresa", required=True,
                                  default=lambda self: self.env.company)
     reporte = fields.Selection([('nomina', "Reporte de la nómina"),
-                                ('percepcion_deduccion', "Percepción/deducción")],
+                                ('percepcion_deduccion', "Percepción/deducción"),
+                                ('incidencias', "Lista de incidencias")],
                                string="Reporte", required=True, default='nomina')
     concepto_ids = fields.Many2many(
         'qb.nomina.concepto.noi', string="Conceptos",
@@ -174,14 +186,23 @@ class NominaReporte(models.TransientModel):
         self.ensure_one()
         self._recibos()  # valida filtros antes de abrir el PDF
         if self.formato == 'pdf':
-            xmlid = ('quimibond_nomina.action_report_qb_nomina_noi' if self.reporte == 'nomina'
-                     else 'quimibond_nomina.action_report_qb_percepcion_deduccion')
+            xmlid = {'nomina': 'quimibond_nomina.action_report_qb_nomina_noi',
+                     'percepcion_deduccion': 'quimibond_nomina.action_report_qb_percepcion_deduccion',
+                     'incidencias': 'quimibond_nomina.action_report_qb_incidencias'}[self.reporte]
             return self.env.ref(xmlid).report_action(self)
-        datos = self._qb_datos()
-        contenido = (self._xlsx_nomina(datos) if self.reporte == 'nomina' else self._xlsx_percepcion_deduccion(datos))
-        nombre = '%s %s al %s.xlsx' % (
-            'Reporte de la nomina' if self.reporte == 'nomina' else 'Percepcion deduccion',
-            datos['desde'].strftime('%Y-%m-%d'), datos['hasta'].strftime('%Y-%m-%d'))
+        if self.reporte == 'incidencias':
+            datos = self._qb_incidencias()
+            contenido = self._xlsx_incidencias(datos)
+        else:
+            datos = self._qb_datos()
+            contenido = (self._xlsx_nomina(datos) if self.reporte == 'nomina'
+                         else self._xlsx_percepcion_deduccion(datos))
+        titulo = {'nomina': 'Reporte de la nomina', 'percepcion_deduccion': 'Percepcion deduccion',
+                  'incidencias': 'Incidencias'}[self.reporte]
+        if self.modo == 'lote' and len(self.payslip_run_ids) == 1:
+            titulo += ' ' + ''.join(ch for ch in self.payslip_run_ids.name if ch.isalnum() or ch in ' -_')[:60]
+        nombre = '%s %s al %s.xlsx' % (titulo.strip(), datos['desde'].strftime('%Y-%m-%d'),
+                                      datos['hasta'].strftime('%Y-%m-%d'))
         self.write({'archivo': base64.b64encode(contenido), 'archivo_nombre': nombre})
         return {
             'type': 'ir.actions.act_url',
@@ -196,6 +217,156 @@ class NominaReporte(models.TransientModel):
         if self.modo == 'lote' and len(self.payslip_run_ids) == 1:
             return '%s - %s' % (etiqueta, self.payslip_run_ids.name)
         return etiqueta
+
+    # --- lista de incidencias ----------------------------------------------
+    def _qb_incidencias(self):
+        """Lo que imprimen el PDF y el Excel de la «Lista de incidencias» (1.41.0): un renglón por recibo
+        con días pagados por tipo, entradas del recibo y ausencias aprobadas del periodo."""
+        self.ensure_one()
+        slips = self._recibos()
+        empleados = slips.employee_id
+        desde, hasta = min(slips.mapped('date_from')), max(slips.mapped('date_to'))
+        leaves = self.env['hr.leave'].sudo().search([
+            ('employee_id', 'in', empleados.ids), ('state', 'in', ESTADOS_AUSENCIA),
+            ('request_date_from', '<=', hasta), ('request_date_to', '>=', desde),
+        ], order='request_date_from')
+        estados = dict(self.env['hr.leave']._fields['state']._description_selection(self.env))
+        tipos_dias, entradas_nombres = {}, {}
+        renglones, detalle = [], []
+        for slip in slips:
+            emp = slip.employee_id
+            nomina = nomina_del_recibo(emp.registration_number, slip.version_id.schedule_pay)
+            dias = {}
+            for wd in slip.worked_days_line_ids:
+                tipo = wd.work_entry_type_id
+                llave = tipo.code or tipo.name or ''
+                tipos_dias.setdefault(llave, tipo.name or llave)
+                dias[llave] = dias.get(llave, 0.0) + (wd.number_of_days or 0.0)
+            entradas = {}
+            for entrada in slip.input_line_ids:
+                tipo = entrada.input_type_id
+                llave = tipo.code or tipo.name or ''
+                entradas_nombres.setdefault(llave, tipo.name or llave)
+                entradas[llave] = entradas.get(llave, 0.0) + (entrada.amount or 0.0)
+            ausencias = {cat: 0.0 for cat, _e in AUSENCIAS}
+            for leave in leaves.filtered(lambda l: l.employee_id == emp):
+                tipo = leave.holiday_status_id
+                cat = categoria_ausencia(tipo.work_entry_type_id.code, tipo.unpaid if 'unpaid' in tipo._fields else False)
+                en_periodo = dias_en_periodo(leave.request_date_from, leave.request_date_to,
+                                             leave.number_of_days, slip.date_from, slip.date_to)
+                if not en_periodo:
+                    continue
+                if leave.state == 'validate':
+                    ausencias[cat] += en_periodo
+                detalle.append({
+                    'clave': emp.registration_number or '', 'nombre': emp.name,
+                    'tipo': tipo.name or '', 'categoria': dict(AUSENCIAS)[cat],
+                    'desde': leave.request_date_from, 'hasta': leave.request_date_to,
+                    'dias': r2(leave.number_of_days or 0.0), 'en_periodo': en_periodo,
+                    'estado': estados.get(leave.state, leave.state),
+                    'aprobada': leave.state == 'validate', 'motivo': leave.name or '',
+                })
+            renglones.append({
+                'clave': emp.registration_number or '', 'nombre': emp.name,
+                'nomina': NOMINA_ETIQUETA.get(nomina, ''),
+                'departamento': slip.department_id.name or '',
+                'puesto': slip.job_id.name or emp.job_title or '',
+                'periodo': (slip.date_from, slip.date_to), 'lote': slip.payslip_run_id.name or '',
+                'dias': dias, 'entradas': entradas, 'ausencias': {k: r2(v) for k, v in ausencias.items()},
+            })
+        cols_dias = sorted(tipos_dias, key=lambda c: (c != 'WORK100', tipos_dias[c]))
+        cols_entradas = orden_entradas(entradas_nombres)
+        cols_aus = [c for c, _e in AUSENCIAS]
+        totales = {
+            'dias': {c: r2(sum(r['dias'].get(c, 0.0) for r in renglones)) for c in cols_dias},
+            'entradas': {c: r2(sum(r['entradas'].get(c, 0.0) for r in renglones)) for c in cols_entradas},
+            'ausencias': {c: r2(sum(r['ausencias'][c] for r in renglones)) for c in cols_aus},
+        }
+        company = self.company_id
+        return {
+            'empresa': company.name, 'rfc': company.vat or '',
+            'registro_patronal': company.l10n_mx_imss_id or '',
+            'desde': desde, 'hasta': hasta,
+            'lotes': ', '.join(sorted({r['lote'] for r in renglones if r['lote']})),
+            'renglones': renglones, 'detalle': detalle,
+            'cols_dias': [(c, tipos_dias[c]) for c in cols_dias],
+            'cols_entradas': [(c, entradas_nombres[c]) for c in cols_entradas],
+            'cols_ausencias': list(AUSENCIAS),
+            'totales': totales,
+            'con_incidencias': sum(1 for r in renglones if any(r['entradas'].get(c) for c in cols_entradas)
+                                   or any(r['ausencias'].values())),
+            'impreso': fields.Datetime.context_timestamp(self, fields.Datetime.now()),
+            'usuario': self.env.user.name,
+        }
+
+    @staticmethod
+    def qb_num(valor):
+        """Días y horas: sin decimales si es entero, si no con dos; vacío si es cero."""
+        if not valor:
+            return ''
+        return ('%d' % valor) if float(valor).is_integer() else '{:,.2f}'.format(valor)
+
+    def _xlsx_incidencias(self, datos):
+        salida, libro, fmt = self._libro()
+        hoja = libro.add_worksheet('Incidencias')
+        fila = self._xlsx_encabezado(hoja, fmt, datos, 'Lista de incidencias')
+        fijos = ['Clave', 'Nombre del trabajador', 'Nómina', 'Departamento', 'Puesto', 'Periodo']
+        enc = (fijos + ['Días: %s' % n for _c, n in datos['cols_dias']]
+               + [n for _c, n in datos['cols_ausencias']] + [n for _c, n in datos['cols_entradas']])
+        for j, texto in enumerate(enc):
+            hoja.write(fila, j, texto, fmt['enc'])
+        hoja.set_row(fila, 45)
+        hoja.autofilter(fila, 0, fila, len(enc) - 1)
+        hoja.freeze_panes(fila + 1, 2)
+        primera = fila + 2
+        for r in datos['renglones']:
+            fila += 1
+            hoja.write_row(fila, 0, [r['clave'], r['nombre'], r['nomina'], r['departamento'], r['puesto'],
+                                     '%s al %s' % (self.qb_fecha(r['periodo'][0]), self.qb_fecha(r['periodo'][1]))])
+            valores = ([r['dias'].get(c, 0.0) for c, _n in datos['cols_dias']]
+                       + [r['ausencias'][c] for c, _n in datos['cols_ausencias']]
+                       + [r['entradas'].get(c, 0.0) for c, _n in datos['cols_entradas']])
+            for j, v in enumerate(valores, start=len(fijos)):
+                if v:
+                    hoja.write_number(fila, j, v, fmt['num'])
+        fila += 1
+        hoja.write(fila, 1, 'Total (%d recibos)' % len(datos['renglones']), fmt['tot'])
+        for j in range(len(fijos), len(enc)):
+            col = xlsx_col(j)
+            hoja.write_formula(fila, j, '=SUM(%s%d:%s%d)' % (col, primera, col, fila), fmt['dinero_tot'])
+        hoja.set_column(0, 0, 8)
+        hoja.set_column(1, 1, 36)
+        hoja.set_column(2, 4, 16)
+        hoja.set_column(5, 5, 22)
+        hoja.set_column(6, len(enc), 12)
+
+        det = libro.add_worksheet('Ausencias')
+        fila = self._xlsx_encabezado(det, fmt, datos, 'Ausencias del periodo (app Vacaciones)')
+        enc = ['Clave', 'Nombre del trabajador', 'Tipo de ausencia', 'Columna', 'Desde', 'Hasta', 'Días',
+               'Días en el periodo', 'Estado', 'Descripción']
+        for j, texto in enumerate(enc):
+            det.write(fila, j, texto, fmt['enc'])
+        det.autofilter(fila, 0, fila, len(enc) - 1)
+        det.freeze_panes(fila + 1, 2)
+        for a in datos['detalle']:
+            fila += 1
+            det.write_row(fila, 0, [a['clave'], a['nombre'], a['tipo'], a['categoria']])
+            if a['desde']:
+                det.write_datetime(fila, 4, a['desde'], fmt['fecha'])
+            if a['hasta']:
+                det.write_datetime(fila, 5, a['hasta'], fmt['fecha'])
+            det.write_number(fila, 6, a['dias'], fmt['num'])
+            det.write_number(fila, 7, a['en_periodo'], fmt['num'])
+            det.write(fila, 8, a['estado'] + ('' if a['aprobada'] else ' (no suma)'))
+            det.write(fila, 9, a['motivo'])
+        det.set_column(0, 0, 8)
+        det.set_column(1, 1, 36)
+        det.set_column(2, 3, 26)
+        det.set_column(4, 7, 12)
+        det.set_column(8, 8, 20)
+        det.set_column(9, 9, 40)
+        libro.close()
+        return salida.getvalue()
 
     # --- Excel --------------------------------------------------------------
     @staticmethod
