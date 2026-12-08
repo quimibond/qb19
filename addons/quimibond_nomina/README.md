@@ -1520,6 +1520,11 @@ de Jose, 8-dic-2026). El asistente de reportes trae un tercer reporte, **Lista
 de incidencias**, en Nómina → Incidencias → Lista quincenal (por lote), en
 Nómina → Reportes NOI → Lista de incidencias o desde el lote (Acción →
 Reportes de nómina (NOI)). Por lote o por periodo, PDF o Excel; solo lee.
+El campo **Nómina** (Todas, Semanal, Quincenal Toluca, Quincenal CDMX, Otra)
+deja solo esos recibos, por el prefijo de la referencia (`S-`, `Q-`, `C-`) o,
+sin prefijo, la periodicidad del contrato; sirve también para los otros dos
+reportes. El Excel trae columnas **Periodicidad** (Semanal, Quincenal, Otra) y
+**Sede** (Toluca, México, Otra) con filtro.
 
 Un renglón por recibo con:
 

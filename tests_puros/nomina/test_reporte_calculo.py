@@ -390,3 +390,10 @@ def test_orden_entradas():
     nombres = {'LOAN': 'Préstamo personal', 'DOM': 'Prima dominical (horas)', 'FALTAS': 'Faltas (días)',
                'VALES': 'Vales de despensa', 'HE_DOBLE': 'Horas extra dobles'}
     assert rc.orden_entradas(nombres) == ['FALTAS', 'HE_DOBLE', 'DOM', 'LOAN', 'VALES']
+
+
+def test_periodicidad_y_sede():
+    assert rc.periodicidad_y_sede('cdmx') == ('Quincenal', 'México')
+    assert rc.periodicidad_y_sede('quincenal') == ('Quincenal', 'Toluca')
+    assert rc.periodicidad_y_sede('semanal') == ('Semanal', 'Toluca')
+    assert rc.periodicidad_y_sede(None) == ('Otra', 'Otra')

@@ -329,6 +329,15 @@ def por_concepto(recibos, llaves=None):
 # ausencias aprobadas de la app Vacaciones que caen en su periodo.
 
 NOMINA_ETIQUETA = {'semanal': 'Semanal', 'quincenal': 'Quincenal Toluca', 'cdmx': 'Quincenal CDMX'}
+# Nómina → (periodicidad, sede) para filtrar el Excel. Sin nómina conocida (sin prefijo S-/Q-/C- y contrato
+# que no es semanal ni quincenal, como los mensuales): «Otra».
+NOMINA_PERIODICIDAD_SEDE = {'semanal': ('Semanal', 'Toluca'), 'quincenal': ('Quincenal', 'Toluca'),
+                            'cdmx': ('Quincenal', 'México')}
+
+
+def periodicidad_y_sede(nomina):
+    """``'cdmx'`` → ``('Quincenal', 'México')``; ``None`` → ``('Otra', 'Otra')``."""
+    return NOMINA_PERIODICIDAD_SEDE.get(nomina, ('Otra', 'Otra'))
 # Entradas del recibo que son incidencias, en el orden de la lista semanal; las demás entradas del
 # recibo (préstamos, vales, prima vacacional…) salen después, por nombre.
 ENTRADAS_INCIDENCIA = ('FALTAS', 'HE_DOBLE', 'H_SENCILLA', 'DOM', 'FESTIVO', 'HE_DIAS')

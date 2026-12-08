@@ -86,3 +86,27 @@ class TestReporteNomina(TransactionCase):
         accion = wiz.action_generar()
         self.assertEqual(accion['type'], 'ir.actions.act_url')
         self.assertIn('Incidencias', wiz.archivo_nombre)
+
+    def test_filtro_por_nomina(self):
+        """1.41.0: «Nómina» deja solo los recibos de la semanal, la quincenal de Toluca o la de CDMX."""
+        slips = self.env['hr.payslip'].search([('payslip_run_id', '!=', False), ('state', '!=', 'cancel')],
+                                              limit=50, order='id desc')
+        if not slips:
+            self.skipTest("La base no tiene recibos en un lote.")
+        wiz = self.env['qb.nomina.reporte'].create({
+            'modo': 'lote', 'payslip_run_ids': [(6, 0, slips.payslip_run_id.ids)], 'reporte': 'incidencias',
+            'company_id': slips[0].company_id.id, 'incluir_borrador': True})
+        total = len(wiz._recibos())
+        partes = 0
+        for nomina in ('semanal', 'quincenal', 'cdmx', 'otra'):
+            wiz.nomina = nomina
+            try:
+                recibos = wiz._recibos()
+            except UserError:
+                continue
+            partes += len(recibos)
+            prefijo = {'semanal': 'S-', 'quincenal': 'Q-', 'cdmx': 'C-'}.get(nomina)
+            if prefijo:
+                for r in recibos.filtered(lambda s: '-' in (s.employee_id.registration_number or '')):
+                    self.assertTrue(r.employee_id.registration_number.upper().startswith(prefijo))
+        self.assertEqual(partes, total)

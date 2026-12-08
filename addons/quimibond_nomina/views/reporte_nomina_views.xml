@@ -24,6 +24,7 @@
                                required="modo == 'lote'" options="{'no_create': true}"/>
                         <field name="date_from" invisible="modo != 'periodo'" required="modo == 'periodo'"/>
                         <field name="date_to" invisible="modo != 'periodo'" required="modo == 'periodo'"/>
+                        <field name="nomina"/>
                         <field name="company_id" groups="base.group_multi_company"/>
                     </group>
                 </group>

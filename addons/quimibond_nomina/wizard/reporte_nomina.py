@@ -29,7 +29,8 @@ from odoo.exceptions import UserError
 
 from ..models.reporte_calculo import (AUSENCIAS, NOMINA_ETIQUETA, categoria_ausencia, clave_empleado_orden,
                                       conceptos_de_recibo, conceptos_para, dias_en_periodo, nomina_del_recibo,
-                                      orden_entradas, por_concepto, r2, resumen, totales_de_recibo)
+                                      orden_entradas, periodicidad_y_sede, por_concepto, r2, resumen,
+                                      totales_de_recibo)
 
 # Ausencias que salen en la hoja de detalle; solo las aprobadas suman en la lista.
 ESTADOS_AUSENCIA = ('confirm', 'validate1', 'validate')
@@ -53,6 +54,12 @@ class NominaReporte(models.TransientModel):
     concepto_ids = fields.Many2many(
         'qb.nomina.concepto.noi', string="Conceptos",
         help="Vacío: todos, incluidas las reglas del recibo que no están en el catálogo.")
+    nomina = fields.Selection(
+        [('todas', "Todas"), ('semanal', "Semanal"), ('quincenal', "Quincenal Toluca"), ('cdmx', "Quincenal CDMX"),
+         ('otra', "Otra")], string="Nómina", required=True, default='todas',
+        help="Solo los recibos de esa nómina, por el prefijo de la referencia del trabajador (S- semanal, "
+             "Q- quincenal Toluca, C- quincenal CDMX) o, sin prefijo, la periodicidad del contrato. «Otra»: "
+             "los que no son de ninguna de las tres (mensuales).")
     formato = fields.Selection([('pdf', "PDF"), ('xlsx', "Excel")], string="Formato", required=True, default='pdf')
     incluir_borrador = fields.Boolean(
         string="Incluir recibos en borrador", default=True,
@@ -82,6 +89,10 @@ class NominaReporte(models.TransientModel):
                 raise UserError(_("Ponga las fechas del periodo."))
             dominio += [('date_from', '>=', self.date_from), ('date_to', '<=', self.date_to)]
         slips = self.env['hr.payslip'].search(dominio)
+        if self.nomina != 'todas':
+            buscada = None if self.nomina == 'otra' else self.nomina
+            slips = slips.filtered(lambda s: nomina_del_recibo(s.employee_id.registration_number,
+                                                               s.version_id.schedule_pay) == buscada)
         if not slips:
             raise UserError(_("No hay recibos con esos filtros."))
         return slips.sorted(lambda s: (s.date_from, s.payslip_run_id.id or 0,
@@ -199,6 +210,8 @@ class NominaReporte(models.TransientModel):
                          else self._xlsx_percepcion_deduccion(datos))
         titulo = {'nomina': 'Reporte de la nomina', 'percepcion_deduccion': 'Percepcion deduccion',
                   'incidencias': 'Incidencias'}[self.reporte]
+        if self.nomina != 'todas':
+            titulo += ' ' + dict(self._fields['nomina']._description_selection(self.env))[self.nomina]
         if self.modo == 'lote' and len(self.payslip_run_ids) == 1:
             titulo += ' ' + ''.join(ch for ch in self.payslip_run_ids.name if ch.isalnum() or ch in ' -_')[:60]
         nombre = '%s %s al %s.xlsx' % (titulo.strip(), datos['desde'].strftime('%Y-%m-%d'),
@@ -266,9 +279,10 @@ class NominaReporte(models.TransientModel):
                     'estado': estados.get(leave.state, leave.state),
                     'aprobada': leave.state == 'validate', 'motivo': leave.name or '',
                 })
+            periodicidad, sede = periodicidad_y_sede(nomina)
             renglones.append({
                 'clave': emp.registration_number or '', 'nombre': emp.name,
-                'nomina': NOMINA_ETIQUETA.get(nomina, ''),
+                'nomina': NOMINA_ETIQUETA.get(nomina, 'Otra'), 'periodicidad': periodicidad, 'sede': sede,
                 'departamento': slip.department_id.name or '',
                 'puesto': slip.job_id.name or emp.job_title or '',
                 'periodo': (slip.date_from, slip.date_to), 'lote': slip.payslip_run_id.name or '',
@@ -310,7 +324,8 @@ class NominaReporte(models.TransientModel):
         salida, libro, fmt = self._libro()
         hoja = libro.add_worksheet('Incidencias')
         fila = self._xlsx_encabezado(hoja, fmt, datos, 'Lista de incidencias')
-        fijos = ['Clave', 'Nombre del trabajador', 'Nómina', 'Departamento', 'Puesto', 'Periodo']
+        fijos = ['Clave', 'Nombre del trabajador', 'Nómina', 'Periodicidad', 'Sede', 'Departamento', 'Puesto',
+                 'Periodo']
         enc = (fijos + ['Días: %s' % n for _c, n in datos['cols_dias']]
                + [n for _c, n in datos['cols_ausencias']] + [n for _c, n in datos['cols_entradas']])
         for j, texto in enumerate(enc):
@@ -321,7 +336,8 @@ class NominaReporte(models.TransientModel):
         primera = fila + 2
         for r in datos['renglones']:
             fila += 1
-            hoja.write_row(fila, 0, [r['clave'], r['nombre'], r['nomina'], r['departamento'], r['puesto'],
+            hoja.write_row(fila, 0, [r['clave'], r['nombre'], r['nomina'], r['periodicidad'], r['sede'],
+                                     r['departamento'], r['puesto'],
                                      '%s al %s' % (self.qb_fecha(r['periodo'][0]), self.qb_fecha(r['periodo'][1]))])
             valores = ([r['dias'].get(c, 0.0) for c, _n in datos['cols_dias']]
                        + [r['ausencias'][c] for c, _n in datos['cols_ausencias']]
@@ -336,9 +352,9 @@ class NominaReporte(models.TransientModel):
             hoja.write_formula(fila, j, '=SUM(%s%d:%s%d)' % (col, primera, col, fila), fmt['dinero_tot'])
         hoja.set_column(0, 0, 8)
         hoja.set_column(1, 1, 36)
-        hoja.set_column(2, 4, 16)
-        hoja.set_column(5, 5, 22)
-        hoja.set_column(6, len(enc), 12)
+        hoja.set_column(2, 6, 14)
+        hoja.set_column(7, 7, 22)
+        hoja.set_column(8, len(enc), 12)
 
         det = libro.add_worksheet('Ausencias')
         fila = self._xlsx_encabezado(det, fmt, datos, 'Ausencias del periodo (app Vacaciones)')
