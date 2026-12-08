@@ -259,4 +259,3 @@ class TestImss(TransactionCase):
         for diario in (298.20, 331.80, 376.51, 851.50, 2787.68):
             for periodo in ('weekly', 'bi-weekly'):
                 self.assertEqual(salario_diario(sueldo_del_periodo(diario, periodo), periodo), diario)
-
