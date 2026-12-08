@@ -173,9 +173,30 @@ En la ficha del sitio web: **Certificados (PDF)** (los adjuntos se descargan
 desde `/compradores-automotrices` por `/calidad/certificado/<id>`; sin
 adjuntos, la página ofrece pedirlos por formulario) y **Liga para agendar**
 (por ejemplo la de la app Citas; vacía, `/agendar` muestra su propio
-formulario, que crea una oportunidad «Web · Llamada»). Las llamadas se asignan
-al vendedor de **Atiende las llamadas**; las del mercado de confección, al de
-**Atiende las llamadas de confección**.
+formulario, que crea una oportunidad «Web · Llamada»). Desde 1.15.3 toda
+solicitud del sitio (cotización, llamada, diseñador…) se asigna al vendedor de
+**Atiende las solicitudes del sitio**; las del mercado de confección, al de
+**Atiende las solicitudes de confección**. Sin vendedor nadie recibe aviso.
+
+## Que cada solicitud se atienda (desde 1.18.0)
+
+Hasta 1.17 las solicitudes entraban a CRM como «lead», sin etapa: no salían en
+el tablero y nadie las veía (Lamitex esperó dos semanas). Ahora
+(`controllers/formulario.py` y `models/solicitudes.py`):
+
+- Entran como **oportunidad**, con etapa y vendedor. Lo que llega sin origen
+  (una página vieja con formulario) queda como «Web · Contacto» y también se asigna.
+- El vendedor recibe un **correo con la solicitud completa**; al responderlo,
+  la respuesta le llega al cliente. Sustituye al «Te asignaron…» de Odoo.
+- Nace la actividad **«Atender solicitud del sitio»** para el siguiente día
+  hábil. Marcarla como hecha es la señal de que se atendió.
+- El cliente recibe un **acuse** en su idioma con el nombre de quien le va a
+  contestar (casilla «Acuse al cliente» del sitio web).
+- **Respaldo**: de lunes a viernes a las 5 de la tarde, las solicitudes con esa
+  actividad vencida se mandan a «Correos de respaldo de las solicitudes» del
+  sitio web, con copia a quien las tiene. Vacío, no se envía.
+- Los formularios llevan un **campo trampa** invisible: el robot que lo llena
+  no crea nada. No detiene a una persona que escribe a mano.
 
 ## Dibujos de tejido (desde 1.16.0)
 

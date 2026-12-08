@@ -7,6 +7,10 @@
             <form action="/website/form/" method="post" enctype="multipart/form-data" class="o_mark_required" data-mark="*"
                   data-pre-fill="true" data-model_name="crm.lead" data-success-mode="redirect" t-attf-data-success-page="/cotizar/gracias?o=#{qb_origen}">
                 <div class="s_website_form_rows qb-form__rejilla">
+                    <!-- Campo trampa: una persona no lo ve; el robot que lo llena queda fuera (controllers/formulario.py). -->
+                    <div class="qb-trampa" aria-hidden="true">
+                        <input type="text" name="qb_sitio_web" tabindex="-1" autocomplete="off" value=""/>
+                    </div>
                     <div class="s_website_form_field s_website_form_custom s_website_form_field_hidden d-none" data-type="char" data-name="Field">
                         <input type="hidden" class="s_website_form_input" name="qb_origen" t-att-value="qb_origen"/>
                     </div>
