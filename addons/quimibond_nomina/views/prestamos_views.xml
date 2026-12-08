@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <!-- Préstamos internos a los trabajadores (models/prestamos.py, 1.45.0). -->
+    <!-- Préstamos internos a los trabajadores (models/prestamos.py, 1.46.0). -->
     <record id="view_qb_nomina_prestamo_list" model="ir.ui.view">
         <field name="name">qb.nomina.prestamo.list</field>
         <field name="model">qb.nomina.prestamo</field>
