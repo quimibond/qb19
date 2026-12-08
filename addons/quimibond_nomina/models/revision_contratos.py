@@ -17,7 +17,8 @@ Datos del contrato (``c``), todos opcionales:
     tipo_contrato_codigo, regimen, jornada, registro_patronal, nss, curp,
     rfc, referencia, fin_contrato
 Parámetros (``p``):
-    fecha, minimo (salario mínimo diario), jornada_max (horas por semana)
+    fecha, minimo (salario mínimo diario), jornada_max (horas por semana),
+    tope_sdi (25 UMA)
 """
 
 REVISIONES = []
@@ -93,6 +94,8 @@ def _sdi_menor(c, p):
         return None
     sdi = round(c.get('sdi') or 0.0, 2)
     esperado = round(max(sd, minimo_del_contrato(c, p)) * (factor or 1.0), 2)
+    if p.get('tope_sdi'):
+        esperado = min(esperado, p['tope_sdi'])   # el SDI se topa a 25 UMA
     if sdi + 0.005 >= esperado:
         return None
     if not sdi:
