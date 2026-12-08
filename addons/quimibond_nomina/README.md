@@ -1542,3 +1542,22 @@ El Excel trae además la hoja **Ausencias** con cada ausencia (fechas, días,
 días en el periodo y estado; las que están por aprobar salen marcadas «no
 suma»). El PDF muestra solo las columnas que tienen algo. Los retardos salen
 del checador y solo están en la lista semanal.
+
+### 39. Créditos Infonavit y FONACOT en la versión nueva del contrato (1.44.0)
+
+En Odoo 19 los créditos cuelgan de la **versión** del contrato (`hr.version`)
+y un aumento de sueldo es una versión nueva: Odoo la crea copiando la vigente
+con `copy_data()`, que no copiaba los créditos. La versión nueva nacía sin
+Infonavit ni FONACOT y el recibo dejaba de retener (pregunta de Jose,
+8-dic-2026). Desde 1.44.0 (`models/creditos.py`) la copia lleva los créditos
+**en progreso**, con todos sus datos (cuota, inicio y fin del descuento); los
+cerrados se quedan en la versión vieja. Cada versión tiene su propia ficha:
+la vieja conserva su historial y cerrar el crédito en la nueva no la toca.
+
+**Terminar un crédito** (ya pagado, o aviso de suspensión): no se borra, se
+pone **Estado = Cerrado** en la ficha del crédito (pestaña de nómina del
+empleado). Deja de retener desde el siguiente recibo que se calcule. En
+Infonavit también se puede poner **Fin del descuento** (1.44.0): los recibos
+que empiezan después de esa fecha ya no lo cobran. Sirve para un cambio de
+cuota con fecha: la ficha vieja con fin al último día y la nueva con inicio al
+día siguiente.
