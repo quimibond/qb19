@@ -1579,3 +1579,14 @@ result = min(payslip._qb_prima_vac_monto(), tope)
 tope = 15 * payslip._rule_parameter('l10n_mx_uma')['daily']
 result = max(payslip._qb_prima_vac_monto() - tope, 0)
 ```
+
+### 47. Salario diario editable (1.49.0; en producción como 1.40.4)
+
+Pedido de Jose (8-dic-2026): se captura el salario diario y el sueldo del
+periodo se calcula solo: semanal SD × 7, quincenal SD × 15.2083 a 2 decimales
+(así guarda NOI la quincena). También al revés: si se captura el sueldo, el
+salario diario se calcula (sección 45). La ida y vuelta es exacta al centavo.
+En la ficha del empleado el campo se calcula del sueldo del empleado (no es
+relacionado) para que el sueldo cambie en pantalla al capturarlo. Un aumento
+sigue siendo una versión nueva del contrato.
+
