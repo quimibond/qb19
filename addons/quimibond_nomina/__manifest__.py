@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Quimibond - Nómina (CFDI y centinela de reglas)',
-    'version': '19.0.1.44.0',
+    'version': '19.0.1.45.0',
     'license': 'LGPL-3',
     'category': 'Human Resources/Payroll',
     'summary': 'Registro patronal por contrato, SDI y SBC del recibo y nodo HorasExtra en el CFDI de nómina, '
@@ -87,6 +87,8 @@ resuelve y que hacen falta para timbrar la nómina de Quimibond:
         'views/hr_payslip_run_views.xml',
         'views/imss_views.xml',
         'views/incidencias_views.xml',
+        'data/turnos.xml',
+        'views/turno_catalogo_views.xml',
         'views/turnos_views.xml',
         'data/conceptos_noi.xml',
         'report/reporte_nomina.xml',
