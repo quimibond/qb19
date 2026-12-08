@@ -1529,3 +1529,53 @@ etiqueta «SIN FONDO DE AHORRO»). Capturarlo pagaría el fondo dos veces.
 El campo de Studio «SD» (`x_studio_sd`, del empleado) es captura manual y no
 coincide con el sueldo en varios casos; no lo usa la nómina.
 
+
+### 40. Prima vacacional en el aniversario, también para la planta (1.48.0; en producción como 1.40.3)
+
+Hasta 1.40.2 las reglas `PVAC_EXEMPT` (467) y `PVAC_TAX` (468) pagaban la
+prima sola en la quincena del aniversario de ingreso **solo a los
+quincenales**; a la planta semanal RH la capturaba a mano (entrada «Prima
+vacacional», `PRIMA_VAC`, importe). Jose, 8-dic-2026: en planta también se
+paga por aniversario. Desde 1.48.0 (en producción 1.40.3) (`models/prima_vacacional.py`) el cálculo
+vive en `payslip._qb_prima_vac_monto()` y sirve a las dos nóminas:
+
+- **Capturada manda.** Si el recibo trae la entrada «Prima vacacional», se
+  paga lo capturado; si se captura en **0**, no se paga (caso especial).
+- **Automática** en el periodo (semana o quincena) que contiene el
+  aniversario: días de vacaciones de la LFT por los años cumplidos
+  (`dias_vacaciones_lft`: 12, 14, 16, 18, 20, luego 22 + 2 cada 5 años) ×
+  salario diario (sueldo / 7 la semanal, / 15.2083 la quincenal) × tasa de
+  prima del contrato (`l10n_mx_holiday_bonus_rate`, 41 % planta y 25 %
+  quincenales; en pantalla dice «Tasa de Aguinaldo»). La semana que cruza el
+  año revisa el aniversario en los dos años.
+- **Sin doble pago.** No se paga sola si el trabajador ya tiene prima en un
+  recibo validado o pagado de los 300 días anteriores (RH la adelantó).
+
+Reglas de la base (bajo el centinela: aceptar el cambio después de editarlas).
+
+`PVAC_EXEMPT` (467), condición:
+
+```python
+result = payslip._qb_prima_vac_monto() > 0
+```
+
+Fórmula:
+
+```python
+# Prima vacacional: exenta hasta 15 UMA (LISR art. 93 fracc. XIV).
+# Monto (quimibond_nomina 1.48.0, README seccion 46): la entrada PRIMA_VAC capturada manda
+# (en 0 no se paga); si no hay, automatica en el periodo del aniversario de ingreso, planta y
+# quincenales: dias LFT x salario diario x tasa del contrato (41% / 25%).
+tope = 15 * payslip._rule_parameter('l10n_mx_uma')['daily']
+result = min(payslip._qb_prima_vac_monto(), tope)
+```
+
+`PVAC_TAX` (468), condición igual; fórmula:
+
+```python
+# Excedente GRAVADO de la prima vacacional: lo que rebasa 15 UMA (LISR art. 93 fracc. XIV).
+# Mismo monto que PVAC_EXEMPT (quimibond_nomina 1.48.0, README seccion 46).
+# El ISR de este excedente va por el art. 174 del reglamento, como NOI (regla ISR, 1.15.0).
+tope = 15 * payslip._rule_parameter('l10n_mx_uma')['daily']
+result = max(payslip._qb_prima_vac_monto() - tope, 0)
+```
