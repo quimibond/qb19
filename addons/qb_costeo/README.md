@@ -263,6 +263,29 @@ apuntes y a las órdenes. Tejido y Tintorería ya no cargan energía: va dentro
 del metro acabado. Cambiar quién paga una cuenta es editar sus filas, sin
 código.
 
+## Avance de operaciones por producto (1.21.0)
+
+Fabricación → Costos → **Avance de operaciones** es la lista de trabajo de
+Ingeniería para poner las operaciones a todas las recetas. Una fila por
+producto con receta vigente (la misma que usa el costeo):
+
+- **Estado**: receta sin operaciones, operaciones incompletas, completa, o no
+  lleva ruta (recetas de cambio de artículo, conversión de unidades y
+  reproceso: parámetro `tipos_reetiquetado`).
+- **Qué falta**: operación sin tiempo (calculado como lo calcula el costeo:
+  en Tintorería, minutos por baño entre kg por baño), centro de trabajo que
+  no pertenece a ningún centro de costo, o centro por el que el producto pasa
+  según su código y que no tiene operación.
+- **Qué le carga hoy el costeo** y la **peor fuente** de sus horas. La meta es
+  «Estándar de la receta».
+- **Producido, órdenes y venta de 12 meses**, para empezar por lo que más
+  pesa. La lista abre en los pendientes con producción, de mayor a menor.
+
+Se rehace cada noche (cron «Costeo: avance de operaciones por producto») y a
+mano en Configuración de costos → «Revisar avance de operaciones ahora». Solo
+lee recetas y horas: no cambia nada. Vista de tabla dinámica por tipo de
+operación y estado para ver el avance por departamento.
+
 ## Hora máquina con horas estándar y variación de eficiencia (1.20.0)
 
 Decisión de Jose (2026-12-08) para enero de 2027, cuando casi todos los

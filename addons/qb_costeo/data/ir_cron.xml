@@ -36,6 +36,15 @@
         <field name="interval_type">weeks</field>
         <field name="active">True</field>
     </record>
+    <record id="cron_avance_operaciones" model="ir.cron">
+        <field name="name">Costeo: avance de operaciones por producto</field>
+        <field name="model_id" ref="model_qb_producto_operaciones"/>
+        <field name="state">code</field>
+        <field name="code">model.cron_revisar()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">days</field>
+        <field name="active">True</field>
+    </record>
     <record id="cron_mp_producto" model="ir.cron">
         <field name="name">Costeo: recalcular materia prima por producto</field>
         <field name="model_id" ref="model_qb_producto_mp"/>

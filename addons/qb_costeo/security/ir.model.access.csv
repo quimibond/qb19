@@ -37,3 +37,5 @@ access_qb_capa_absorcion_categoria_manager,qb.capa.absorcion.categoria manager,m
 access_qb_capa_absorcion_categoria_account,qb.capa.absorcion.categoria account,model_qb_capa_absorcion_categoria,account.group_account_manager,1,1,1,1
 access_qb_periodo_energia_user,qb.periodo.energia user,model_qb_periodo_energia,mrp.group_mrp_user,1,0,0,0
 access_qb_periodo_energia_manager,qb.periodo.energia manager,model_qb_periodo_energia,mrp.group_mrp_manager,1,1,1,1
+access_qb_producto_operaciones_user,qb.producto.operaciones user,model_qb_producto_operaciones,mrp.group_mrp_user,1,0,0,0
+access_qb_producto_operaciones_manager,qb.producto.operaciones manager,model_qb_producto_operaciones,mrp.group_mrp_manager,1,1,1,1

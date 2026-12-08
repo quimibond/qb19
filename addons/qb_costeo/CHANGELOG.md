@@ -3,6 +3,22 @@
 Una sección por versión del manifest, la más nueva arriba. El PR que sube
 `version` en `__manifest__.py` agrega aquí su entrada.
 
+## 19.0.1.21.0 — 2026-12-08
+
+**Nuevo** (Jose: lista de trabajo para que Ingeniería ponga las operaciones a
+todos los productos antes de enero)
+- **Avance de operaciones** (Fabricación → Costos → Avance de operaciones).
+  Una fila por producto con receta vigente: tipo de operación de la receta,
+  cuántas operaciones tiene y en qué centros de trabajo, **qué falta**
+  (operación sin tiempo, centro de trabajo que no pertenece a ningún centro
+  de costo, centro por el que pasa según su código y no tiene operación),
+  qué le carga hoy el costeo y con qué fuente, y lo producido y vendido en 12
+  meses para ordenar el trabajo. Estados: receta sin operaciones,
+  operaciones incompletas, completa, no lleva ruta (cambio de artículo,
+  conversión, reproceso). Abre en los pendientes con producción; botón
+  «Abrir receta». Se rehace cada noche y con «Revisar avance de operaciones
+  ahora» en Configuración de costos. Solo lee: no cambia recetas ni costos.
+
 ## 19.0.1.20.0 — 2026-12-08
 
 **Nuevo** (Jose: desde enero, hora máquina con horas estándar en casi todos
