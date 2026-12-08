@@ -1554,7 +1554,7 @@ Revisiones de hoy (`models/revision_contratos.py`):
 
 | Revisión | Contra qué |
 |---|---|
-| Salario debajo del mínimo | `l10n_mx_minimum_wage` vigente a la fecha; proporcional si la tasa de tiempo es menor a 1 |
+| Salario debajo del mínimo | `l10n_mx_daily_min_wage` (Mexico: Daily Minimum Wage) vigente a la fecha; proporcional si la tasa de tiempo es menor a 1 |
 | SDI menor al que corresponde | salario diario (o el mínimo) × factor de integración del año de servicio |
 | Jornada arriba del máximo legal | horas por semana del horario contra `quimibond_nomina.jornada_max_semanal` (48 por omisión) |
 | Contrato vencido | fin de contrato anterior a la fecha |

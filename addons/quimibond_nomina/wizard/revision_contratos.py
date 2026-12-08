@@ -64,7 +64,7 @@ class RevisionContratos(models.TransientModel):
 
     def action_revisar(self):
         self.ensure_one()
-        minimo = self._parametro_nomina('l10n_mx_minimum_wage', self.fecha)
+        minimo = self._parametro_nomina('l10n_mx_daily_min_wage', self.fecha)
         if not minimo:
             raise UserError(_("No hay salario mínimo vigente al %s en los parámetros de nómina "
                               "(Nómina → Configuración → Parámetros de reglas).") % self.fecha)
