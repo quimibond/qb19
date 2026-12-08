@@ -75,4 +75,3 @@ def calcular(sd, factor, dias, variables=0.0, premios=None, despensa=0.0, sbc_vi
         'excedente_despensa': exc_despensa, 'integra': integra, 'sdv': round(sdv, 4),
         'sdi_calculado': sdi, 'sdi_nuevo': min(sdi, tope) if tope else sdi, 'topado': bool(tope and sdi > tope),
     }
-
