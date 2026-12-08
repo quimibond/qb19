@@ -58,7 +58,7 @@ class ImssSdiBimestre(models.Model):
     _inherit = ['mail.thread', 'mail.activity.mixin']
     _order = 'anio desc, bimestre desc, id desc'
 
-    name = fields.Char(string="Bimestre", compute='_compute_name', store=True)
+    name = fields.Char(string="Periodo", compute='_compute_name', store=True)
     anio = fields.Integer(string="Año", required=True, default=lambda self: calc.bimestre_de(
         fields.Date.context_today(self))[0])
     bimestre = fields.Selection(BIMESTRES, string="Bimestre", required=True,
