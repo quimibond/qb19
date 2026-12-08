@@ -1662,3 +1662,21 @@ aumento no lo toca.
   descuento; **Cerrar** lo termina aunque tenga saldo. Un préstamo con abonos
   no se borra: se cierra o se archiva.
 * Lógica de periodos con pytest puro en `tests_puros/nomina/test_prestamos.py`.
+
+### 45. Salario diario en el contrato y «Fondo de ahorros» oculto (1.47.0; en producción como 1.40.2)
+
+Pedido de Jose (8-dic-2026). El contrato muestra **Salario diario**
+(`qb_salario_diario`, calculado, no se guarda) junto al sueldo, con los mismos
+divisores que las reglas BASIC y DESC_FALTAS: semanal sueldo ÷ 7, quincenal
+sueldo ÷ 15.2083 a 2 decimales (como NOI). Ninguna regla lo lee.
+
+El campo «Fondo de ahorros» de la localización (`l10n_mx_savings_fund`, monto
+fijo mensual) se oculta en la ficha del empleado y en la plantilla de
+contrato: lo leen solo las reglas estándar `SAVINGS_FUND_*`, que corren si es
+mayor que cero. El fondo de Quimibond lo calculan FAP/FAE/FA_EMPRESA (6.5 %
+planta semanal, tipo de estructura 10; 5 % los demás; sin fondo con la
+etiqueta «SIN FONDO DE AHORRO»). Capturarlo pagaría el fondo dos veces.
+
+El campo de Studio «SD» (`x_studio_sd`, del empleado) es captura manual y no
+coincide con el sueldo en varios casos; no lo usa la nómina.
+
