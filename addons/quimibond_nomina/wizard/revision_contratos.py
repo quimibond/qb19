@@ -46,7 +46,7 @@ class RevisionContratos(models.TransientModel):
         return {
             'salario_diario': sd,
             'sdi': v._qb_imss_sdi(),
-            'factor_minimo': v._qb_imss_factor(self.fecha),
+            'factor_minimo': v._qb_imss_factor(self.fecha, decimales=None),
             'tasa_tiempo': v.work_time_rate or 1.0,
             'horas_semana': v.hours_per_week or 0.0,
             'tipo_contrato_codigo': (v.contract_type_id.code or '').strip(),
@@ -67,7 +67,11 @@ class RevisionContratos(models.TransientModel):
             raise UserError(_("No hay salario mínimo vigente al %s en los parámetros de nómina "
                               "(Nómina → Configuración → Parámetros de reglas).") % self.fecha)
         jornada_max = float(self._param(PARAM_JORNADA_MAX, '48'))
-        params = {'fecha': self.fecha, 'minimo': float(minimo), 'jornada_max': jornada_max}
+        uma = self._parametro_nomina('l10n_mx_uma', self.fecha)
+        if isinstance(uma, dict):
+            uma = uma.get('daily')
+        params = {'fecha': self.fecha, 'minimo': float(minimo), 'jornada_max': jornada_max,
+                  'tope_sdi': round(25 * float(uma), 2) if uma else 0.0}
         codigos = set(self.revision_ids.mapped('codigo'))
 
         self.linea_ids.unlink()
