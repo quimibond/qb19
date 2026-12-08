@@ -384,8 +384,7 @@ class TestChecadas(TransactionCase):
         dia1 = (ahora - timedelta(days=3)).replace(hour=14, minute=15, second=0)
         dia2 = dia1 + timedelta(days=1)
         uno = self.Att.create({'employee_id': self.por_referencia.id, 'check_in': dia1, 'in_mode': 'checador'})
-        uno.write({'check_out': dia1 + timedelta(minutes=1)})
-        uno.write({'out_mode': 'technical'})
+        uno.write({'check_out': dia1 + timedelta(minutes=1)})     # out_mode queda «manual», como en la base
         self.Att.create({'employee_id': self.por_referencia.id, 'check_in': dia2, 'in_mode': 'checador',
                          'check_out': dia2 + timedelta(hours=9)})
         self.por_referencia.qb_modo_checada = 'solo_entrada'
