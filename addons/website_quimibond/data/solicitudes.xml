@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <!-- La actividad que nace con cada solicitud del sitio. Marcarla como
+         hecha es la señal de que la solicitud se atendió. -->
+    <record id="actividad_solicitud_sitio" model="mail.activity.type">
+        <field name="name">Atender solicitud del sitio</field>
+        <field name="res_model">crm.lead</field>
+        <field name="icon">fa-globe</field>
+        <field name="delay_count">1</field>
+        <field name="delay_unit">days</field>
+    </record>
+
+    <!-- Días hábiles, 5:00 de la tarde de México: solicitudes sin atender al respaldo. -->
+    <record id="cron_solicitudes_sin_atender" model="ir.cron">
+        <field name="name">Sitio web Quimibond: solicitudes sin atender</field>
+        <field name="model_id" ref="website.model_website"/>
+        <field name="state">code</field>
+        <field name="code">model._qb_cron_solicitudes_sin_atender()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">days</field>
+        <field name="nextcall" eval="(DateTime.now() + relativedelta(days=1)).strftime('%Y-%m-%d 23:00:00')"/>
+    </record>
+</odoo>
