@@ -16,7 +16,7 @@ from .common import liberar_referencias
 from odoo.addons.quimibond_nomina.models.imss import (
     anio_de_servicio, bimestre_rango, dias_vacaciones_lft, factor_integracion, linea_totales_idse,
     registro_patronal_plano)
-from odoo.addons.quimibond_nomina.models.hr_version import salario_diario
+from odoo.addons.quimibond_nomina.models.hr_version import salario_diario, sueldo_del_periodo
 
 
 class TestImss(TransactionCase):
@@ -251,3 +251,11 @@ class TestImss(TransactionCase):
         self.assertEqual(salario_diario(10193.82, 'bi-weekly'), 670.28)
         self.assertEqual(salario_diario(2506.77, 'weekly'), 358.11)
         self.assertEqual(salario_diario(0, 'weekly'), 0.0)
+
+    def test_sueldo_del_periodo_desde_el_salario_diario(self):
+        """Inverso: quincena = SD × 15.2083 (670.28 → 10,193.82, como NOI), semana = SD × 7."""
+        self.assertEqual(sueldo_del_periodo(670.28, 'bi-weekly'), 10193.82)
+        self.assertEqual(sueldo_del_periodo(358.11, 'weekly'), 2506.77)
+        for diario in (298.20, 331.80, 376.51, 851.50, 2787.68):
+            for periodo in ('weekly', 'bi-weekly'):
+                self.assertEqual(salario_diario(sueldo_del_periodo(diario, periodo), periodo), diario)
