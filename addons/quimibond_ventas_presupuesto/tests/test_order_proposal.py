@@ -14,6 +14,10 @@ class TestOrderProposal(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        # Tarifas activas, como en producción (sin datos demo vienen apagadas y
+        # property_product_pricelist sale vacío).
+        cls.env.ref('base.group_user').sudo().write(
+            {'implied_ids': [(4, cls.env.ref('product.group_product_pricelist').id)]})
         Param = cls.env['ir.config_parameter'].sudo()
         Param.set_param('quimibond_sgi.price_min_plausible', '0')
         cls.uom_m = cls.env.ref('uom.product_uom_meter')
@@ -113,7 +117,8 @@ class TestOrderProposal(TransactionCase):
         self.assertIn('15486', terms.message_ids[:1].body)
         self.assertIn('15862', terms.message_ids[:1].body)
         proposal = self._propose()
-        vencida = proposal.line_ids.filtered(lambda l: l.product_id == other)
+        # 3.16.6: el pedido de la OC vieja (15486) se propone en cero aparte.
+        vencida = proposal.line_ids.filtered(lambda l: l.product_id == other and l.customer_po != '15486')
         self.assertEqual(vencida.action, 'no_entra')
         self.assertIn("venció", vencida.reason)
 

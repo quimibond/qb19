@@ -33,7 +33,7 @@ class TestSalesProject(TransactionCase):
         cls.product = cls.env['product.product'].create({
             'name': 'Tela proyecto', 'default_code': 'WPROY160', 'type': 'consu',
             'uom_id': cls.uom_m.id})
-        cls.stage = lambda key: cls.env.ref('quimibond_sgi.sgi_dev_stage_%s' % key)
+        cls.stage = staticmethod(lambda key: cls.env.ref('quimibond_sgi.sgi_dev_stage_%s' % key))
 
     def _dev(self, **vals):
         base = {'name': 'Desarrollo prueba', 'sgi_is_ft': True, 'partner_id': self.client.id,
@@ -188,6 +188,9 @@ class TestSalesProject(TransactionCase):
         self.assertIn("Precio objetivo", lines[0].support_price)
         self.assertEqual(lines.qb_project_id, self._sales_project(dev), "Ligados a su proyecto comercial.")
         self.assertFalse(budget.line_ids.filtered(lambda l: l.dev_project_id == sin_consumo))
+        # 3.34.0: la propuesta declara sin venta los meses en que el mercado no vendió; sin esas
+        # declaraciones, el potencial no llena el mes.
+        budget.no_sale_ids.unlink()
         self.assertIn(10, budget._qb_empty_months().get('industrial', []), "El potencial no llena meses")
         # Liberado: suma con el consumo completo, sin porcentaje.
         budget.line_ids.unlink()
@@ -237,6 +240,7 @@ class TestSalesProject(TransactionCase):
         self.assertEqual(line_kg.dev_state, 'desarrollo', "Sin estado propio: el de su artículo")
         self.assertIn(line, Forecast.search([('dev_state', 'in', ('desarrollo', 'archivado'))]))
         Demand = self.env['qb.demand.line']
+        (line | line_kg).action_qb_refresh()  # «Pronóstico sin pedido»: la Demanda solo toma lo que falta
         Demand.action_qb_rebuild()
         row = Demand.search([('forecast_line_id', '=', line.id)])
         self.assertEqual(row.dev_state, 'desarrollo')

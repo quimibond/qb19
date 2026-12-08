@@ -49,6 +49,11 @@
                     <field name="state" widget="statusbar"/>
                 </header>
                 <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <!-- 3.41.0 (Jose, 8-dic): el mes contra la venta real, sin otro menú. -->
+                        <button name="action_qb_compare_real" type="object" class="oe_stat_button"
+                                icon="fa-bar-chart" string="Contra real"/>
+                    </div>
                     <div class="alert alert-danger" role="alert" invisible="no_price_count == 0">
                         <field name="no_price_count" class="oe_inline"/> renglón(es) cuentan 0 en el importe (sin
                         precio, sin tipo de cambio o sin conversión). El precio sale del presupuesto anual

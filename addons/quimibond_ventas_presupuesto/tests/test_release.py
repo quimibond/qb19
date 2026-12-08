@@ -192,13 +192,13 @@ class TestRelease(TransactionCase):
     def test_07_profile_per_plant(self):
         self.profile.plant = 'Silao'
         other = self.env['qb.release.profile'].create({
-            'partner_id': self.customer.id, 'plant': 'Tennessee',
+            'partner_id': self.customer.id, 'plant': 'Tennessee', 'team_id': self.team.id,
             'reader': 'lear_aiag', 'firm_rule': 'fab_auth'})
         self.assertIn('Tennessee', other.name)
         with self.assertRaises(Exception), mute_logger('odoo.sql_db'):
             with self.env.cr.savepoint():
                 self.env['qb.release.profile'].create({
-                    'partner_id': self.customer.id, 'plant': 'Tennessee',
+                    'partner_id': self.customer.id, 'plant': 'Tennessee', 'team_id': self.team.id,
                     'reader': 'lear_aiag', 'firm_rule': 'fab_auth'})
         release = self._release()
         release.action_read()
@@ -271,7 +271,8 @@ class TestRelease(TransactionCase):
         los kilos van en su columna. Cambiar solo la unidad convierte el número, no lo reinterpreta
         (producción, Lear, 20-nov: 37 semanas en kilos pasaron a «metros» con el mismo número)."""
         en_kilos = self.env['product.product'].create({
-            'name': 'Tela release en kilos', 'default_code': 'IZZR045Q22JNT160', 'type': 'consu',
+            # Código válido de la nomenclatura (dos letras): de él sale el rendimiento.
+            'name': 'Tela release en kilos', 'default_code': 'IZR045Q22JNT160', 'type': 'consu',
             'uom_id': self.env.ref('uom.product_uom_kgm').id, 'sale_ok': True})
         en_kilos.action_qb_actualizar_articulo()
         m_por_kg = en_kilos.qb_m_por_kg
@@ -313,142 +314,15 @@ class TestRelease(TransactionCase):
         release = self._release()
         release.action_read()
         self._confirm_part()
-        release.part_ids.catalog_part_id.write({'customer_uom': 'yd'})
+        catalog = release.part_ids.catalog_part_id
+        catalog.write({'customer_uom': 'yd'})
+        catalog.action_confirm()  # cambiar la unidad quita la confirmación
         release.action_mark_reviewed()
         release.action_apply()
         week = self._forecast().filtered(lambda l: l.week == date(2040, 12, 17))
         self.assertEqual(week.uom_origen, 'yd')
         self.assertAlmostEqual(week.qty_origen, 100.0, places=2)
         self.assertAlmostEqual(week.qty_m, 91.44, places=2)
-
-
-@tagged('post_install', '-at_install')
-class TestReleaseGeneric(TransactionCase):
-    """3.3.0: lector genérico (Excel/CSV parte × fecha) y «Confirmar sugerencias»."""
-
-    @classmethod
-    def setUpClass(cls):
-        super().setUpClass()
-        cls.uom_m = cls.env.ref('uom.product_uom_meter')
-        cls.team = cls.env['crm.team'].create({'name': 'Industrial genérico test'})
-        cls.customer = cls.env['res.partner'].create({'name': 'Cliente CSV E1', 'is_company': True})
-        cls.product = cls.env['product.product'].create({
-            'name': 'Tela genérica', 'default_code': 'ZZG045Q22JNT160', 'type': 'consu',
-            'uom_id': cls.uom_m.id, 'sale_ok': True})
-        cls.profile = cls.env['qb.release.profile'].create({
-            'partner_id': cls.customer.id, 'team_id': cls.team.id, 'plant': 'Silao',
-            'reader': 'generic_table', 'generic_uom': 'MT', 'generic_desc_header': 'Description',
-            'firm_rule': 'semanas'})
-
-    def _release(self, text, filename='silao.csv'):
-        return self.env['qb.release'].create({
-            'profile_id': self.profile.id, 'file': base64.b64encode(text.encode()), 'filename': filename})
-
-    def test_01_csv_ancho_lee_confirma_y_aplica(self):
-        text = ("Part Number;Description;09/01/2040;16/01/2040\r\n"
-                "SIL-1;SCRIM ZZG045Q22JNT160;1,000;500\r\n")
-        release = self._release(text)
-        release.action_read()
-        self.assertEqual(release.state, 'leido', release.error_reason)
-        self.assertEqual(release.release_ref, 'silao')
-        self.assertEqual(len(release.line_ids), 2)
-        part = release.part_ids
-        self.assertEqual((part.customer_part, part.customer_uom), ('SIL-1', 'MT'))
-        catalog = part.catalog_part_id
-        if catalog.product_id != self.product:  # la sugerencia depende de lo que haya en la base
-            catalog.write({'product_id': self.product.id})
-        self.assertEqual(catalog.state, 'sugerido')
-        release.action_confirm_suggestions()
-        self.assertEqual(catalog.state, 'confirmado')
-        self.assertEqual(release.unmapped_count, 0)
-        release.action_mark_reviewed()
-        release.action_apply()
-        lines = self.env['qb.forecast.line'].search([('release_id', '=', release.id)])
-        self.assertEqual({(l.week, l.qty_venta, l.plant) for l in lines},
-                         {(date(2040, 1, 9), 1000.0, 'Silao'), (date(2040, 1, 16), 500.0, 'Silao')})
-
-    def test_02_sin_unidad_queda_por_revisar(self):
-        self.profile.generic_uom = False
-        release = self._release("Part;09/01/2040;16/01/2040\nP-1;1;2\n")
-        release.action_read()
-        self.assertEqual(release.state, 'por_revisar')
-        self.assertIn('unidad', release.error_reason)
-
-    def test_03_archivo_sin_tabla_queda_por_revisar(self):
-        release = self._release("hola\nmundo\n")
-        release.action_read()
-        self.assertEqual(release.state, 'por_revisar')
-        self.assertTrue(release.error_reason)
-
-    def test_04_confirmar_sugerencias_sin_nada_que_confirmar(self):
-        release = self._release("Part;09/01/2040;16/01/2040\nSIN-PRODUCTO-XYZ;1;2\n")
-        release.action_read()
-        catalog = release.part_ids.catalog_part_id
-        catalog.write({'product_id': False})
-        catalog.state = 'sin_producto'
-        release.action_confirm_suggestions()
-        self.assertEqual(catalog.state, 'sin_producto', "Sin producto no se confirma.")
-        self.assertIn('SIN-PRODUCTO-XYZ', release.message_ids[0].body)
-
-
-WOODBRIDGE_TEXT = """SUPPLIER RELEASE PLANNING SCHEDULE Blanket P/O #: 9100 Release#: 2040306C Date: 12/10/40
-Vendor: 999001 Ship To:
-Part #: WB000001 Vendor Part #: WB000001 Model Year
-Tela prueba Standard Package: 1.00000 MTR
-Cum YTD Received: 100.00000
-Requirements Unit: MTR
-12/17/40 Week Firm 500.00 600.00000 .00 .00
-12/24/40 Week Forecast 250.00 850.00000 .00 .00
-Fabrication Cum: 850.00000 Material Cum: 850.00000
-"""
-
-
-@tagged('post_install', '-at_install')
-class TestReleaseWoodbridge(TransactionCase):
-    """3.16.0: lector del PDF de Woodbridge (Saltillo Lamination) y bandeja de releases."""
-
-    @classmethod
-    def setUpClass(cls):
-        super().setUpClass()
-        cls.team = cls.env['crm.team'].create({'name': 'Industrial woodbridge'})
-        cls.customer = cls.env['res.partner'].create({'name': 'Cliente Woodbridge', 'is_company': True})
-        cls.profile = cls.env['qb.release.profile'].create({
-            'partner_id': cls.customer.id, 'team_id': cls.team.id, 'reader': 'woodbridge_pdf',
-            'supplier_code': '999001', 'sales_user_id': cls.env.user.id})
-
-    def _release(self, text=WOODBRIDGE_TEXT, profile=None):
-        return self.env['qb.release'].create({
-            'profile_id': (profile or self.profile).id, 'file': base64.b64encode(text.encode()),
-            'filename': 'release.txt'})
-
-    def test_01_lee_oc_unidad_y_semanas(self):
-        release = self._release()
-        release.action_read()
-        self.assertEqual(release.state, 'leido')
-        self.assertEqual(release.release_ref, '2040306C')
-        part = release.part_ids
-        self.assertEqual((part.customer_part, part.customer_po, part.customer_uom), ('WB000001', '9100', 'MTR'))
-        self.assertEqual(sorted(part.line_ids.mapped('qty_customer')), [250.0, 500.0])
-
-    def test_02_otra_planta_no_se_lee(self):
-        leon = self.env['qb.release.profile'].create({
-            'partner_id': self.customer.id, 'plant': 'LEON', 'team_id': self.team.id,
-            'reader': 'woodbridge_pdf', 'supplier_code': '999001L'})
-        release = self._release(profile=leon)
-        release.action_read()
-        self.assertEqual(release.state, 'por_revisar', "Un release de Saltillo no se lee en el perfil de León")
-        self.assertIn('999001', release.error_reason)
-
-    def test_03_aviso_de_release_sin_revisar(self):
-        release = self._release()
-        self.env.cr.execute("UPDATE qb_release SET create_date = now() - interval '3 days' WHERE id = %s",
-                            (release.id,))
-        release.invalidate_recordset(['create_date'])
-        Release = self.env['qb.release']
-        Release.cron_qb_release_reminders()
-        self.assertEqual(len(release.activity_ids), 1)
-        Release.cron_qb_release_reminders()
-        self.assertEqual(len(release.activity_ids), 1, "La segunda corrida no duplica")
 
     # --- 3.17.0: ajustes de Ventas sobre el release (Jose, 18-nov) -----------------
     def _apply(self, text=LEAR_TEXT):
@@ -749,3 +623,132 @@ class TestReleaseWoodbridge(TransactionCase):
         self.assertEqual(terms._qb_roll_for(tela), (500, 'yd'), "El rollo del cliente gana sobre la ficha")
         line.write({'roll_qty': 1000, 'roll_uom': 'yd'})
         self.assertEqual(terms._qb_roll_for(tela), (1000, 'yd'), "El renglón del producto gana sobre todo")
+
+
+@tagged('post_install', '-at_install')
+class TestReleaseGeneric(TransactionCase):
+    """3.3.0: lector genérico (Excel/CSV parte × fecha) y «Confirmar sugerencias»."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.uom_m = cls.env.ref('uom.product_uom_meter')
+        cls.team = cls.env['crm.team'].create({'name': 'Industrial genérico test'})
+        cls.customer = cls.env['res.partner'].create({'name': 'Cliente CSV E1', 'is_company': True})
+        cls.product = cls.env['product.product'].create({
+            'name': 'Tela genérica', 'default_code': 'ZZG045Q22JNT160', 'type': 'consu',
+            'uom_id': cls.uom_m.id, 'sale_ok': True})
+        cls.profile = cls.env['qb.release.profile'].create({
+            'partner_id': cls.customer.id, 'team_id': cls.team.id, 'plant': 'Silao',
+            'reader': 'generic_table', 'generic_uom': 'MT', 'generic_desc_header': 'Description',
+            'firm_rule': 'semanas'})
+
+    def _release(self, text, filename='silao.csv'):
+        return self.env['qb.release'].create({
+            'profile_id': self.profile.id, 'file': base64.b64encode(text.encode()), 'filename': filename})
+
+    def test_01_csv_ancho_lee_confirma_y_aplica(self):
+        text = ("Part Number;Description;09/01/2040;16/01/2040\r\n"
+                "SIL-1;SCRIM ZZG045Q22JNT160;1,000;500\r\n")
+        release = self._release(text)
+        release.action_read()
+        self.assertEqual(release.state, 'leido', release.error_reason)
+        self.assertEqual(release.release_ref, 'silao')
+        self.assertEqual(len(release.line_ids), 2)
+        part = release.part_ids
+        self.assertEqual((part.customer_part, part.customer_uom), ('SIL-1', 'MT'))
+        catalog = part.catalog_part_id
+        if catalog.product_id != self.product:  # la sugerencia depende de lo que haya en la base
+            catalog.write({'product_id': self.product.id})
+        self.assertEqual(catalog.state, 'sugerido')
+        release.action_confirm_suggestions()
+        self.assertEqual(catalog.state, 'confirmado')
+        self.assertEqual(release.unmapped_count, 0)
+        release.action_mark_reviewed()
+        release.action_apply()
+        lines = self.env['qb.forecast.line'].search([('release_id', '=', release.id)])
+        self.assertEqual({(l.week, l.qty_venta, l.plant) for l in lines},
+                         {(date(2040, 1, 9), 1000.0, 'Silao'), (date(2040, 1, 16), 500.0, 'Silao')})
+
+    def test_02_sin_unidad_queda_por_revisar(self):
+        self.profile.generic_uom = False
+        release = self._release("Part;09/01/2040;16/01/2040\nP-1;1;2\n")
+        release.action_read()
+        self.assertEqual(release.state, 'por_revisar')
+        self.assertIn('unidad', release.error_reason)
+
+    def test_03_archivo_sin_tabla_queda_por_revisar(self):
+        release = self._release("hola\nmundo\n")
+        release.action_read()
+        self.assertEqual(release.state, 'por_revisar')
+        self.assertTrue(release.error_reason)
+
+    def test_04_confirmar_sugerencias_sin_nada_que_confirmar(self):
+        release = self._release("Part;09/01/2040;16/01/2040\nSIN-PRODUCTO-XYZ;1;2\n")
+        release.action_read()
+        catalog = release.part_ids.catalog_part_id
+        catalog.write({'product_id': False})
+        catalog.state = 'sin_producto'
+        release.action_confirm_suggestions()
+        self.assertEqual(catalog.state, 'sin_producto', "Sin producto no se confirma.")
+        self.assertIn('SIN-PRODUCTO-XYZ', release.message_ids[0].body)
+
+
+WOODBRIDGE_TEXT = """SUPPLIER RELEASE PLANNING SCHEDULE Blanket P/O #: 9100 Release#: 2040306C Date: 12/10/40
+Vendor: 999001 Ship To:
+Part #: WB000001 Vendor Part #: WB000001 Model Year
+Tela prueba Standard Package: 1.00000 MTR
+Cum YTD Received: 100.00000
+Requirements Unit: MTR
+12/17/40 Week Firm 500.00 600.00000 .00 .00
+12/24/40 Week Forecast 250.00 850.00000 .00 .00
+Fabrication Cum: 850.00000 Material Cum: 850.00000
+"""
+
+
+@tagged('post_install', '-at_install')
+class TestReleaseWoodbridge(TransactionCase):
+    """3.16.0: lector del PDF de Woodbridge (Saltillo Lamination) y bandeja de releases."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.team = cls.env['crm.team'].create({'name': 'Industrial woodbridge'})
+        cls.customer = cls.env['res.partner'].create({'name': 'Cliente Woodbridge', 'is_company': True})
+        cls.profile = cls.env['qb.release.profile'].create({
+            'partner_id': cls.customer.id, 'team_id': cls.team.id, 'reader': 'woodbridge_pdf',
+            'supplier_code': '999001', 'sales_user_id': cls.env.user.id})
+
+    def _release(self, text=WOODBRIDGE_TEXT, profile=None):
+        return self.env['qb.release'].create({
+            'profile_id': (profile or self.profile).id, 'file': base64.b64encode(text.encode()),
+            'filename': 'release.txt'})
+
+    def test_01_lee_oc_unidad_y_semanas(self):
+        release = self._release()
+        release.action_read()
+        self.assertEqual(release.state, 'leido')
+        self.assertEqual(release.release_ref, '2040306C')
+        part = release.part_ids
+        self.assertEqual((part.customer_part, part.customer_po, part.customer_uom), ('WB000001', '9100', 'MTR'))
+        self.assertEqual(sorted(part.line_ids.mapped('qty_customer')), [250.0, 500.0])
+
+    def test_02_otra_planta_no_se_lee(self):
+        leon = self.env['qb.release.profile'].create({
+            'partner_id': self.customer.id, 'plant': 'LEON', 'team_id': self.team.id,
+            'reader': 'woodbridge_pdf', 'supplier_code': '999001L'})
+        release = self._release(profile=leon)
+        release.action_read()
+        self.assertEqual(release.state, 'por_revisar', "Un release de Saltillo no se lee en el perfil de León")
+        self.assertIn('999001', release.error_reason)
+
+    def test_03_aviso_de_release_sin_revisar(self):
+        release = self._release()
+        self.env.cr.execute("UPDATE qb_release SET create_date = now() - interval '3 days' WHERE id = %s",
+                            (release.id,))
+        release.invalidate_recordset(['create_date'])
+        Release = self.env['qb.release']
+        Release.cron_qb_release_reminders()
+        self.assertEqual(len(release.activity_ids), 1)
+        Release.cron_qb_release_reminders()
+        self.assertEqual(len(release.activity_ids), 1, "La segunda corrida no duplica")

@@ -6,7 +6,7 @@ from lxml import etree
 
 from odoo.tests import TransactionCase, tagged
 
-FLOW = {'action_send_to_review', 'action_approve', 'action_revise',
+FLOW = {'action_send_to_review', 'action_approve', 'action_revise', 'action_qb_open_proposal',
         'action_set_borrador'}
 
 

@@ -237,7 +237,8 @@ class TestSalesMonthPlan(TransactionCase):
         con_fecha = Forecast.create({'partner_id': self.client.id, 'product_id': product.id,
                                      'week': date(2071, 4, 27), 'delivery_date': date(2071, 5, 1),
                                      'qty_origen': 40.0, 'mercado': 'industrial'})
-        sin_fecha = Forecast.create({'partner_id': self.client.id, 'product_id': product.id,
+        # Otra planta: una sola semana por cliente, planta, producto y semana (qb_forecast_line_line_uniq).
+        sin_fecha = Forecast.create({'partner_id': self.client.id, 'product_id': product.id, 'plant': 'Planta 2',
                                      'week': date(2071, 4, 27), 'qty_origen': 7.0, 'mercado': 'industrial'})
         self.assertEqual(con_fecha.month, date(2071, 5, 1))
         self.assertEqual(sin_fecha.month, date(2071, 4, 1))

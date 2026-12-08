@@ -104,7 +104,9 @@ class SgiSalesBudgetImport(models.TransientModel):
                 "No se encontró la fila de encabezados (debe haber una celda "
                 "'PRODUCTO'). Revisa la hoja seleccionada.")
         unit_col = client_col = None
-        self._qb_cols = {}
+        # Odoo 19 no deja atributos sueltos en un recordset: las columnas extra
+        # viven en la caché del cursor, por asistente.
+        qb_cols = self.env.cr.cache.setdefault('qb_budget_import_cols', {})[self.id] = {}
         month_cols = {}
         for c in range(1, (ws.max_column or 0) + 1):
             if c == prod_col:
@@ -119,7 +121,7 @@ class SgiSalesBudgetImport(models.TransientModel):
                 client_col = c
                 continue
             if text in ('mercado', 'precio', 'moneda'):
-                self._qb_cols[text] = c
+                qb_cols[text] = c
                 continue
             tokens = text.replace('$', ' $ ').split()
             month = next((_MONTHS[t] for t in tokens if t in _MONTHS), None)
@@ -314,7 +316,7 @@ class SgiSalesBudgetImport(models.TransientModel):
     def _qb_row_extra(self, ws, row, partner, warnings):
         """Mercado y precio de la fila (columnas MERCADO, PRECIO y MONEDA de la plantilla
         3.5.0). Sin MERCADO, el del cliente; None si el mercado no se reconoce."""
-        cols = getattr(self, '_qb_cols', {})
+        cols = self.env.cr.cache.get('qb_budget_import_cols', {}).get(self.id, {})
         extra = {}
         if cols.get('mercado'):
             text = _norm(ws.cell(row, cols['mercado']).value)

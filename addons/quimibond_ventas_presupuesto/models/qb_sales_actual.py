@@ -208,7 +208,13 @@ class QbSalesCompare(models.Model):
 
     # 3.23.0: «Presupuesto del mes» son los renglones del presupuesto del mes en los meses y mercados que
     # el presupuesto anual no trae (``sgi.sales.budget._qb_month_plan_fill``), ligados a ese presupuesto.
-    fuente = fields.Selection([('presupuesto', "Presupuesto"), ('presupuesto_mes', "Presupuesto del mes"),
+    # 3.41.0 (Jose, 8-dic: «una comparación del mensual vs real» sin otro menú): «Presupuesto del mes»
+    # son TODOS los renglones del presupuesto del mes, con sus propias medidas (amount_month_plan,
+    # amount_diff_month); no tocan las del anual. Los del mes que completan al anual se llaman ahora
+    # «Anual completado con el mes».
+    fuente = fields.Selection([('presupuesto', "Presupuesto anual"),
+                               ('presupuesto_mes', "Anual completado con el mes"),
+                               ('mensual', "Presupuesto del mes"),
                                ('pronostico', "Pronóstico"), ('real', "Venta real")], string="Fuente",
                               readonly=True)
     company_id = fields.Many2one('res.company', string="Compañía", readonly=True)
@@ -230,6 +236,13 @@ class QbSalesCompare(models.Model):
     amount = fields.Float(string="Importe (MXN)", digits=(16, 2), readonly=True, aggregator='sum',
                           help="El presupuesto en los renglones de presupuesto y la venta en los de venta: para "
                                "graficar los dos por fuente.")
+    amount_month_plan = fields.Float(string="Presupuesto del mes (MXN)", digits=(16, 2), readonly=True,
+                                     aggregator='sum')
+    amount_diff_month = fields.Float(string="Venta − presupuesto del mes (MXN)", digits=(16, 2),
+                                     readonly=True, aggregator='sum')
+    qty_m_month = fields.Float(string="Metros del presupuesto del mes", digits=(16, 2), readonly=True,
+                               aggregator='sum')
+    con_mes = fields.Boolean(string="Mes con presupuesto del mes", readonly=True)
     qty_m_budget = fields.Float(string="Metros presupuestados", digits=(16, 2), readonly=True, aggregator='sum')
     qty_kg_budget = fields.Float(string="Kilos presupuestados", digits=(16, 2), readonly=True, aggregator='sum')
     qty_m_forecast = fields.Float(string="Metros pronosticados", digits=(16, 2), readonly=True, aggregator='sum')
@@ -242,6 +255,7 @@ class QbSalesCompare(models.Model):
         # En una instalación desde cero esta vista se crea antes que la tabla del presupuesto del mes; sin
         # ella, la vista va sin esos renglones hasta el siguiente update.
         month_plan = ""
+        con_mes = "FALSE"
         if table_exists(self.env.cr, 'qb_sales_month_plan_line'):
             month_plan = """
                     UNION ALL
@@ -251,7 +265,7 @@ class QbSalesCompare(models.Model):
                            pl.mercado, b.id, b.state,
                            COALESCE(pl.amount, 0), 0.0, -COALESCE(pl.amount, 0),
                            COALESCE(pl.qty_m, 0), COALESCE(pl.qty_kg, 0), 0.0, 0.0, 0.0, 0.0,
-                           COALESCE(pl.amount, 0)
+                           COALESCE(pl.amount, 0), 0.0, 0.0, 0.0
                       FROM qb_sales_month_plan_line pl
                       JOIN sgi_sales_budget b ON b.company_id = pl.company_id AND b.kind = 'presupuesto'
                            AND b.state NOT IN ('obsoleto', 'reemplazado')
@@ -262,10 +276,22 @@ class QbSalesCompare(models.Model):
                        AND NOT EXISTS (
                            SELECT 1 FROM sgi_sales_budget_line l
                             WHERE l.budget_id = b.id AND l.mercado = pl.mercado
-                              AND date_trunc('month', l.date)::date = pl.month)"""
+                              AND date_trunc('month', l.date)::date = pl.month)
+                    UNION ALL
+                    SELECT 'mensual', pl.company_id, pl.month, EXTRACT(YEAR FROM pl.month)::int,
+                           COALESCE(p.commercial_partner_id, pl.partner_id),
+                           COALESCE(pl.articulo_id, pl.product_id), pl.product_id, NULL,
+                           pl.mercado, NULL, NULL,
+                           0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+                           COALESCE(pl.amount, 0),
+                           COALESCE(pl.amount, 0), -COALESCE(pl.amount, 0), COALESCE(pl.qty_m, 0)
+                      FROM qb_sales_month_plan_line pl
+                      LEFT JOIN res_partner p ON p.id = pl.partner_id"""
+            con_mes = """EXISTS (SELECT 1 FROM qb_sales_month_plan mp
+                                   WHERE mp.company_id = u.company_id AND mp.month = u.month)"""
         self.env.cr.execute("""
             CREATE OR REPLACE VIEW %s AS (
-                SELECT row_number() OVER () AS id, u.* FROM (
+                SELECT row_number() OVER () AS id, u.*, %s AS con_mes FROM (
                     SELECT 'presupuesto'::varchar AS fuente, l.company_id,
                            date_trunc('month', l.date)::date AS month,
                            EXTRACT(YEAR FROM l.date)::int AS year,
@@ -278,7 +304,8 @@ class QbSalesCompare(models.Model):
                            COALESCE(l.qty_m, 0) AS qty_m_budget, COALESCE(l.qty_kg, 0) AS qty_kg_budget,
                            0.0 AS qty_m_forecast, 0.0 AS qty_kg_forecast,
                            0.0 AS qty_m_real, 0.0 AS qty_kg_real,
-                           COALESCE(l.amount_budget, 0) AS amount
+                           COALESCE(l.amount_budget, 0) AS amount,
+                           0.0 AS amount_month_plan, 0.0 AS amount_diff_month, 0.0 AS qty_m_month
                       FROM sgi_sales_budget_line l
                       JOIN sgi_sales_budget b ON b.id = l.budget_id
                       LEFT JOIN res_partner p ON p.id = l.partner_id
@@ -289,7 +316,8 @@ class QbSalesCompare(models.Model):
                            COALESCE(f.articulo_id, f.product_id), f.product_id, NULL,
                            f.mercado, NULL, NULL,
                            0.0, 0.0, 0.0, 0.0, 0.0,
-                           COALESCE(f.qty_m, 0), COALESCE(f.qty_kg, 0), 0.0, 0.0, 0.0
+                           COALESCE(f.qty_m, 0), COALESCE(f.qty_kg, 0), 0.0, 0.0, 0.0,
+                           0.0, 0.0, 0.0
                       FROM qb_forecast_line f
                       LEFT JOIN res_partner p ON p.id = f.partner_id
                      WHERE f.active
@@ -297,11 +325,12 @@ class QbSalesCompare(models.Model):
                     SELECT 'real', a.company_id, a.month, a.year, a.partner_id,
                            a.articulo_id, a.product_id, NULL, a.mercado, NULL, NULL,
                            0.0, a.amount, a.amount, 0.0, 0.0, 0.0, 0.0,
-                           a.qty_m, a.qty_kg, a.amount
+                           a.qty_m, a.qty_kg, a.amount,
+                           0.0, a.amount, 0.0
                       FROM qb_sales_actual a
                      WHERE NOT a.es_saldo%s
                 ) u
-            )""" % (self._table, month_plan))
+            )""" % (self._table, con_mes, month_plan))
 
 
 MISSING_KINDS = [
