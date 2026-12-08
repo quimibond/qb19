@@ -73,25 +73,29 @@ class MrpProductionInspeccion(models.Model):
         'Rollos inspeccionados, sin cerrar', compute='_compute_inspeccion_completa_sin_cerrar', store=True,
         help='Orden en kg abierta con rollos finales registrados en Inspección: el baño ya se puede cerrar. Sus rollos '
              'finales no están en inventario hasta que se cierre.')
+    cliente_rollo_id = fields.Many2one(
+        'res.partner', 'Cliente', domain="[('parent_id', '=', False)]", copy=False, tracking=True,
+        help='3.34.1: el cliente de esta orden, de Contactos. Con él Inspección busca en las tablas P-I01-07 y P-I01-08 el '
+             'renglón del cliente y del artículo para validar los metros y los empalmes de cada rollo. Se elige a mano, '
+             'aquí o en la estación de Inspección; sin cliente (o sin renglón de ese cliente) no se valida.')
     cliente_metraje_id = fields.Many2one(
-        'mrp.rollo.metraje', 'Cliente (metraje y empalmes)', compute='_compute_cliente_metraje', store=True,
+        'mrp.rollo.metraje', 'Renglón de la tabla', compute='_compute_cliente_metraje', store=True,
         readonly=False, domain="[('id', 'in', metraje_disponible_ids)]",
-        help='3.34.0: el renglón de las tablas P-I01-07 y P-I01-08 contra el que Inspección valida los metros y los '
-             'empalmes de cada rollo. Se llena solo si el artículo tiene un solo cliente; con varios, se elige aquí o en la '
-             'estación de Inspección. Sin renglón no se valida.')
+        help='El renglón de las tablas del cliente y artículo de la orden. Se llena solo al elegir el cliente si hay un '
+             'único renglón; si hay varios, se elige aquí o en la estación.')
     metraje_disponible_ids = fields.Many2many('mrp.rollo.metraje', compute='_compute_metraje_disponible')
 
-    @api.depends('product_id')
+    @api.depends('product_id', 'cliente_rollo_id')
     def _compute_metraje_disponible(self):
         Metraje = self.env['mrp.rollo.metraje']
         for orden in self:
-            orden.metraje_disponible_ids = Metraje._para_producto(orden.product_id)
+            orden.metraje_disponible_ids = Metraje._para_producto(orden.product_id, orden.cliente_rollo_id) \
+                if orden.cliente_rollo_id else Metraje
 
-    @api.depends('product_id')
+    @api.depends('product_id', 'cliente_rollo_id')
     def _compute_cliente_metraje(self):
-        Metraje = self.env['mrp.rollo.metraje']
         for orden in self:
-            renglones = Metraje._para_producto(orden.product_id)
+            renglones = orden.metraje_disponible_ids
             if orden.cliente_metraje_id and orden.cliente_metraje_id in renglones:
                 continue
             orden.cliente_metraje_id = renglones if len(renglones) == 1 else False

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Quimibond - Taras y Bitácora de Rollos (Tela Acabada)',
-    'version': '19.0.3.34.0',
+    'version': '19.0.3.34.1',
     'category': 'Manufacturing',
     'summary': 'Tabla de taras por producto y operación, bitácora de rollos y pesaje en Rama de la MO en kg',
     'description': """
@@ -66,6 +66,8 @@ Diseño técnico v5.4, §8, §9, §12.1 y §13.
 * 3.34.0 (pruebas en piso, 2026-12-08): el rollo de Rama es solo registro y el de Inspección se registra directo (sin leer la
   etiqueta de Rama); metraje y empalmes por cliente (P-I01-07 y P-I01-08); merma por total de kg Rama contra Inspección;
   ETIQUETAR TRAMOS sustituye a QUITAR y JUNTAR TRAMOS; el desperdicio de tramos va al lote mensual de Rama.
+* 3.34.1: el cliente de la orden se elige de Contactos (sin selección automática) y con él se busca el renglón del
+  artículo en las tablas de metraje; el catálogo se liga a Contactos (botón «Ligar a Contactos»).
 * 3.30.0: los rollos clasificados entran todos a Toluca/Stock/Liberación (sin transferencias 10 → 14/15/16/17); el lote de cada
   rollo guarda su clasificación y las siglas de sus defectos. Interruptor en Ajustes para volver al flujo anterior.
 """,
