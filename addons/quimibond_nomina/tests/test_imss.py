@@ -16,6 +16,7 @@ from .common import liberar_referencias
 from odoo.addons.quimibond_nomina.models.imss import (
     anio_de_servicio, bimestre_rango, dias_vacaciones_lft, factor_integracion, linea_totales_idse,
     registro_patronal_plano)
+from odoo.addons.quimibond_nomina.models.hr_version import salario_diario
 
 
 class TestImss(TransactionCase):
@@ -244,3 +245,9 @@ class TestImss(TransactionCase):
         self.assertEqual(self.version._qb_imss_sdi(), linea.sdi_nuevo)
         mov = self.Mov.search([('employee_id', '=', self.emp.id), ('tipo', '=', '07')])
         self.assertEqual((mov.fecha, mov.sdi, mov.origen), (date(2026, 11, 1), linea.sdi_nuevo, 'bimestre'))
+
+    def test_salario_diario_como_la_nomina(self):
+        """Quincenal ÷ 15.2083 a 2 decimales (Abel Vallejo: 10,193.82 → 670.28), semanal ÷ 7."""
+        self.assertEqual(salario_diario(10193.82, 'bi-weekly'), 670.28)
+        self.assertEqual(salario_diario(2506.77, 'weekly'), 358.11)
+        self.assertEqual(salario_diario(0, 'weekly'), 0.0)
