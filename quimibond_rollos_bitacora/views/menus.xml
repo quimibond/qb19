@@ -18,6 +18,12 @@
               action="action_mrp_inspeccion_restriccion"
               groups="mrp.group_mrp_manager"
               sequence="62"/>
+    <menuitem id="menu_mrp_rollo_metraje"
+              name="Metraje por cliente"
+              parent="mrp.menu_mrp_configuration"
+              action="action_mrp_rollo_metraje"
+              groups="mrp.group_mrp_manager"
+              sequence="64"/>
     <menuitem id="menu_hr_employee_siglas"
               name="Siglas de operadores"
               parent="mrp.menu_mrp_configuration"

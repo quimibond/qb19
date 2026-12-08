@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- 3.34.0: tablas de metraje y empalmes por cliente (DAT P-I01-07 y P-I01-08). -->
+    <record id="view_mrp_rollo_metraje_list" model="ir.ui.view">
+        <field name="name">mrp.rollo.metraje.list</field>
+        <field name="model">mrp.rollo.metraje</field>
+        <field name="arch" type="xml">
+            <list string="Metraje y empalmes por cliente" editable="bottom">
+                <field name="cliente"/>
+                <field name="codigo"/>
+                <field name="codigo_cliente" optional="show"/>
+                <field name="metros_texto"/>
+                <field name="metros_min" optional="show"/>
+                <field name="metros_max" optional="show"/>
+                <field name="con_rango" optional="hide"/>
+                <field name="mts_entre_empalmes"/>
+                <field name="max_empalmes"/>
+                <field name="active" column_invisible="1"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_mrp_rollo_metraje_search" model="ir.ui.view">
+        <field name="name">mrp.rollo.metraje.search</field>
+        <field name="model">mrp.rollo.metraje</field>
+        <field name="arch" type="xml">
+            <search string="Metraje por cliente">
+                <field name="cliente"/>
+                <field name="codigo"/>
+                <field name="codigo_cliente"/>
+                <filter string="Sin rango" name="sin_rango" domain="[('con_rango', '=', False)]"/>
+                <filter string="Archivados" name="archivados" domain="[('active', '=', False)]"/>
+                <group>
+                    <filter string="Cliente" name="group_cliente" context="{'group_by': 'cliente'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_mrp_rollo_metraje" model="ir.actions.act_window">
+        <field name="name">Metraje por cliente</field>
+        <field name="res_model">mrp.rollo.metraje</field>
+        <field name="view_mode">list</field>
+    </record>
+</odoo>

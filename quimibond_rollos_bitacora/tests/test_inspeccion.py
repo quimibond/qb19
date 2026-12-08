@@ -36,13 +36,6 @@ class TestInspeccion(TransactionCase):
             'name': codigo, 'default_code': codigo, 'type': 'consu', 'is_storable': True,
             'uom_id': cls.kg.id, 'tracking': 'lot'})
 
-    def _wizard(self, **vals):
-        valores = {'production_id': self.orden.id, 'workorder_id': self.workorder.id, 'workcenter_id': self.centro.id,
-                   'empleado_numero': '1', 'rollo_codigo': self.rollo.name, 'clasificacion': 'PQ',
-                   'no_empalmes': 2, 'metros': 123.45}
-        valores.update(vals)
-        return valores
-
     # ------------------------------------------------------------ catálogo
     def test_01_catalogo_de_defectos_cargado(self):
         Defecto = self.env['calidad.defecto.tela']
@@ -70,46 +63,17 @@ class TestInspeccion(TransactionCase):
         Restriccion._validar_centro(self.centro9, exclusivo)
         Restriccion._validar_centro(self.centro, self.producto)  # artículo sin reglas
 
-    # ------------------------------------------------------------- wizard
-    def test_04_escaneo_encuentra_el_rollo_de_la_orden(self):
-        wiz = self.env['rollo.inspeccion.wizard'].new(self._wizard())
-        self.assertEqual(wiz.rollo_id, self.rollo)
-        self.assertFalse(wiz.rollo_no_encontrado)
-        self.assertEqual(wiz.pendientes, 1)
-        wiz.rollo_codigo = 'NO-EXISTE'
-        self.assertTrue(wiz.rollo_no_encontrado)
-        self.assertFalse(wiz.rollo_id)
-
-    def test_05_registrar_inspeccion_y_etiqueta(self):
-        wiz = self.env['rollo.inspeccion.wizard'].create(self._wizard(
-            defecto_ids=[Command.set(self.env['calidad.defecto.tela'].search([('clave', '=', 'AD')]).ids)]))
-        accion = wiz.action_confirmar()
-        self.assertTrue(accion.get('close_on_report_download'))
-        self.assertEqual(self.rollo.estado_inspeccion, 'inspeccionado')
-        self.assertEqual(self.rollo.clasificacion_inicial, 'PQ')
-        self.assertEqual(self.rollo.no_empalmes, 2)
-        self.assertAlmostEqual(self.rollo.metros_insp, 123.45)
-        self.assertEqual(self.rollo.workcenter_insp_id, self.centro)
-        zpl = self.rollo.zpl_etiqueta_preliminar
-        self.assertIn('^BCN', zpl)
-        self.assertIn('^FD%s^FS' % self.rollo._code128_zpl('INSPTEST-0001')[0], zpl)
-        self.assertIn('^XA^PW800^LL608', zpl)  # 10 x 7.6 cm (3.25.0)
-        self.assertIn('^FDPQ^FS', zpl)
-        self.assertIn('M: 123.45', zpl)
-        self.assertIn('KG: 50.00', zpl)  # Kgs = neto de Rama
-
-    def test_06_datos_obligatorios(self):
-        for cambio in ({'clasificacion': False}, {'metros': 0}, {'rollo_codigo': 'NO-EXISTE'}):
-            wiz = self.env['rollo.inspeccion.wizard'].create(self._wizard(**cambio))
-            with self.assertRaises(UserError):
-                wiz.action_confirmar()
-
     # ----------------------------------------------------- cierre de la orden
-    def test_07_no_cierra_con_rollos_pendientes(self):
+    def test_07_no_cierra_sin_rollos_registrados_en_inspeccion(self):
+        """3.34.0: los rollos de Rama son solo registro; el baño pide al menos un rollo registrado en Inspección, no que
+        cada rollo de Rama esté inspeccionado."""
         with self.assertRaises(UserError):
             self.orden._validar_rollos_inspeccionados()
-        self.rollo.estado_inspeccion = 'inspeccionado'
+        self.env['mrp.rollo.final'].create({
+            'name': 'INSPTEST-F001', 'secuencia': 1, 'production_id': self.orden.id, 'kg_neto': 49.0, 'metros': 123.45,
+            'clasificacion': 'PQ'})
         self.orden._validar_rollos_inspeccionados()
+        self.assertEqual(self.rollo.estado_inspeccion, 'pendiente')  # el control en Rama ya no cuenta
 
     # --------------------------------------------------------- desperdicio
     def test_08_desperdicio_requiere_subproducto(self):

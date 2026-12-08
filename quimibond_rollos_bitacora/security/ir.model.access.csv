@@ -10,7 +10,6 @@ access_calidad_defecto_tela_user,calidad.defecto.tela user,model_calidad_defecto
 access_calidad_defecto_tela_manager,calidad.defecto.tela manager,model_calidad_defecto_tela,mrp.group_mrp_manager,1,1,1,1
 access_mrp_inspeccion_restriccion_user,mrp.inspeccion.restriccion user,model_mrp_inspeccion_restriccion,mrp.group_mrp_user,1,0,0,0
 access_mrp_inspeccion_restriccion_manager,mrp.inspeccion.restriccion manager,model_mrp_inspeccion_restriccion,mrp.group_mrp_manager,1,1,1,1
-access_rollo_inspeccion_wizard_user,rollo.inspeccion.wizard user,model_rollo_inspeccion_wizard,mrp.group_mrp_user,1,1,1,1
 access_rollo_desperdicio_rama_wizard_user,rollo.desperdicio.rama.wizard user,model_rollo_desperdicio_rama_wizard,mrp.group_mrp_user,1,1,1,1
 access_mrp_rollo_final_user,mrp.rollo.final user,model_mrp_rollo_final,mrp.group_mrp_user,1,1,1,0
 access_mrp_rollo_final_manager,mrp.rollo.final manager,model_mrp_rollo_final,mrp.group_mrp_manager,1,1,1,1
@@ -24,5 +23,6 @@ access_mrp_rollo_acceso_user,mrp.rollo.acceso user,model_mrp_rollo_acceso,mrp.gr
 access_mrp_rollo_acceso_manager,mrp.rollo.acceso manager,model_mrp_rollo_acceso,mrp.group_mrp_manager,1,1,0,0
 access_mrp_desperdicio_bolsa_user,mrp.desperdicio.bolsa user,model_mrp_desperdicio_bolsa,mrp.group_mrp_user,1,0,0,0
 access_mrp_desperdicio_bolsa_manager,mrp.desperdicio.bolsa manager,model_mrp_desperdicio_bolsa,mrp.group_mrp_manager,1,1,1,1
-access_rollo_tramo_wizard_user,rollo.tramo.wizard user,model_rollo_tramo_wizard,mrp.group_mrp_user,1,1,1,1
-access_rollo_tramos_juntar_wizard_user,rollo.tramos.juntar.wizard user,model_rollo_tramos_juntar_wizard,mrp.group_mrp_user,1,1,1,1
+access_rollo_tramos_etiquetar_wizard_user,rollo.tramos.etiquetar.wizard user,model_rollo_tramos_etiquetar_wizard,mrp.group_mrp_user,1,1,1,1
+access_mrp_rollo_metraje_user,mrp.rollo.metraje user,model_mrp_rollo_metraje,mrp.group_mrp_user,1,0,0,0
+access_mrp_rollo_metraje_manager,mrp.rollo.metraje manager,model_mrp_rollo_metraje,mrp.group_mrp_manager,1,1,1,1
