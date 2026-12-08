@@ -1320,8 +1320,8 @@ lectura o valores en memoria del CFDI de cada recibo.
 | Modelos `qb.nomina.cuadrilla` y `qb.nomina.festivo` (tablas nuevas), campo `qb_cuadrilla_id` en `hr.employee` y menús «Cuadrillas de turno» y «Festivos» (1.24.0) | al instalar | nacen vacíos; la cuadrilla escribe `qb_turno` de sus integrantes sin turno fijo al cambiar su turno o sus integrantes |
 | Tipo de entrada `FESTIVO`, campo `he_fijas` en `qb.nomina.cuadrilla` y concepto NOI «FESTIVO TRABAJADO» (1.26.0) | al instalar; la entrada se liga a `MX_REGULAR` en cada actualización | registros propios del módulo (`noupdate`) |
 | Campos `en_semanal`, `en_quincenal`, `en_cdmx` en `qb.nomina.concepto.noi`, conceptos P021 OTRAS PERCEPCIONES, P014 DESPENSA (quincenales) y D008 (CDMX) y, en una base con el catálogo cargado, xmlid de P015 PREMIOS DE ASISTENCIA y P026, nóminas de P015/P017/D006/vales y clave P028 del festivo (1.29.0) | al actualizar a 1.29.0 | sólo en conceptos que siguen en las tres nóminas y el festivo sin clave; lo que RH haya cambiado se respeta |
-| Fila de `hr.salary.rule`, `l10n.mx.concept`, `res.company`, `res.partner`; `hr.payslip` fuera de «Pasar a recibos» | nunca | — |
 | Estructura «Finiquito y liquidación» (`MX_SEPARATION`): entrada `FIN_FONDO`, reglas `PA`, `PP`, `FAP`, `FAE`, `FA_EMPRESA` (copias de «Paga regular») y `FONDO_FIN` (1.51.0, `qb_nomina_asegurar_estructura_finiquito`) | al instalar/actualizar y antes de calcular una baja | solo crea lo que falta; no cambia reglas existentes. Modelos `qb.nomina.baja` y `qb.nomina.baja.linea` nacen vacíos |
+| Fila **existente** de `hr.salary.rule`, `l10n.mx.concept`, `res.company`, `res.partner`; `hr.payslip` fuera de «Pasar a recibos» y de «Calcular» de una baja (1.51.0) | nunca | — |
 
 Las reglas `H_SENC`, `ISR`, `SUBSIDY` (2026-09-29), `FONACOT` (2026-10-02 y
 1.16.0), `INFONAVIT` (1.12.0 y 1.16.0), `SUBSIDY_CURRENT_MONTH` y `PVAC_TAX`
