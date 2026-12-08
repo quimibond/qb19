@@ -1778,3 +1778,5 @@ abrirlo a mano, se perdía al cerrarlo y no cuadraba con la hoja de RH. Desde
   vigente por los días del bimestre, cada uno por separado, y despensa
   (`quimibond_nomina.sdi_despensa_codigos`, `TAX_MEAL_VOUCH,NO_TAX_MEAL_VOUCHER`)
   arriba del 40 % de la UMA diaria por día. Salen en columnas propias.
+
+**1.50.1:** el campo `name` del SDI del bimestre se llama «Periodo» (tenía la misma etiqueta «Bimestre» que el campo `bimestre` y Odoo lo marcaba en el registro).
