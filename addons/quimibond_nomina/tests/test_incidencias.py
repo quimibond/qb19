@@ -613,7 +613,7 @@ class TestIncidenciasGenerar(TransactionCase):
                          'la versión quincenal más nueva manda aunque la semanal siga abierta')
 
     def test_periodo_quincenal(self):
-        """1.43.0: la lista quincenal va del 1 al 15 o del 16 a fin de mes, sin corte de miércoles."""
+        """1.45.0: la lista quincenal va del 1 al 15 o del 16 a fin de mes, sin corte de miércoles."""
         Lista = self.env['qb.nomina.incidencias']
         q1 = Lista.create({'nomina': 'quincenal', 'fecha_inicio': date(2026, 10, 9)})
         self.assertEqual((q1.fecha_inicio, q1.fecha_fin, q1.corte),
@@ -769,7 +769,7 @@ class TestIncidenciasPasarARecibos(TransactionCase):
 
 
 class TestCatalogoTurnos(TransactionCase):
-    """Los turnos se editan en la base (1.43.0) y la lista los usa."""
+    """Los turnos se editan en la base (1.45.0) y la lista los usa."""
 
     def tearDown(self):
         calc.usar_turnos(**calc.TURNOS_FABRICA)

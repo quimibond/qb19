@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <!-- Turnos de fábrica (1.43.0). noupdate: RH los edita en Nómina → Incidencias → Turnos. -->
+    <!-- Turnos de fábrica (1.45.0). noupdate: RH los edita en Nómina → Incidencias → Turnos. -->
     <data noupdate="1">
         <record id="turno_1" model="qb.nomina.turno">
             <field name="codigo">1</field>

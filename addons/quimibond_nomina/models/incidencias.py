@@ -50,7 +50,7 @@ CAMPOS_PENDIENTES = ('faltas', 'falta_horas', 'retardos', 'retardo_min', 'extra_
                      'dias_con_extra', 'dom_horas', 'festivos_trabajados')
 TZ_DEFAULT = 'America/Mexico_City'
 NOMINAS = [('semanal', "Semanal"), ('quincenal', "Quincenal Toluca"), ('cdmx', "Quincenal CDMX")]
-# Lo que suman las semanas de un periodo quincenal (1.43.0).
+# Lo que suman las semanas de un periodo quincenal (1.45.0).
 CAMPOS_SUMA = ('horas_base', 'faltas', 'falta_horas', 'incap_dias', 'horas_sin_goce', 'retardos', 'retardo_min',
                'salidas_antes', 'salida_min', 'extra_horas', 'he_propuestas', 'dias_con_extra', 'dom_horas',
                'comida_min', 'comidas_largas', 'festivos_trabajados')
@@ -218,7 +218,7 @@ class QbNominaIncidencias(models.Model):
         return (empleado.sudo().registration_number or '').upper().startswith('S-')
 
     def _contratos(self, lunes=None):
-        """Semanal: los de la semana del ``lunes``. Quincenal: los del periodo de la lista (1.43.0)."""
+        """Semanal: los de la semana del ``lunes``. Quincenal: los del periodo de la lista (1.45.0)."""
         self.ensure_one()
         if self.nomina and self.nomina != 'semanal' and not lunes:
             return self._contratos_periodo(self.fecha_inicio, self.fecha_fin)
@@ -428,7 +428,7 @@ class QbNominaIncidencias(models.Model):
             r['notas'].insert(0, 'Solo checa entrada (ficha del empleado): sin tiempo extra ni salidas antes')
 
     def _calcular_periodo(self, contratos, hoy):
-        """Quincenal (1.43.0): las reglas de la semanal, semana por semana (lunes a domingo) de las que tocan
+        """Quincenal (1.45.0): las reglas de la semanal, semana por semana (lunes a domingo) de las que tocan
         el periodo, contando solo los días del periodo (el contrato se recorta a sus fechas), y sumadas. El
         tope de 9 HE dobles y el de prima dominical siguen siendo por semana. Mismo formato que
         ``_calcular``, con ``dias_periodo`` (los días con algo que anotar) en lugar de las columnas Lu–Do."""

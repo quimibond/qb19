@@ -92,7 +92,7 @@ la nómina 49):
   30 en jornadas de 10 horas o menos y 45 en las de 12 (``comida_permitida``).
 * **Turno 7** (Ciruelos, CDMX): 08:00 a 18:30 de lunes a viernes (Jose, 8-dic-2026;
   antes 09:00 a 16:00). El checador no lo propone; solo cuenta si RH lo tiene en la ficha.
-* Desde 1.43.0 los turnos se editan en Nómina → Incidencias → Turnos; estos son los de fábrica.
+* Desde 1.45.0 los turnos se editan en Nómina → Incidencias → Turnos; estos son los de fábrica.
 * **Festivos** (calendario de RH, ``qb.nomina.festivo``): un festivo sin
   trabajar se paga («F», no es falta); trabajado se anota en «Festivos
   trabajados» para pagarlo como el art. 75 de la LFT (salario doble además del
@@ -185,7 +185,7 @@ TURNOS_NOMBRE = [
     ('6', "6 · 19:00 a 07:00, sábado a lunes"),
     ('7', "7 · 08:00 a 18:30, lunes a viernes (Ciruelos)"),
 ]
-# 1.43.0: los turnos se editan en Nómina → Incidencias → Turnos (``qb.nomina.turno``). Lo de arriba es el
+# 1.45.0: los turnos se editan en Nómina → Incidencias → Turnos (``qb.nomina.turno``). Lo de arriba es el
 # catálogo de fábrica (y el de las pruebas puras); la lista carga el de la base con ``usar_turnos``.
 TURNOS_FABRICA = {
     'turnos': {k: dict(v) for k, v in TURNOS.items()}, 'nombres': list(TURNOS_NOMBRE), 'solo_rh': SOLO_RH,

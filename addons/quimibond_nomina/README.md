@@ -1566,7 +1566,26 @@ desde el 1-ene) o se cambia el parámetro del sistema (jornada máxima), y luego
 se revisa a esa fecha. Si la ley trae algo que no se revisa hoy, se agrega una
 función con `@revision(...)` en ese archivo y aparece sola en la pantalla.
 
-### 40. «Cómo checa»: solo entrada y no checa (1.43.0, con qb_checador 1.10.0)
+### 40. Créditos Infonavit y FONACOT en la versión nueva del contrato (1.44.0)
+
+En Odoo 19 los créditos cuelgan de la **versión** del contrato (`hr.version`)
+y un aumento de sueldo es una versión nueva: Odoo la crea copiando la vigente
+con `copy_data()`, que no copiaba los créditos. La versión nueva nacía sin
+Infonavit ni FONACOT y el recibo dejaba de retener (pregunta de Jose,
+8-dic-2026). Desde 1.44.0 (`models/creditos.py`) la copia lleva los créditos
+**en progreso**, con todos sus datos (cuota, inicio y fin del descuento); los
+cerrados se quedan en la versión vieja. Cada versión tiene su propia ficha:
+la vieja conserva su historial y cerrar el crédito en la nueva no la toca.
+
+**Terminar un crédito** (ya pagado, o aviso de suspensión): no se borra, se
+pone **Estado = Cerrado** en la ficha del crédito (pestaña de nómina del
+empleado). Deja de retener desde el siguiente recibo que se calcule. En
+Infonavit también se puede poner **Fin del descuento** (1.44.0): los recibos
+que empiezan después de esa fecha ya no lo cobran. Sirve para un cambio de
+cuota con fecha: la ficha vieja con fin al último día y la nueva con inicio al
+día siguiente.
+
+### 41. «Cómo checa»: solo entrada y no checa (1.45.0, con qb_checador 1.10.0)
 
 Jose, 8-dic-2026: los vendedores de Ciruelos solo checan entrada y hay quien no
 checa nunca (Verónica Luna). La ficha del empleado trae **Cómo checa** (de
@@ -1577,7 +1596,7 @@ extra; con **No checa** se paga su horario, sin faltas, retardos ni extra por
 checador (las faltas van como ausencias). Hoy esas personas son quincenales
 (C-), que no entran a la lista semanal; la regla queda lista para quien sí.
 
-### 41. Turnos editables (1.43.0)
+### 42. Turnos editables (1.45.0)
 
 Jose, 8-dic-2026: el turno 7 de Ciruelos estaba mal (09:00 a 16:00; es de 08:00
 a 18:30, lunes a viernes) y quiere editar los turnos él. Nuevo catálogo
@@ -1593,7 +1612,7 @@ asignar sin versión nueva. La lista carga el catálogo antes de calcular
 (`incidencias_calculo.usar_turnos`); el cambio cuenta desde la siguiente vez
 que se genere.
 
-### 42. Lista de incidencias quincenal en el mismo menú (1.43.0)
+### 43. Lista de incidencias quincenal en el mismo menú (1.45.0)
 
 Jose (8-dic-2026) quiere la quincenal igual que la semanal, no solo un reporte.
 La lista (`qb.nomina.incidencias`) trae el campo **Nómina**: Semanal, Quincenal
