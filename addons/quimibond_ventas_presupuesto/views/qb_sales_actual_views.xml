@@ -60,7 +60,7 @@
                 <filter name="sin_saldos" string="Sin saldos ni desperdicio" domain="[('es_saldo', '=', False)]"/>
                 <separator/>
                 <filter name="este_anio" string="Este año"
-                        domain="[('date', '&gt;=', (context_today().replace(month=1, day=1)).strftime('%Y-%m-%d'))]"/>
+                        domain="[('date', '&gt;=', (context_today() + relativedelta(month=1, day=1)).strftime('%Y-%m-%d'))]"/>
                 <filter name="filtro_fecha" string="Fecha de factura" date="date"/>
                 <separator/>
                 <filter name="proyectos" string="Proyectos" domain="[('es_proyecto', '=', True)]"/>
@@ -160,13 +160,13 @@
                         domain="['|', ('fuente', 'not in', ('presupuesto', 'presupuesto_mes')), ('budget_state', 'in', ('borrador', 'revisado'))]"/>
                 <separator/>
                 <filter name="este_anio" string="Este año"
-                        domain="[('month', '&gt;=', (context_today().replace(month=1, day=1)).strftime('%Y-%m-%d')),
-                                 ('month', '&lt;', (context_today().replace(month=1, day=1) + relativedelta(years=1)).strftime('%Y-%m-%d'))]"/>
+                        domain="[('month', '&gt;=', (context_today() + relativedelta(month=1, day=1)).strftime('%Y-%m-%d')),
+                                 ('month', '&lt;', ((context_today() + relativedelta(month=1, day=1)) + relativedelta(years=1)).strftime('%Y-%m-%d'))]"/>
                 <filter name="anio_anterior" string="Año anterior"
-                        domain="[('month', '&gt;=', (context_today().replace(month=1, day=1) - relativedelta(years=1)).strftime('%Y-%m-%d')),
-                                 ('month', '&lt;', (context_today().replace(month=1, day=1)).strftime('%Y-%m-%d'))]"/>
+                        domain="[('month', '&gt;=', ((context_today() + relativedelta(month=1, day=1)) - relativedelta(years=1)).strftime('%Y-%m-%d')),
+                                 ('month', '&lt;', (context_today() + relativedelta(month=1, day=1)).strftime('%Y-%m-%d'))]"/>
                 <filter name="a_la_fecha" string="Hasta el mes pasado"
-                        domain="[('month', '&lt;', (context_today().replace(day=1)).strftime('%Y-%m-%d'))]"/>
+                        domain="[('month', '&lt;', (context_today() + relativedelta(day=1)).strftime('%Y-%m-%d'))]"/>
                 <filter name="filtro_mes" string="Mes" date="month"/>
                 <separator/>
                 <filter name="sin_pronostico" string="Sin pronóstico" domain="[('fuente', '!=', 'pronostico')]"/>
