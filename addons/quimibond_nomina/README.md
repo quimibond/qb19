@@ -1511,3 +1511,34 @@ las primeras 9 son **dobles** (`HE_DOBLE`) y el resto va como **horas sencillas*
 (bono rama, pendientes). Se quitan la columna «HE triples» y la entrada
 `HE_TRIPLE` de «Pasar a recibos». Da igual si RH captura el excedente en «HE
 autorizadas» o en «Sencillas a mano»: las dos se pagan al 100 %.
+
+### 38. Lista de incidencias por lote, para la quincenal (1.41.0)
+
+La lista semanal (sección 13) sale del checador y solo toma la nómina semanal.
+Las quincenales de Toluca y CDMX no tenían cómo sacar sus incidencias (pedido
+de Jose, 8-dic-2026). El asistente de reportes trae un tercer reporte, **Lista
+de incidencias**, en Nómina → Incidencias → Lista quincenal (por lote), en
+Nómina → Reportes NOI → Lista de incidencias o desde el lote (Acción →
+Reportes de nómina (NOI)). Por lote o por periodo, PDF o Excel; solo lee.
+El campo **Nómina** (Todas, Semanal, Quincenal Toluca, Quincenal CDMX, Otra)
+deja solo esos recibos, por el prefijo de la referencia (`S-`, `Q-`, `C-`) o,
+sin prefijo, la periodicidad del contrato; sirve también para los otros dos
+reportes. El Excel trae columnas **Periodicidad** (Semanal, Quincenal, Otra) y
+**Sede** (Toluca, México, Otra) con filtro.
+
+Un renglón por recibo con:
+
+* **Días** pagados por tipo de entrada de trabajo (`worked_days_line_ids`).
+* **Ausencias aprobadas** de la app Vacaciones que caen en el periodo del
+  recibo, en cuatro columnas: vacaciones, incapacidad (`LEAVE1000/1100/1200`),
+  permiso con goce y permiso sin goce (`LEAVE90` o tipo sin goce), igual que la
+  lista semanal. Completa dentro del periodo cuenta sus días de Odoo; si cruza
+  el corte, los días naturales que caen dentro (`dias_en_periodo`).
+* **Entradas del recibo**: primero las incidencias (`FALTAS`, `HE_DOBLE`,
+  `H_SENCILLA`, `DOM`, `FESTIVO`, `HE_DIAS`) y luego las demás por nombre
+  (préstamos, vales, prima vacacional…), con el valor capturado.
+
+El Excel trae además la hoja **Ausencias** con cada ausencia (fechas, días,
+días en el periodo y estado; las que están por aprobar salen marcadas «no
+suma»). El PDF muestra solo las columnas que tienen algo. Los retardos salen
+del checador y solo están en la lista semanal.
