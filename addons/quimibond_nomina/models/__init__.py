@@ -16,3 +16,4 @@ from . import reporte_nomina
 from . import incapacidad
 from . import pension
 from . import prestamos
+from . import prima_vacacional
