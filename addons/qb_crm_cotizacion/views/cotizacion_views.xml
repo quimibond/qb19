@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_qb_cotizador_cotizacion_form_qb_crm" model="ir.ui.view">
+        <field name="name">qb.cotizador.cotizacion.form.qb.crm</field>
+        <field name="model">qb.cotizador.cotizacion</field>
+        <field name="inherit_id" ref="qb_cotizador.view_qb_cotizador_cotizacion_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='atencion_a']" position="after">
+                <field name="lead_id" invisible="not lead_id" readonly="1"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_qb_cotizador_cotizacion_search_qb_crm" model="ir.ui.view">
+        <field name="name">qb.cotizador.cotizacion.search.qb.crm</field>
+        <field name="model">qb.cotizador.cotizacion</field>
+        <field name="inherit_id" ref="qb_cotizador.view_qb_cotizador_cotizacion_search"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='user_id']" position="after">
+                <field name="lead_id"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>
