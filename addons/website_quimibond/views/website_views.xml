@@ -12,6 +12,8 @@
                 <field name="qb_url_agendar" invisible="not qb_diseno_b2b" placeholder="/appointment/1"/>
                 <field name="qb_llamadas_user_id" invisible="not qb_diseno_b2b"/>
                 <field name="qb_llamadas_confeccion_user_id" invisible="not qb_diseno_b2b"/>
+                <field name="qb_respaldo_correos" invisible="not qb_diseno_b2b" placeholder="direccion@quimibond.com"/>
+                <field name="qb_acuse_cliente" invisible="not qb_diseno_b2b"/>
                 <field name="qb_certificado_ids" invisible="not qb_diseno_b2b" widget="many2many_binary"/>
                 <field name="qb_resumen_correos" invisible="not qb_diseno_b2b" placeholder="direccion@quimibond.com, ventas@quimibond.com"/>
             </xpath>
