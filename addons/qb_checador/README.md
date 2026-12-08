@@ -315,7 +315,7 @@ Por persona, en orden de tiempo:
   horas por día; 8 sin horario), con `out_mode = technical`. No queda
   huérfana. Al marcar a alguien «Solo entrada», sus asistencias de los últimos
   60 días que se cerraron en cero se cierran con su jornada (sin pasar de la
-  siguiente). **No checa** no cambia nada aquí; lo usa la lista de incidencias
+  siguiente; desde 1.10.1 sin mirar `out_mode`, que en la base quedó «manual»). **No checa** no cambia nada aquí; lo usa la lista de incidencias
   de `quimibond_nomina` para no marcar faltas.
 - Dos checadas en menos de `qb_checador.minutos_duplicado` minutos (default 2)
   son la misma: la segunda queda **ignorada**.

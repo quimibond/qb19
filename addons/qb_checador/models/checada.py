@@ -401,9 +401,9 @@ class Checada(models.Model):
         desde = fields.Datetime.now() - timedelta(days=dias)
         rehechas = 0
         for emp in empleados.sudo():
+            # Sin filtrar por out_mode: en la base las cerradas en cero quedaron con «manual» (8-dic-2026).
             asistencias = Att.search([('employee_id', '=', emp.id), ('in_mode', '=', 'checador'),
-                                      ('out_mode', '=', 'technical'), ('check_in', '>=', desde),
-                                      ('check_out', '!=', False)], order='check_in')
+                                      ('check_in', '>=', desde), ('check_out', '!=', False)], order='check_in')
             for att in asistencias:
                 if att.check_out - att.check_in > timedelta(minutes=1):
                     continue
