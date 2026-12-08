@@ -20,6 +20,12 @@ Flujo:
    horas se cierra en cero horas y se marca «huérfana»: nunca se le
    acreditan horas que nadie vio.
 3. Lo huérfano y lo sin empleado lo resuelve el supervisor en la lista.
+
+Quien en su ficha tiene «Cómo checa» = **Solo entrada** (vendedores que salen a
+ruta desde la oficina) no pasa por el paso 2: la primera checada del día abre
+su asistencia, las demás de ese día se le pegan sin cambiar nada, y el mismo
+cron la cierra al cumplir su jornada (``hr.employee._qb_horas_jornada``). No
+queda huérfana ni se le cuentan horas de más.
 """
 import logging
 from datetime import timedelta
@@ -42,6 +48,8 @@ SEPARACION_DEFAULT = 8
 HISTORIAL_DIAS = 60
 HORA_PARECIDA_MIN = 90
 HISTORIAL_MINIMO = 3
+# Al marcar a alguien «Solo entrada», sus asistencias de estos días que se cerraron en cero se rehacen.
+REHACER_DIAS = 60
 
 ESTADOS = [
     ('nueva', "Nueva"),
@@ -304,7 +312,113 @@ class Checada(models.Model):
             except ValidationError as e:
                 _logger.warning("qb_checador: no se pudieron emparejar las checadas de %s: %s", empleado.name, e)
                 checadas.filtered(lambda c: c.state == 'nueva').write({'state': 'error', 'nota': str(e)[:200]})
+        self._cerrar_solo_entrada()
         return hechas
+
+    # ------------------------------------------------------------------
+    # Solo entrada
+    # ------------------------------------------------------------------
+    @staticmethod
+    def _dia_local(ts, tz):
+        return pytz.utc.localize(ts).astimezone(tz).date()
+
+    def _tz_empleado(self, empleado, checada=None):
+        nombre = (checada and checada.equipo_id and checada.equipo_id.tz) or empleado.sudo().tz \
+            or 'America/Mexico_City'
+        try:
+            return pytz.timezone(nombre)
+        except pytz.UnknownTimeZoneError:
+            return pytz.timezone('America/Mexico_City')
+
+    def _fin_jornada(self, asistencia, tz):
+        horas = asistencia.employee_id.sudo()._qb_horas_jornada(self._dia_local(asistencia.check_in, tz))
+        return asistencia.check_in + timedelta(hours=horas)
+
+    @staticmethod
+    def _cerrar_en(asistencia, fin):
+        # En dos escrituras: hr.attendance.write cambia «technical» a «manual» si en los mismos valores va check_out.
+        asistencia.write({'check_out': fin})
+        asistencia.write({'out_mode': 'technical'})
+
+    def _emparejar_solo_entrada(self, empleado, checadas, dup):
+        """Quien solo checa entrada: una asistencia por día desde su primera checada; las demás del día se
+        le pegan. El cierre lo hace ``_cerrar_solo_entrada`` al cumplir la jornada."""
+        Att = self.env['hr.attendance'].sudo()
+        checadas = checadas.sorted(key=lambda c: (c.timestamp, c.id))
+        previa = self.search([('employee_id', '=', empleado.id), ('state', 'in', ('emparejada', 'ignorada', 'huerfana')),
+                              ('timestamp', '<', checadas[0].timestamp)], order='timestamp desc', limit=1)
+        ts_previa = previa.timestamp if previa else None
+        hechas = 0
+        for c in checadas:
+            if ts_previa and c.timestamp - ts_previa <= dup:
+                c.write({'state': 'ignorada', 'nota': "Repetida: %s después de la anterior" % (c.timestamp - ts_previa)})
+                continue
+            ts_previa = c.timestamp
+            tz = self._tz_empleado(empleado, c)
+            ultima = Att.search([('employee_id', '=', empleado.id), ('check_in', '<=', c.timestamp)],
+                                order='check_in desc', limit=1)
+            if ultima and self._dia_local(ultima.check_in, tz) == self._dia_local(c.timestamp, tz):
+                c.write({'state': 'emparejada', 'attendance_id': ultima.id,
+                         'nota': "Otra checada del día (solo checa entrada): no cambia la asistencia"})
+                continue
+            if Att.search_count([('employee_id', '=', empleado.id), ('check_in', '>', c.timestamp)]):
+                c.write({'state': 'huerfana', 'nota': "Llegó fuera de orden: hay una asistencia posterior"})
+                continue
+            if ultima and not ultima.check_out:
+                self._cerrar_en(ultima, min(self._fin_jornada(ultima, tz), c.timestamp))
+            asistencia = Att.create({
+                'employee_id': empleado.id,
+                'check_in': c.timestamp,
+                'in_mode': 'checador',
+                'qb_checada_in_id': c.id,
+            })
+            c.write({'state': 'emparejada', 'attendance_id': asistencia.id})
+            hechas += 1
+        return hechas
+
+    @api.model
+    def _cerrar_solo_entrada(self, ahora=None):
+        """Cierra al cumplir su jornada las asistencias abiertas de quien solo checa entrada."""
+        ahora = ahora or fields.Datetime.now()
+        abiertas = self.env['hr.attendance'].sudo().search([
+            ('check_out', '=', False), ('in_mode', '=', 'checador'),
+            ('employee_id.qb_modo_checada', '=', 'solo_entrada'),
+        ])
+        cerradas = 0
+        for att in abiertas:
+            fin = self._fin_jornada(att, self._tz_empleado(att.employee_id, att.qb_checada_in_id))
+            if fin <= ahora:
+                self._cerrar_en(att, fin)
+                cerradas += 1
+        return cerradas
+
+    @api.model
+    def _rehacer_solo_entrada(self, empleados, dias=REHACER_DIAS):
+        """Al pasar a alguien a «Solo entrada»: sus asistencias del checador de los últimos ``dias`` que se
+        cerraron en cero por no tener salida se cierran con su jornada (sin pasar de la siguiente) y la
+        checada deja de estar huérfana. Devuelve cuántas se rehicieron."""
+        Att = self.env['hr.attendance'].sudo()
+        desde = fields.Datetime.now() - timedelta(days=dias)
+        rehechas = 0
+        for emp in empleados.sudo():
+            asistencias = Att.search([('employee_id', '=', emp.id), ('in_mode', '=', 'checador'),
+                                      ('out_mode', '=', 'technical'), ('check_in', '>=', desde),
+                                      ('check_out', '!=', False)], order='check_in')
+            for att in asistencias:
+                if att.check_out - att.check_in > timedelta(minutes=1):
+                    continue
+                tz = self._tz_empleado(emp, att.qb_checada_in_id)
+                fin = self._fin_jornada(att, tz)
+                siguiente = Att.search([('employee_id', '=', emp.id), ('check_in', '>', att.check_in)],
+                                       order='check_in', limit=1)
+                if siguiente:
+                    fin = min(fin, siguiente.check_in)
+                self._cerrar_en(att, fin)
+                if att.qb_checada_in_id.state == 'huerfana':
+                    att.qb_checada_in_id.write({'state': 'emparejada', 'attendance_id': att.id,
+                                                'nota': "Solo checa entrada: cerrada con su jornada"})
+                rehechas += 1
+        return rehechas
 
     @staticmethod
     def _mismo_turno(asistencia, ts, turno_max, separacion):
@@ -353,6 +467,8 @@ class Checada(models.Model):
                 and cerca(checada.timestamp, entradas) >= HISTORIAL_MINIMO)
 
     def _emparejar_empleado(self, empleado, checadas, dup, turno_max, separacion):
+        if empleado.sudo().qb_modo_checada == 'solo_entrada':
+            return self._emparejar_solo_entrada(empleado, checadas, dup)
         Att = self.env['hr.attendance'].sudo()
         checadas = checadas.sorted(key=lambda c: (c.timestamp, c.id))
         previa = self.search([('employee_id', '=', empleado.id), ('state', 'in', ('emparejada', 'ignorada', 'huerfana')),

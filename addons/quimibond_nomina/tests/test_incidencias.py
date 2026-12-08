@@ -506,6 +506,31 @@ class TestIncidenciasGenerar(TransactionCase):
         self.assertEqual(linea.he_propuestas, 6, 'turno 4: 6 HE fijas por completar el jueves')
         self.assertIn('Turno 4 según checador', linea.observaciones)
 
+    def test_solo_entrada_sin_extra_ni_salidas(self):
+        """Vendedor que solo checa entrada: el día con entrada cuenta trabajado, el que no checó es falta,
+        y no hay salidas antes ni tiempo extra (el sábado tampoco)."""
+        self.empleado.write({'qb_turno': '1', 'qb_modo_checada': 'solo_entrada'})
+        self._checar([dt(2026, 10, d, 7, 5) for d in (12, 14, 15, 16)] + [dt(2026, 10, 17, 9, 0)])
+        lista = self.env['qb.nomina.incidencias'].create({'fecha_inicio': LUNES, 'corte': date(2026, 10, 18)})
+        lista.action_generar()
+        linea = lista.linea_ids.filtered(lambda l: l.employee_id == self.empleado)
+        self.assertEqual((linea.dia_0, linea.dia_1), ('10', '0'))
+        self.assertEqual(linea.faltas, 1)
+        self.assertEqual((linea.he_propuestas, linea.salidas_antes), (0, 0))
+        self.assertIn('Solo checa entrada', linea.observaciones)
+
+    def test_no_checa_sin_faltas(self):
+        """Quien no checa: una checada suelta no hace que los demás días sean faltas."""
+        self.empleado.qb_modo_checada = 'no_checa'
+        self._checar([dt(2026, 10, 12, 7, 0)])
+        lista = self.env['qb.nomina.incidencias'].create({'fecha_inicio': LUNES, 'corte': date(2026, 10, 18)})
+        lista.action_generar()
+        linea = lista.linea_ids.filtered(lambda l: l.employee_id == self.empleado)
+        self.assertEqual((linea.faltas, linea.retardos, linea.he_propuestas), (0, 0, 0))
+        self.assertFalse(linea.sin_checadas)
+        self.assertAlmostEqual(linea.horas_base, 48.0)
+        self.assertIn('No checa', linea.observaciones)
+
     def test_cuadrilla_escribe_el_turno_y_rota(self):
         liberar_referencias(self.env, 'S-904', 'S-905')
         uno = self.env['hr.employee'].create({'name': 'Prueba Cuadrilla Uno', 'registration_number': 'S-904'})

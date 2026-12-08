@@ -304,16 +304,52 @@ class QbNominaIncidencias(models.Model):
         resultado = {}
         for version in contratos:
             emp = version.employee_id
-            turno, nota_turno = self._turno_semana(emp, version, marcas.get(emp.id, []),
+            modo = emp.sudo().qb_modo_checada
+            marcas_emp = marcas.get(emp.id, [])
+            if modo == 'no_checa':
+                marcas_emp = []
+            elif modo == 'solo_entrada':
+                marcas_emp = self._con_salida_de_jornada(emp, marcas_emp)
+            turno, nota_turno = self._turno_semana(emp, version, marcas_emp,
                                                    ausencias.get(emp.id, {}), hoys[0], lunes)
             rs = [calc.calcular_semana(
-                lunes, programado[emp.id], calc.marcas_hasta(marcas.get(emp.id, []), hoy, turno=calc.TURNOS.get(turno)),
+                lunes, programado[emp.id], calc.marcas_hasta(marcas_emp, hoy, turno=calc.TURNOS.get(turno)),
                 ausencias.get(emp.id, {}), version.contract_date_start, version.contract_date_end,
                 hoy, entradas, turno=turno if turno in calc.TURNOS else None,
                 comida_max=comida_max, sindicalizado=self._sindicalizado(emp), festivos=festivos,
                 he_fijas=bool(emp.sudo().qb_cuadrilla_id.he_fijas)) for hoy in hoys]
+            for r in rs:
+                self._ajustar_modo_checada(r, modo, programado[emp.id])
             resultado[emp.id] = (version, turno, nota_turno, rs)
         return resultado
+
+    @staticmethod
+    def _con_salida_de_jornada(empleado, marcas):
+        """Quien solo checa entrada: su primera checada de cada día más una salida al cumplir su jornada
+        (``hr.employee._qb_horas_jornada``), para que el día cuente trabajado."""
+        primeras = {}
+        for m in sorted(marcas):
+            primeras.setdefault(m.date(), m)
+        salida = []
+        for dia, m in sorted(primeras.items()):
+            salida += [m, m + timedelta(hours=empleado.sudo()._qb_horas_jornada(dia))]
+        return salida
+
+    @staticmethod
+    def _ajustar_modo_checada(r, modo, programado):
+        """«Cómo checa» de la ficha: quien no checa no tiene faltas, retardos ni extra por checador (las
+        faltas van como ausencias); a quien solo checa entrada no se le mide la salida ni el tiempo extra."""
+        if modo == 'no_checa':
+            r['sin_checadas'] = False
+            r['dias'] = [calc._fmt(programado.get(i, 0.0)) if d == '?' else d for i, d in enumerate(r['dias'])]
+            r['notas'] = [n for n in r['notas'] if not n.startswith('Sin checadas')]
+            r['notas'].insert(0, 'No checa (ficha del empleado): se paga su horario; faltas solo como ausencias')
+        elif modo == 'solo_entrada':
+            r.update({'salidas_antes': 0, 'salida_min': 0, 'extra_horas': 0.0, 'he_propuestas': 0,
+                      'dias_con_extra': 0})
+            r['notas'] = [n for n in r['notas']
+                          if not any(t in n for t in ('extra', ' HE', 'salida antes'))]
+            r['notas'].insert(0, 'Solo checa entrada (ficha del empleado): sin tiempo extra ni salidas antes')
 
     def _corte_anterior(self):
         """Último día de la semana anterior que ya pagó su lista: lo que contó de verdad la lista anterior

@@ -1511,3 +1511,14 @@ las primeras 9 son **dobles** (`HE_DOBLE`) y el resto va como **horas sencillas*
 (bono rama, pendientes). Se quitan la columna «HE triples» y la entrada
 `HE_TRIPLE` de «Pasar a recibos». Da igual si RH captura el excedente en «HE
 autorizadas» o en «Sencillas a mano»: las dos se pagan al 100 %.
+
+### 38. «Cómo checa»: solo entrada y no checa (1.42.0, con qb_checador 1.10.0)
+
+Jose, 8-dic-2026: los vendedores de Ciruelos solo checan entrada y hay quien no
+checa nunca (Verónica Luna). La ficha del empleado trae **Cómo checa** (de
+`qb_checador`). En la lista de incidencias: con **Solo entrada** cuenta su
+primera checada de cada día más una salida al cumplir su jornada, así el día
+cuenta trabajado y el que no checó es falta, pero sin salidas antes ni tiempo
+extra; con **No checa** se paga su horario, sin faltas, retardos ni extra por
+checador (las faltas van como ausencias). Hoy esas personas son quincenales
+(C-), que no entran a la lista semanal; la regla queda lista para quien sí.

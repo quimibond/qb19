@@ -5,6 +5,11 @@ from odoo import api, fields, models
 
 PARAM_DIGITOS = 'qb_checador.digito_por_nomina'
 DIGITOS_DEFAULT = 'S:1,Q:2,C:3'
+MODOS_CHECADA = [
+    ('completo', "Entrada y salida"),
+    ('solo_entrada', "Solo entrada"),
+    ('no_checa', "No checa"),
+]
 
 
 class HrEmployee(models.Model):
@@ -24,7 +29,33 @@ class HrEmployee(models.Model):
              "ahí, y la borra de los demás (en otro reloj no la reconoce). Vacío: todos los relojes que "
              "sincronizan su nómina.")
 
+    qb_modo_checada = fields.Selection(
+        MODOS_CHECADA, string="Cómo checa", required=True, default='completo', groups="hr.group_hr_user",
+        tracking=True,
+        help="Entrada y salida: el checador arma la asistencia con la primera y la última checada del turno. "
+             "Solo entrada (vendedores que salen a ruta): la primera checada del día abre la asistencia y Odoo "
+             "la cierra sola al cumplir su jornada (las horas del día de su horario; con horario flexible, sus "
+             "horas por día); no queda huérfana ni da tiempo extra. No checa: no se le esperan checadas; la "
+             "lista de incidencias no le marca faltas, retardos ni tiempo extra (las faltas van como "
+             "ausencias).")
+
     # ------------------------------------------------------------------
+    def _qb_horas_jornada(self, dia):
+        """Horas de la jornada del empleado el ``dia`` (fecha local), para cerrar la asistencia de quien solo
+        checa entrada: del principio al fin del día en su horario (la comida dentro), y con horario flexible
+        o en un día que su horario no trae, sus horas por día. 8 si no tiene horario."""
+        self.ensure_one()
+        cal = self.resource_calendar_id
+        if not cal:
+            return 8.0
+        if not cal.flexible_hours:
+            del_dia = cal.attendance_ids.filtered(
+                lambda a: not a.display_type and a.dayofweek == str(dia.weekday())
+                and (not a.date_from or a.date_from <= dia) and (not a.date_to or a.date_to >= dia))
+            if del_dia:
+                return max(del_dia.mapped('hour_to')) - min(del_dia.mapped('hour_from'))
+        return cal.hours_per_day or 8.0
+
     @api.model
     def _qb_digitos_por_nomina(self):
         valor = self.env['ir.config_parameter'].sudo().get_param(PARAM_DIGITOS) or DIGITOS_DEFAULT
@@ -87,6 +118,9 @@ class HrEmployee(models.Model):
             self.sudo().filtered('active')._qb_asignar_numero_checador()
         if relojes_antes:
             self._qb_reasignar_relojes(relojes_antes)
+        if vals.get('qb_modo_checada') == 'solo_entrada':
+            # Lo que el checador ya cerró en cero por «sin salida» se rehace con su jornada.
+            self.env['qb.checada'].sudo()._rehacer_solo_entrada(self)
         return res
 
     def _qb_reasignar_relojes(self, relojes_antes):
