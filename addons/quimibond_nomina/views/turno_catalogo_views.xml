@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- ================= Catálogo de turnos (1.42.0) ================= -->
+    <record id="view_qb_nomina_turno_list" model="ir.ui.view">
+        <field name="name">qb.nomina.turno.list</field>
+        <field name="model">qb.nomina.turno</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="sequence" widget="handle"/>
+                <field name="codigo"/>
+                <field name="name"/>
+                <field name="resumen"/>
+                <field name="solo_rh" optional="show"/>
+                <field name="active" column_invisible="True"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_qb_nomina_turno_form" model="ir.ui.view">
+        <field name="name">qb.nomina.turno.form</field>
+        <field name="model">qb.nomina.turno</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <widget name="web_ribbon" title="Archivado" bg_color="text-bg-danger" invisible="active"/>
+                    <div class="oe_title">
+                        <label for="name"/>
+                        <h1><field name="name" placeholder="08:00 a 18:30, lunes a viernes (Ciruelos)"/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="codigo"/>
+                            <field name="resumen"/>
+                            <field name="active" invisible="1"/>
+                        </group>
+                        <group>
+                            <field name="solo_rh"/>
+                            <field name="dias_que_tocan"/>
+                            <field name="dom_completo"/>
+                            <field name="he_fijas_dia"/>
+                            <field name="he_fijas_horas" invisible="not he_fijas_dia"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Días" name="dias">
+                            <field name="dia_ids">
+                                <list editable="bottom">
+                                    <field name="dia"/>
+                                    <field name="hora_entrada" widget="float_time"/>
+                                    <field name="horas" widget="float_time"/>
+                                    <field name="hora_salida" widget="float_time"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Notas" name="notas">
+                            <field name="notas"/>
+                        </page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_qb_nomina_turno_search" model="ir.ui.view">
+        <field name="name">qb.nomina.turno.search</field>
+        <field name="model">qb.nomina.turno</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="codigo"/>
+                <filter name="archivados" string="Archivados" domain="[('active', '=', False)]"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_qb_nomina_turno" model="ir.actions.act_window">
+        <field name="name">Turnos</field>
+        <field name="res_model">qb.nomina.turno</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Sin turnos</p>
+            <p>El horario de cada turno: día en que entra, hora de entrada y horas (con la comida dentro). La
+               lista de incidencias mide retardos, faltas y tiempo extra contra estos horarios; el cambio cuenta
+               desde la siguiente vez que se genere la lista.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_qb_nomina_turnos" name="Turnos" parent="menu_qb_nomina_incidencias"
+              action="action_qb_nomina_turno" sequence="25"/>
+
+</odoo>

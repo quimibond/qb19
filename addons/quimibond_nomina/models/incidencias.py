@@ -35,6 +35,7 @@ from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 
 from . import incidencias_calculo as calc
+from .turno_catalogo import seleccion_turnos
 
 _logger = logging.getLogger(__name__)
 
@@ -292,6 +293,7 @@ class QbNominaIncidencias(models.Model):
         """Corre las reglas de la semana del ``lunes`` para cada contrato, una vez por cada fecha de ``hoys``
         (los días posteriores se proyectan). ``{employee_id: (version, turno, nota_turno, [r, …])}``; el
         turno se infiere con la primera fecha."""
+        self.env['qb.nomina.turno']._cargar_en_reglas()
         empleados = self.env['hr.employee'].with_context(active_test=False).browse(
             [v.employee_id.id for v in contratos])
         programado = {v.employee_id.id: self._programado(v) for v in contratos}
@@ -644,10 +646,10 @@ class QbNominaIncidenciasLinea(models.Model):
     version_id = fields.Many2one('hr.version', string="Contrato")
     registro = fields.Char(string="Referencia", related='employee_id.registration_number', store=True)
     department_id = fields.Many2one(related='employee_id.department_id', string="Área", store=True)
-    turno = fields.Selection(calc.TURNOS_NOMBRE, string="Turno de la semana",
+    turno = fields.Selection(seleccion_turnos, string="Turno de la semana",
                              help="Con el que se midieron faltas, retardos y tiempo extra: el que reconoce el "
                                   "checador, con el de RH como confirmación. Vacío: contra el horario del contrato.")
-    turno_rh = fields.Selection(calc.TURNOS_NOMBRE, string="Turno según RH",
+    turno_rh = fields.Selection(seleccion_turnos, string="Turno según RH",
                                 help="El de la ficha del empleado al generar la lista.")
     dia_0 = fields.Char(string="Lu")
     dia_1 = fields.Char(string="Ma")

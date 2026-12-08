@@ -9,7 +9,7 @@ campo vive en ``hr.version`` (el contrato en Odoo 19) y se refleja en el
 empleado como hacen los demás campos de la localización."""
 from odoo import fields, models
 
-from .incidencias_calculo import TURNOS_NOMBRE
+from .turno_catalogo import seleccion_turnos
 
 
 class HrVersion(models.Model):
@@ -34,7 +34,7 @@ class HrEmployee(models.Model):
     )
 
     qb_turno = fields.Selection(
-        TURNOS_NOMBRE, string="Turno (RH)", groups='hr.group_hr_user',
+        seleccion_turnos, string="Turno (RH)", groups='hr.group_hr_user',
         help="El turno en que RH tiene a la persona (archivo de turnos del mes). La lista de incidencias "
              "reconoce el turno de cada semana desde las checadas y usa este como confirmación.")
     qb_turno_fijo = fields.Boolean(

@@ -1522,3 +1522,19 @@ cuenta trabajado y el que no checó es falta, pero sin salidas antes ni tiempo
 extra; con **No checa** se paga su horario, sin faltas, retardos ni extra por
 checador (las faltas van como ausencias). Hoy esas personas son quincenales
 (C-), que no entran a la lista semanal; la regla queda lista para quien sí.
+
+### 39. Turnos editables (1.42.0)
+
+Jose, 8-dic-2026: el turno 7 de Ciruelos estaba mal (09:00 a 16:00; es de 08:00
+a 18:30, lunes a viernes) y quiere editar los turnos él. Nuevo catálogo
+**Nómina → Incidencias → Turnos** (`qb.nomina.turno`, `models/turno_catalogo.py`):
+número, descripción y un renglón por día (entrada y horas, la comida dentro;
+la salida se calcula), más las reglas que antes eran constantes del código:
+días que le tocan (turno 3: 4 de 5), HE fijas (turno 4: 6 si completa el
+jueves), prima dominical solo con el domingo completo (5 y 6) y «solo si RH lo
+asigna» (7). Los siete de fábrica se crean con `data/turnos.xml` (`noupdate`,
+el 7 ya corregido). Los campos de turno (ficha, cuadrilla, renglón de la
+lista) toman sus opciones del catálogo, así que un turno nuevo se puede
+asignar sin versión nueva. La lista carga el catálogo antes de calcular
+(`incidencias_calculo.usar_turnos`); el cambio cuenta desde la siguiente vez
+que se genere.

@@ -80,6 +80,8 @@ resuelve y que hacen falta para timbrar la nómina de Quimibond:
         'views/hr_payslip_run_views.xml',
         'views/imss_views.xml',
         'views/incidencias_views.xml',
+        'data/turnos.xml',
+        'views/turno_catalogo_views.xml',
         'views/turnos_views.xml',
         'data/conceptos_noi.xml',
         'report/reporte_nomina.xml',

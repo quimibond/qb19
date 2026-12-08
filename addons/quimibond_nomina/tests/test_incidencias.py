@@ -45,6 +45,11 @@ def _semana_normal():
 
 class TestIncidenciasCalculo(TransactionCase):
 
+    def setUp(self):
+        super().setUp()
+        # Las reglas corren con el catálogo de fábrica aunque otra prueba haya cargado el de la base.
+        calc.usar_turnos(**calc.TURNOS_FABRICA)
+
     def test_semana_normal(self):
         r = calc.calcular_semana(LUNES, HORARIO, _semana_normal(), hoy=HOY)
         self.assertEqual(r['dias'], ['10', '10', '10', '10', '8', '', ''])
@@ -374,9 +379,8 @@ class TestIncidenciasCalculo(TransactionCase):
 
     def test_turno_siete_solo_si_rh_lo_tiene(self):
         marcas = []
-        for d in (12, 13, 14, 15):
-            marcas += _dia(d, (8, 58), (16, 2))
-        marcas += _dia(16, (8, 58), (14, 1), comida=False)
+        for d in (12, 13, 14, 15, 16):
+            marcas += _dia(d, (7, 58), (18, 32))
         self.assertNotEqual(calc.inferir_turno(LUNES, marcas, hoy=HOY)[0], '7')
         self.assertEqual(calc.inferir_turno(LUNES, marcas, hoy=HOY, preferido='7')[0], '7')
         r = calc.calcular_semana(LUNES, HORARIO, marcas, hoy=HOY, turno='7')
@@ -732,3 +736,42 @@ class TestIncidenciasPasarARecibos(TransactionCase):
         with self.assertRaises(UserError):
             lista.action_pasar_a_recibos()
         self.assertEqual(lista.state, 'revisada')
+
+
+class TestCatalogoTurnos(TransactionCase):
+    """Los turnos se editan en la base (1.42.0) y la lista los usa."""
+
+    def tearDown(self):
+        calc.usar_turnos(**calc.TURNOS_FABRICA)
+        super().tearDown()
+
+    def test_catalogo_de_la_base_es_el_de_fabrica(self):
+        definicion = self.env['qb.nomina.turno']._definicion()
+        fabrica = calc.TURNOS_FABRICA
+        for clave in ('turnos', 'dias', 'he_fijas'):
+            self.assertEqual(definicion[clave], fabrica[clave], clave)
+        self.assertEqual(set(definicion['solo_rh']), set(fabrica['solo_rh']))
+        self.assertEqual(set(definicion['dom_completo']), set(fabrica['dom_completo']))
+        self.assertEqual(definicion['turnos']['7'][0], (dt(1, 1, 1, 8, 0).time(), 10.5),
+                         'turno 7 de Ciruelos: 08:00 a 18:30')
+
+    def test_editar_un_turno_cambia_las_reglas(self):
+        siete = self.env.ref('quimibond_nomina.turno_7')
+        siete.dia_ids.write({'hora_entrada': 9.0, 'horas': 7.0})
+        self.assertEqual(siete.resumen.split(',')[0], 'Lu 09:00–16:00')
+        self.env['qb.nomina.turno']._cargar_en_reglas()
+        self.assertEqual(calc.TURNOS['7'][2], (dt(1, 1, 1, 9, 0).time(), 7.0))
+        marcas = []
+        for d in (12, 13, 14, 15, 16):
+            marcas += _dia(d, (8, 58), (16, 2))
+        r = calc.calcular_semana(LUNES, HORARIO, marcas, hoy=HOY, turno='7')
+        self.assertEqual((r['retardos'], r['salidas_antes'], r['faltas']), (0, 0, 0))
+
+    def test_turno_nuevo_se_puede_asignar(self):
+        nuevo = self.env['qb.nomina.turno'].create({
+            'codigo': '8', 'name': 'Medio turno', 'dia_ids': [(0, 0, {'dia': '0', 'hora_entrada': 14, 'horas': 4})]})
+        liberar_referencias(self.env, 'Q-990')
+        emp = self.env['hr.employee'].create({'name': 'Prueba turno nuevo', 'registration_number': 'Q-990'})
+        emp.qb_turno = '8'
+        self.assertEqual(emp.qb_turno, '8')
+        self.assertIn(('8', nuevo.display_name), self.env['hr.employee']._fields['qb_turno']._description_selection(self.env))
