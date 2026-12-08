@@ -14,6 +14,10 @@ class TestPriceCheck(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        # Tarifas activas, como en producción (sin datos demo vienen apagadas y
+        # property_product_pricelist sale vacío).
+        cls.env.ref('base.group_user').sudo().write(
+            {'implied_ids': [(4, cls.env.ref('product.group_product_pricelist').id)]})
         uom_m = cls.env.ref('uom.product_uom_meter')
         uom_kg = cls.env.ref('uom.product_uom_kgm')
         cls.pricelist = cls.env['product.pricelist'].create({'name': 'Lista ZZ precios'})
@@ -73,7 +77,9 @@ class TestPriceCheck(TransactionCase):
 
     def test_02_sin_regla_y_reemplaza_la_anterior(self):
         self._compare([['a', 'ZZCLIENTE PRECIOS', 'ZK045Q22JNT160', 0.66, None, None, None]])
-        self.env['product.pricelist.item'].search([('product_id', '=', self.tela_m.id)]).unlink()
+        # Sin regla ni en metros ni en kilos (con la de kilos se compara kilo ÷ rendimiento, test_03).
+        self.env['product.pricelist.item'].search(
+            [('product_id', 'in', (self.tela_m | self.tela_kg).ids)]).unlink()
         checks = self._compare([['a', 'ZZCLIENTE PRECIOS', 'ZK045Q22JNT160', 0.66, None, None, None]])
         self.assertEqual(len(self.env['qb.price.check'].search([])), 1, "Cada comparación reemplaza la anterior.")
         self.assertEqual(checks[('ZK045Q22JNT160', 'm')].state, 'sin_regla')

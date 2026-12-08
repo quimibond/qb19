@@ -801,7 +801,8 @@ class QbForecastLine(models.Model):
         if partners is not None:
             line_domain.append(('partner_id', 'in', partners.ids))
         else:
-            line_domain.append(('partner_id', 'in', list({k[0] for k in wanted})))
+            # También los clientes que ya no tienen pedidos: sus semanas «Pedido del cliente» se quitan.
+            line_domain += ['|', ('partner_id', 'in', list({k[0] for k in wanted})), ('origen', '=', 'pedido')]
         lines = self.sudo().search(line_domain)
         own = lines.filtered(lambda l: l.origen != 'pedido')
         # El pedido no se agrega si el cliente pronostica ese artículo (3.21.0).
@@ -900,6 +901,7 @@ class QbForecastLine(models.Model):
     @api.model
     def cron_qb_forecast_refresh(self):
         """Cron diario: zona y pedidos del pronóstico, y la Demanda de Planeación."""
+        self.env['qb.forecast.week']._qb_ensure_horizon()
         self.action_qb_refresh()
         self.env['qb.demand.line'].action_qb_rebuild()
         return True

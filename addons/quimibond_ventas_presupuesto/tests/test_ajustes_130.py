@@ -17,6 +17,10 @@ class TestBudgetMinPriceException(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        # Tarifas activas, como en producción (sin datos demo vienen apagadas y
+        # property_product_pricelist sale vacío).
+        cls.env.ref('base.group_user').sudo().write(
+            {'implied_ids': [(4, cls.env.ref('product.group_product_pricelist').id)]})
         cls.Budget = cls.env['sgi.sales.budget']
         cls.Line = cls.env['sgi.sales.budget.line']
         cls.env['ir.config_parameter'].sudo().set_param(
@@ -97,6 +101,10 @@ class TestBudgetRefreshReviewedPrice(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        # Tarifas activas, como en producción (sin datos demo vienen apagadas y
+        # property_product_pricelist sale vacío).
+        cls.env.ref('base.group_user').sudo().write(
+            {'implied_ids': [(4, cls.env.ref('product.group_product_pricelist').id)]})
         cls.Budget = cls.env['sgi.sales.budget']
         cls.Line = cls.env['sgi.sales.budget.line']
         cls.env['ir.config_parameter'].sudo().set_param(

@@ -461,7 +461,11 @@ otra vista). Ventas → Presupuesto y pronóstico pasa de 36 entradas a 20 (mism
   mes (botón «Armar presupuesto del mes» arriba de la lista), Proyectos comerciales, Armar propuesta del año.
 - **Reportes:** Presupuesto contra real (antes «Cierre mensual por mercado»; favoritos compartidos «Por año
   y mercado» y «Por cliente y artículo», que eran los menús «Anual» y «Cliente y artículo»), Cambios del
-  pronóstico, Faltantes.
+  pronóstico, Faltantes. Desde 3.41.0 el mismo reporte compara también el **presupuesto del mes contra la
+  venta real**: fuente «Presupuesto del mes» con medidas propias («Presupuesto del mes», «Venta − presupuesto
+  del mes»), favoritos «Anual contra real» y «Presupuesto del mes contra real» (solo meses con presupuesto del
+  mes) y botón «Contra real» en la ficha del presupuesto del mes. Las cifras del anual no cambian; lo del mes
+  que completa al anual se llama ahora «Anual completado con el mes».
 - **Configuración:** Cómo pide cada cliente, Condiciones de entrega, Partes del cliente, Perfiles de release.
 
 Menús quitados (los modelos, acciones y datos se quedan): Comparación de precios, Hojas del forecast y

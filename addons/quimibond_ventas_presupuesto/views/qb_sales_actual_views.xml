@@ -137,6 +137,8 @@
                 <field name="amount_budget" sum="Total"/>
                 <field name="amount_real" sum="Total"/>
                 <field name="amount_diff" sum="Total"/>
+                <field name="amount_month_plan" optional="hide" sum="Total"/>
+                <field name="amount_diff_month" optional="hide" sum="Total"/>
                 <field name="qty_m_budget" optional="hide" sum="Total"/>
                 <field name="qty_m_real" optional="hide" sum="Total"/>
                 <field name="qty_kg_budget" optional="hide" sum="Total"/>
@@ -168,6 +170,7 @@
                 <filter name="a_la_fecha" string="Hasta el mes pasado"
                         domain="[('month', '&lt;', (context_today() + relativedelta(day=1)).strftime('%Y-%m-%d'))]"/>
                 <filter name="filtro_mes" string="Mes" date="month"/>
+                <filter name="con_mes" string="Meses con presupuesto del mes" domain="[('con_mes', '=', True)]"/>
                 <separator/>
                 <filter name="sin_pronostico" string="Sin pronóstico" domain="[('fuente', '!=', 'pronostico')]"/>
                 <filter name="proyectos" string="Proyectos"
@@ -259,6 +262,26 @@
         <field name="domain">['|', ('fuente', '!=', 'presupuesto'), ('budget_state', '=', 'aprobado')]</field>
         <field name="context">{'group_by': [], 'pivot_row_groupby': ['mercado'], 'pivot_column_groupby': ['year'],
                                'pivot_measures': ['amount_budget', 'amount_real', 'amount_diff']}</field>
+    </record>
+    <!-- 3.41.0 (Jose, 8-dic: «una comparación del mensual vs real… no quiero que sea otro menú»):
+         las dos comparaciones como favoritos del mismo reporte. -->
+    <record id="qb_sales_compare_filter_anual" model="ir.filters">
+        <field name="name">Anual contra real</field>
+        <field name="model_id">qb.sales.compare</field>
+        <field name="action_id" ref="qb_sales_compare_monthly_action"/>
+        <field name="user_ids" eval="[(5, 0, 0)]"/>
+        <field name="domain">['|', ('fuente', 'not in', ('presupuesto', 'presupuesto_mes')), ('budget_state', '=', 'aprobado')]</field>
+        <field name="context">{'group_by': [], 'pivot_row_groupby': ['mercado'], 'pivot_column_groupby': ['month:month'],
+                               'pivot_measures': ['amount_budget', 'amount_real', 'amount_diff']}</field>
+    </record>
+    <record id="qb_sales_compare_filter_mensual" model="ir.filters">
+        <field name="name">Presupuesto del mes contra real</field>
+        <field name="model_id">qb.sales.compare</field>
+        <field name="action_id" ref="qb_sales_compare_monthly_action"/>
+        <field name="user_ids" eval="[(5, 0, 0)]"/>
+        <field name="domain">[('con_mes', '=', True), ('fuente', 'in', ('mensual', 'real'))]</field>
+        <field name="context">{'group_by': [], 'pivot_row_groupby': ['mercado'], 'pivot_column_groupby': ['month:month'],
+                               'pivot_measures': ['amount_month_plan', 'amount_real', 'amount_diff_month']}</field>
     </record>
     <record id="qb_sales_compare_filter_client" model="ir.filters">
         <field name="name">Por cliente y artículo</field>

@@ -398,6 +398,22 @@ class QbSalesMonthPlan(models.Model):
             'name': "%s.pdf" % self.name, 'datas': base64.b64encode(pdf), 'res_model': self._name,
             'res_id': self.id, 'mimetype': 'application/pdf'})
 
+    def action_qb_compare_real(self):
+        """3.41.0 (Jose, 8-dic): el mes contra la venta real, en el reporte «Presupuesto contra real»
+        (favorito «Presupuesto del mes contra real»), sin otro menú. Refresca antes la venta del mes."""
+        self.ensure_one()
+        self.env['qb.sales.actual']._qb_refresh_recent()
+        action = self.env['ir.actions.act_window']._for_xml_id(
+            'quimibond_ventas_presupuesto.qb_sales_compare_monthly_action')
+        action.update({
+            'name': "%s contra real" % self.name,
+            'domain': [('company_id', '=', self.company_id.id), ('month', '=', self.month),
+                       ('fuente', 'in', ('mensual', 'real'))],
+            'context': {'pivot_row_groupby': ['mercado'], 'pivot_column_groupby': [],
+                        'pivot_measures': ['amount_month_plan', 'amount_real', 'amount_diff_month']},
+        })
+        return action
+
     def action_qb_send(self):
         """Congela el documento y abre el correo a Dirección con el PDF y los totales."""
         self.ensure_one()
