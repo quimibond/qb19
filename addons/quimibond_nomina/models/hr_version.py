@@ -10,7 +10,7 @@ empleado como hacen los demás campos de la localización."""
 from odoo import api, fields, models
 from odoo.tools import float_round
 
-from .incidencias_calculo import TURNOS_NOMBRE
+from .turno_catalogo import seleccion_turnos
 
 
 DIVISOR_SALARIO_DIARIO = {'daily': 1, 'weekly': 7, '10_days': 10, '14_days': 14, 'bi-weekly': 15.2083,
@@ -21,6 +21,18 @@ def salario_diario(sueldo, periodicidad):
     """Salario diario del sueldo del periodo, a 2 decimales (quincenal ÷ 15.2083 como NOI)."""
     divisor = DIVISOR_SALARIO_DIARIO.get(periodicidad or 'monthly', 30.4)
     return float_round((sueldo or 0.0) / divisor, precision_digits=2)
+
+
+def sueldo_del_periodo(diario, periodicidad):
+    """Inverso de ``salario_diario``: sueldo del periodo a 2 decimales (quincena = SD × 15.2083)."""
+    divisor = DIVISOR_SALARIO_DIARIO.get(periodicidad or 'monthly', 30.4)
+    return float_round((diario or 0.0) * divisor, precision_digits=2)
+
+
+AYUDA_SALARIO_DIARIO = (
+    "Salario diario del contrato. Puede capturarlo aquí y el sueldo del periodo se calcula solo "
+    "(semanal × 7, quincenal × 15.2083, como NOI), o capturar el sueldo y este se calcula "
+    "(sueldo ÷ 7 o ÷ 15.2083).")
 
 
 class HrVersion(models.Model):
@@ -35,18 +47,32 @@ class HrVersion(models.Model):
     )
 
     # Salario diario como lo usan las reglas (BASIC, DESC_FALTAS, HE…): quincenal
-    # sueldo / 15.2083 a 2 decimales, como NOI; semanal sueldo / 7. Solo se muestra
-    # (pedido de Jose, 8-dic-2026); no lo lee ninguna regla.
+    # sueldo / 15.2083 a 2 decimales, como NOI; semanal sueldo / 7. Ninguna regla lo
+    # lee. Desde 1.49.0 se captura (Jose, 8-dic-2026): al escribirlo, el sueldo del
+    # periodo se calcula solo (semanal × 7, quincenal × 15.2083, como NOI guarda la
+    # quincena). Ida y vuelta exacta al centavo para cualquier salario diario.
     qb_salario_diario = fields.Monetary(
-        string="Salario diario", compute='_compute_qb_salario_diario', currency_field='currency_id',
-        groups='hr.group_hr_user',
-        help="Sueldo del contrato entre los días del periodo, como lo calcula la nómina: semanal "
-             "÷ 7, quincenal ÷ 15.2083 (como NOI). Se calcula solo; para cambiarlo, cambie el sueldo.")
+        string="Salario diario", compute='_compute_qb_salario_diario', inverse='_inverse_qb_salario_diario',
+        currency_field='currency_id', groups='hr.group_hr_user',
+        help=AYUDA_SALARIO_DIARIO)
 
     @api.depends('wage', 'schedule_pay')
     def _compute_qb_salario_diario(self):
         for version in self:
             version.qb_salario_diario = salario_diario(version.wage, version.schedule_pay)
+
+    def _inverse_qb_salario_diario(self):
+        for version in self:
+            sueldo = sueldo_del_periodo(version.qb_salario_diario, version.schedule_pay)
+            if float_round(version.wage - sueldo, precision_digits=2):
+                version.wage = sueldo
+
+    @api.onchange('qb_salario_diario')
+    def _onchange_qb_salario_diario(self):
+        for version in self:
+            sueldo = sueldo_del_periodo(version.qb_salario_diario, version.schedule_pay)
+            if float_round(version.wage - sueldo, precision_digits=2):
+                version.wage = sueldo
 
 
 class HrEmployee(models.Model):
@@ -57,11 +83,33 @@ class HrEmployee(models.Model):
         readonly=False,
         groups='hr.group_hr_user',
     )
+    # En la ficha del empleado se calcula del sueldo del empleado (relacionado con su
+    # versión vigente) y no por relacionado, para que al capturarlo el sueldo cambie en
+    # la pantalla antes de guardar.
     qb_salario_diario = fields.Monetary(
-        related='version_id.qb_salario_diario', groups='hr.group_hr_user')
+        string="Salario diario", compute='_compute_qb_salario_diario', inverse='_inverse_qb_salario_diario',
+        currency_field='currency_id', groups='hr.group_hr_user', help=AYUDA_SALARIO_DIARIO)
+
+    @api.depends('wage', 'schedule_pay')
+    def _compute_qb_salario_diario(self):
+        for employee in self:
+            employee.qb_salario_diario = salario_diario(employee.wage, employee.schedule_pay)
+
+    def _inverse_qb_salario_diario(self):
+        for employee in self:
+            sueldo = sueldo_del_periodo(employee.qb_salario_diario, employee.schedule_pay)
+            if float_round(employee.wage - sueldo, precision_digits=2):
+                employee.wage = sueldo
+
+    @api.onchange('qb_salario_diario')
+    def _onchange_qb_salario_diario(self):
+        for employee in self:
+            sueldo = sueldo_del_periodo(employee.qb_salario_diario, employee.schedule_pay)
+            if float_round(employee.wage - sueldo, precision_digits=2):
+                employee.wage = sueldo
 
     qb_turno = fields.Selection(
-        TURNOS_NOMBRE, string="Turno (RH)", groups='hr.group_hr_user',
+        seleccion_turnos, string="Turno (RH)", groups='hr.group_hr_user',
         help="El turno en que RH tiene a la persona (archivo de turnos del mes). La lista de incidencias "
              "reconoce el turno de cada semana desde las checadas y usa este como confirmación.")
     qb_turno_fijo = fields.Boolean(

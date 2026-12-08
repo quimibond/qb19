@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Turnos de fábrica (1.45.0). noupdate: RH los edita en Nómina → Incidencias → Turnos. -->
+    <data noupdate="1">
+        <record id="turno_1" model="qb.nomina.turno">
+            <field name="codigo">1</field>
+            <field name="name">07:00 a 17:00, lunes a viernes</field>
+            <field name="sequence">10</field>
+            <field name="dia_ids" eval="[(0, 0, {'dia': '0', 'hora_entrada': 7, 'horas': 10}),
+                (0, 0, {'dia': '1', 'hora_entrada': 7, 'horas': 10}),
+                (0, 0, {'dia': '2', 'hora_entrada': 7, 'horas': 10}),
+                (0, 0, {'dia': '3', 'hora_entrada': 7, 'horas': 10}),
+                (0, 0, {'dia': '4', 'hora_entrada': 7, 'horas': 8})]"/>
+        </record>
+        <record id="turno_2" model="qb.nomina.turno">
+            <field name="codigo">2</field>
+            <field name="name">08:00 a 18:00, lunes a viernes</field>
+            <field name="sequence">20</field>
+            <field name="dia_ids" eval="[(0, 0, {'dia': '0', 'hora_entrada': 8, 'horas': 10}),
+                (0, 0, {'dia': '1', 'hora_entrada': 8, 'horas': 10}),
+                (0, 0, {'dia': '2', 'hora_entrada': 8, 'horas': 10}),
+                (0, 0, {'dia': '3', 'hora_entrada': 8, 'horas': 10}),
+                (0, 0, {'dia': '4', 'hora_entrada': 8, 'horas': 8})]"/>
+        </record>
+        <record id="turno_3" model="qb.nomina.turno">
+            <field name="codigo">3</field>
+            <field name="name">07:00 a 19:00, cuatro días de lunes a viernes</field>
+            <field name="sequence">30</field>
+            <field name="dias_que_tocan">4</field>
+            <field name="dia_ids" eval="[(0, 0, {'dia': '0', 'hora_entrada': 7, 'horas': 12}),
+                (0, 0, {'dia': '1', 'hora_entrada': 7, 'horas': 12}),
+                (0, 0, {'dia': '2', 'hora_entrada': 7, 'horas': 12}),
+                (0, 0, {'dia': '3', 'hora_entrada': 7, 'horas': 12}),
+                (0, 0, {'dia': '4', 'hora_entrada': 7, 'horas': 12})]"/>
+        </record>
+        <record id="turno_4" model="qb.nomina.turno">
+            <field name="codigo">4</field>
+            <field name="name">19:00 a 07:00, lunes a jueves</field>
+            <field name="sequence">40</field>
+            <field name="he_fijas_dia">3</field>
+            <field name="he_fijas_horas">6</field>
+            <field name="dia_ids" eval="[(0, 0, {'dia': '0', 'hora_entrada': 19, 'horas': 12}),
+                (0, 0, {'dia': '1', 'hora_entrada': 19, 'horas': 12}),
+                (0, 0, {'dia': '2', 'hora_entrada': 19, 'horas': 12}),
+                (0, 0, {'dia': '3', 'hora_entrada': 19, 'horas': 12})]"/>
+        </record>
+        <record id="turno_5" model="qb.nomina.turno">
+            <field name="codigo">5</field>
+            <field name="name">19:00 a 07:00, martes a jueves, y domingo 07:00 a 19:00</field>
+            <field name="sequence">50</field>
+            <field name="dom_completo" eval="True"/>
+            <field name="dia_ids" eval="[(0, 0, {'dia': '1', 'hora_entrada': 19, 'horas': 12}),
+                (0, 0, {'dia': '2', 'hora_entrada': 19, 'horas': 12}),
+                (0, 0, {'dia': '3', 'hora_entrada': 19, 'horas': 12}),
+                (0, 0, {'dia': '6', 'hora_entrada': 7, 'horas': 12})]"/>
+        </record>
+        <record id="turno_6" model="qb.nomina.turno">
+            <field name="codigo">6</field>
+            <field name="name">19:00 a 07:00, sábado a lunes</field>
+            <field name="sequence">60</field>
+            <field name="dom_completo" eval="True"/>
+            <field name="dia_ids" eval="[(0, 0, {'dia': '0', 'hora_entrada': 19, 'horas': 12}),
+                (0, 0, {'dia': '5', 'hora_entrada': 19, 'horas': 12}),
+                (0, 0, {'dia': '6', 'hora_entrada': 19, 'horas': 12})]"/>
+        </record>
+        <record id="turno_7" model="qb.nomina.turno">
+            <field name="codigo">7</field>
+            <field name="name">08:00 a 18:30, lunes a viernes (Ciruelos)</field>
+            <field name="sequence">70</field>
+            <field name="solo_rh" eval="True"/>
+            <field name="dia_ids" eval="[(0, 0, {'dia': '0', 'hora_entrada': 8, 'horas': 10.5}),
+                (0, 0, {'dia': '1', 'hora_entrada': 8, 'horas': 10.5}),
+                (0, 0, {'dia': '2', 'hora_entrada': 8, 'horas': 10.5}),
+                (0, 0, {'dia': '3', 'hora_entrada': 8, 'horas': 10.5}),
+                (0, 0, {'dia': '4', 'hora_entrada': 8, 'horas': 10.5})]"/>
+        </record>
+    </data>
+</odoo>

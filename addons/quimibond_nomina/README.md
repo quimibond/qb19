@@ -1512,7 +1512,158 @@ las primeras 9 son **dobles** (`HE_DOBLE`) y el resto va como **horas sencillas*
 `HE_TRIPLE` de «Pasar a recibos». Da igual si RH captura el excedente en «HE
 autorizadas» o en «Sencillas a mano»: las dos se pagan al 100 %.
 
-### 39. Salario diario en el contrato y «Fondo de ahorros» oculto (1.42.0; en producción como 1.40.2)
+### 38. Lista de incidencias por lote, para la quincenal (1.41.0)
+
+La lista semanal (sección 13) sale del checador y solo toma la nómina semanal.
+Las quincenales de Toluca y CDMX no tenían cómo sacar sus incidencias (pedido
+de Jose, 8-dic-2026). El asistente de reportes trae un tercer reporte, **Lista
+de incidencias**, en Nómina → Reportes NOI → Lista de incidencias o desde el lote (Acción →
+Reportes de nómina (NOI)). Por lote o por periodo, PDF o Excel; solo lee.
+El campo **Nómina** (Todas, Semanal, Quincenal Toluca, Quincenal CDMX, Otra)
+deja solo esos recibos, por el prefijo de la referencia (`S-`, `Q-`, `C-`) o,
+sin prefijo, la periodicidad del contrato; sirve también para los otros dos
+reportes. El Excel trae columnas **Periodicidad** (Semanal, Quincenal, Otra) y
+**Sede** (Toluca, México, Otra) con filtro.
+
+Un renglón por recibo con:
+
+* **Días** pagados por tipo de entrada de trabajo (`worked_days_line_ids`).
+* **Ausencias aprobadas** de la app Vacaciones que caen en el periodo del
+  recibo, en cuatro columnas: vacaciones, incapacidad (`LEAVE1000/1100/1200`),
+  permiso con goce y permiso sin goce (`LEAVE90` o tipo sin goce), igual que la
+  lista semanal. Completa dentro del periodo cuenta sus días de Odoo; si cruza
+  el corte, los días naturales que caen dentro (`dias_en_periodo`).
+* **Entradas del recibo**: primero las incidencias (`FALTAS`, `HE_DOBLE`,
+  `H_SENCILLA`, `DOM`, `FESTIVO`, `HE_DIAS`) y luego las demás por nombre
+  (préstamos, vales, prima vacacional…), con el valor capturado.
+
+El Excel trae además la hoja **Ausencias** con cada ausencia (fechas, días,
+días en el periodo y estado; las que están por aprobar salen marcadas «no
+suma»). El PDF muestra solo las columnas que tienen algo. Los retardos salen
+del checador y solo están en la lista semanal.
+
+### 39. Revisión de contratos contra la ley (1.42.0)
+
+Nómina → Reportes NOI → **Revisión de contratos**. Se escoge una fecha (y, si
+se quiere, qué revisiones correr) y la pantalla lista cada contrato que no
+cumple, con lo que tiene, lo que debería tener y un botón **Abrir contrato**.
+**No cambia ningún contrato**: RH revisa y, si procede, crea una versión nueva
+del contrato con la fecha del cambio.
+
+Revisiones de hoy (`models/revision_contratos.py`):
+
+| Revisión | Contra qué |
+|---|---|
+| Salario debajo del mínimo | `l10n_mx_daily_min_wage` (Mexico: Daily Minimum Wage) vigente a la fecha; proporcional si la tasa de tiempo es menor a 1 |
+| SDI menor al que corresponde | salario diario (o el mínimo) × factor de integración del año de servicio |
+| Jornada arriba del máximo legal | horas por semana del horario contra `quimibond_nomina.jornada_max_semanal` (48 por omisión) |
+| Contrato vencido | fin de contrato anterior a la fecha |
+| Datos para timbrar | tipo de contrato con clave SAT, régimen, jornada, registro patronal, NSS, CURP, RFC, referencia |
+
+Para un cambio de ley: primero se carga el parámetro nuevo con su fecha
+(Nómina → Configuración → Parámetros de reglas, p. ej. el salario mínimo 2027
+desde el 1-ene) o se cambia el parámetro del sistema (jornada máxima), y luego
+se revisa a esa fecha. Si la ley trae algo que no se revisa hoy, se agrega una
+función con `@revision(...)` en ese archivo y aparece sola en la pantalla.
+
+### 40. Créditos Infonavit y FONACOT en la versión nueva del contrato (1.44.0)
+
+En Odoo 19 los créditos cuelgan de la **versión** del contrato (`hr.version`)
+y un aumento de sueldo es una versión nueva: Odoo la crea copiando la vigente
+con `copy_data()`, que no copiaba los créditos. La versión nueva nacía sin
+Infonavit ni FONACOT y el recibo dejaba de retener (pregunta de Jose,
+8-dic-2026). Desde 1.44.0 (`models/creditos.py`) la copia lleva los créditos
+**en progreso**, con todos sus datos (cuota, inicio y fin del descuento); los
+cerrados se quedan en la versión vieja. Cada versión tiene su propia ficha:
+la vieja conserva su historial y cerrar el crédito en la nueva no la toca.
+
+**Terminar un crédito** (ya pagado, o aviso de suspensión): no se borra, se
+pone **Estado = Cerrado** en la ficha del crédito (pestaña de nómina del
+empleado). Deja de retener desde el siguiente recibo que se calcule. En
+Infonavit también se puede poner **Fin del descuento** (1.44.0): los recibos
+que empiezan después de esa fecha ya no lo cobran. Sirve para un cambio de
+cuota con fecha: la ficha vieja con fin al último día y la nueva con inicio al
+día siguiente.
+
+### 41. «Cómo checa»: solo entrada y no checa (1.45.0, con qb_checador 1.10.0)
+
+Jose, 8-dic-2026: los vendedores de Ciruelos solo checan entrada y hay quien no
+checa nunca (Verónica Luna). La ficha del empleado trae **Cómo checa** (de
+`qb_checador`). En la lista de incidencias: con **Solo entrada** cuenta su
+primera checada de cada día más una salida al cumplir su jornada, así el día
+cuenta trabajado y el que no checó es falta, pero sin salidas antes ni tiempo
+extra; con **No checa** se paga su horario, sin faltas, retardos ni extra por
+checador (las faltas van como ausencias). Hoy esas personas son quincenales
+(C-), que no entran a la lista semanal; la regla queda lista para quien sí.
+
+### 42. Turnos editables (1.45.0)
+
+Jose, 8-dic-2026: el turno 7 de Ciruelos estaba mal (09:00 a 16:00; es de 08:00
+a 18:30, lunes a viernes) y quiere editar los turnos él. Nuevo catálogo
+**Nómina → Incidencias → Turnos** (`qb.nomina.turno`, `models/turno_catalogo.py`):
+número, descripción y un renglón por día (entrada y horas, la comida dentro;
+la salida se calcula), más las reglas que antes eran constantes del código:
+días que le tocan (turno 3: 4 de 5), HE fijas (turno 4: 6 si completa el
+jueves), prima dominical solo con el domingo completo (5 y 6) y «solo si RH lo
+asigna» (7). Los siete de fábrica se crean con `data/turnos.xml` (`noupdate`,
+el 7 ya corregido). Los campos de turno (ficha, cuadrilla, renglón de la
+lista) toman sus opciones del catálogo, así que un turno nuevo se puede
+asignar sin versión nueva. La lista carga el catálogo antes de calcular
+(`incidencias_calculo.usar_turnos`); el cambio cuenta desde la siguiente vez
+que se genere.
+
+### 43. Lista de incidencias quincenal en el mismo menú (1.45.0)
+
+Jose (8-dic-2026) quiere la quincenal igual que la semanal, no solo un reporte.
+La lista (`qb.nomina.incidencias`) trae el campo **Nómina**: Semanal, Quincenal
+Toluca o Quincenal CDMX. Menú Nómina → Incidencias → Listas (semanal y
+quincenal); el menú «Lista quincenal (por lote)» de 1.41.0 se quitó (el reporte
+sigue en Reportes NOI).
+
+* **Periodo**: semanal de lunes a domingo; quincenal del 1 al 15 o del 16 a fin
+  de mes (la fecha se ajusta sola). La quincenal no tiene corte de miércoles
+  ni pendientes del periodo anterior: el corte por omisión es el último día.
+* **Quién**: la versión vigente al último día del periodo, no semanal y con la
+  nómina de su referencia (`Q-` Toluca, `C-` CDMX; sin prefijo, la periodicidad).
+* **Cálculo** (`_calcular_periodo`): las mismas reglas del checador
+  (`calcular_semana`, con «Cómo checa» y los turnos editables), semana por
+  semana de las que tocan el periodo, con el contrato recortado a las fechas
+  del periodo, y sumadas. Los topes (9 HE dobles, 12 h de prima dominical) son
+  por semana; una semana partida entre dos quincenas los aplica a cada parte.
+  En lugar de las columnas Lu–Do, el renglón trae **Días con incidencia**
+  (`13 falta, 20 F, 24 I`).
+* **Pasar a recibos** igual que la semanal; si la lista no tiene corrida, la
+  crea quincenal (`bi-weekly`).
+* **Por persona**: cada renglón trae Nómina, Periodicidad (semanal o
+  quincenal) y Sede (Toluca o México, `C-`), con filtros y agrupar por.
+  El premio de asistencia del mes sigue leyendo solo las listas semanales.
+
+### 44. Préstamos internos a los trabajadores (1.46.0)
+
+Pedido de Jose (8-dic-2026): llevar en Odoo los préstamos de la empresa a los
+trabajadores, por acumulación de monto. Nómina → Incidencias → **Préstamos a
+trabajadores** (`qb.nomina.prestamo`, `models/prestamos.py`). Por préstamo:
+trabajador, monto, **descuento por nómina**, **cada cuánto** (cada nómina,
+cada N nóminas, primera o última nómina del mes) y **descontar desde**. El
+préstamo cuelga del trabajador, no de la versión del contrato, así que un
+aumento no lo toca.
+
+* La regla `PRESTAMO` (id 493 en «Paga regular») debe llamar a
+  `result = -payslip._qb_prestamo_retencion()`. Si el recibo trae la entrada
+  `PRESTAMO`, manda esa (aunque sea 0, para saltar una nómina). Si no, se suma
+  el descuento de las propiedades del contrato (`prestamo_por_periodo`, el
+  control viejo) más lo que toca de cada préstamo activo, sin pasarse del saldo.
+* Cuando el recibo pasa a **Validado o Pagado**, lo retenido en `PRESTAMO` se
+  registra como **abono** del préstamo (del más viejo al más nuevo). Al llegar
+  al monto, el préstamo queda **Cerrado** solo y ya no se descuenta. Si el
+  recibo vuelve a borrador o se cancela, su abono se borra y el préstamo se
+  reabre. Los recibos en borrador (corridas piloto) no bajan el saldo.
+* Abonos a mano (pago en efectivo) en la pestaña Abonos. **Pausar** detiene el
+  descuento; **Cerrar** lo termina aunque tenga saldo. Un préstamo con abonos
+  no se borra: se cierra o se archiva.
+* Lógica de periodos con pytest puro en `tests_puros/nomina/test_prestamos.py`.
+
+### 45. Salario diario en el contrato y «Fondo de ahorros» oculto (1.47.0; en producción como 1.40.2)
 
 Pedido de Jose (8-dic-2026). El contrato muestra **Salario diario**
 (`qb_salario_diario`, calculado, no se guarda) junto al sueldo, con los mismos
@@ -1530,13 +1681,13 @@ El campo de Studio «SD» (`x_studio_sd`, del empleado) es captura manual y no
 coincide con el sueldo en varios casos; no lo usa la nómina.
 
 
-### 40. Prima vacacional en el aniversario, también para la planta (1.48.0; en producción como 1.40.3)
+### 46. Prima vacacional en el aniversario, también para la planta (1.48.0)
 
-Hasta 1.40.2 las reglas `PVAC_EXEMPT` (467) y `PVAC_TAX` (468) pagaban la
+Hasta 1.47.0 las reglas `PVAC_EXEMPT` (467) y `PVAC_TAX` (468) pagaban la
 prima sola en la quincena del aniversario de ingreso **solo a los
 quincenales**; a la planta semanal RH la capturaba a mano (entrada «Prima
 vacacional», `PRIMA_VAC`, importe). Jose, 8-dic-2026: en planta también se
-paga por aniversario. Desde 1.48.0 (en producción 1.40.3) (`models/prima_vacacional.py`) el cálculo
+paga por aniversario. Desde 1.48.0 (`models/prima_vacacional.py`) el cálculo
 vive en `payslip._qb_prima_vac_monto()` y sirve a las dos nóminas:
 
 - **Capturada manda.** Si el recibo trae la entrada «Prima vacacional», se
@@ -1579,3 +1730,51 @@ result = min(payslip._qb_prima_vac_monto(), tope)
 tope = 15 * payslip._rule_parameter('l10n_mx_uma')['daily']
 result = max(payslip._qb_prima_vac_monto() - tope, 0)
 ```
+
+### 47. Salario diario editable (1.49.0)
+
+Pedido de Jose (8-dic-2026): se captura el salario diario y el sueldo del
+periodo se calcula solo: semanal SD × 7, quincenal SD × 15.2083 a 2 decimales
+(así guarda NOI la quincena). También al revés: si se captura el sueldo, el
+salario diario se calcula (sección 45). La ida y vuelta es exacta al centavo.
+En la ficha del empleado el campo se calcula del sueldo del empleado (no es
+relacionado) para que el sueldo cambie en pantalla al capturarlo. Un aumento
+sigue siendo una versión nueva del contrato.
+
+### 48. SDI del bimestre automático y con excedentes (1.50.0)
+
+Pregunta de Jose (8-dic-2026): cómo se actualiza el SDI cada bimestre y si se
+calcula solo. «SDI del bimestre» (sección 10) ya calculaba, pero había que
+abrirlo a mano, se perdía al cerrarlo y no cuadraba con la hoja de RH. Desde
+1.50.0:
+
+* **Se guarda y se calcula solo.** `qb.nomina.imss.sdi.bimestre` es un
+  registro con historial y actividades (Nómina → IMSS → SDI del bimestre). La
+  tarea «SDI del bimestre (calcular y avisar a RH)» corre a diario y el día 5
+  o después de enero, marzo, mayo, julio, septiembre y noviembre calcula el
+  bimestre que cerró (en enero, el 6.º del año anterior) si no existe, y le
+  deja una actividad a los usuarios de
+  `quimibond_nomina.sdi_bimestre_responsables` (ids separados por coma; vacío:
+  los administradores de Nómina). **No aplica**: RH revisa, desmarca lo que no
+  proceda y oprime «Aplicar», que escribe el SDI y crea las modificaciones 07.
+* **Igual que la hoja de RH** «MOD SALARIAL VARIABLES 5o BIMESTRE 2026»
+  (pruebas en `tests_puros/nomina/test_sdi_bimestral.py`, al centavo con
+  Genaro Gerónimo S-1 772.59, Daniel Ramírez S-3 608.12 con incapacidad y
+  Flores Vázquez Q-4 536.26):
+  * SD como NOI (quincenal ÷ 15.2083; antes ÷ 15, también en la Revisión de
+    contratos).
+  * Factor **por contrato y sin redondear**: días de aguinaldo del tipo de
+    estructura (25 planta semanal, 16 quincenales) y prima vacacional del
+    contrato (41 % / 25 %). Antes era 16 días y 25 % para todos, lo que daba
+    el SDI de la planta semanal bajo.
+  * Recibos con más de la mitad de sus días en el bimestre (la semana del
+    31-ago al 6-sep cuenta en septiembre-octubre).
+  * Días naturales del bimestre dentro del contrato menos incapacidades del
+    IMSS (antes, la suma de `DIAS_IMSS`).
+  * Variables por omisión: además, `H_SENC` (otras percepciones: horas
+    sencillas arriba de 9) y `RETRO_SUELDO`.
+* **Excedentes (LSS art. 27).** Premios de asistencia y puntualidad
+  (`quimibond_nomina.sdi_premios_codigos`, `PA,PP`) arriba del 10 % del SDI
+  vigente por los días del bimestre, cada uno por separado, y despensa
+  (`quimibond_nomina.sdi_despensa_codigos`, `TAX_MEAL_VOUCH,NO_TAX_MEAL_VOUCHER`)
+  arriba del 40 % de la UMA diaria por día. Salen en columnas propias.

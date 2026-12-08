@@ -65,6 +65,12 @@ class L10nMxHrInfonavit(models.Model):
              "mitad de un bimestre, ese primer bimestre se cobra solo por los días desde esta fecha "
              "(como NOI). Vacío = el bimestre completo.",
     )
+    qb_fecha_fin = fields.Date(
+        string='Fin del descuento',
+        help="Último día que el crédito retiene: los recibos que empiezan después ya no lo cobran "
+             "(crédito liquidado o cambio de cuota con fecha). Para darlo de baja de inmediato basta "
+             "Estado = Cerrado. No se borra: se pierde el historial.",
+    )
 
 
 class HrPayslip(models.Model):
@@ -136,6 +142,9 @@ class HrPayslip(models.Model):
             if inicio and inicio_contrato and inicio_contrato > inicio:
                 inicio = inicio_contrato
             if inicio and self.date_to and inicio > self.date_to:
+                continue
+            # Fin del descuento (1.44.0, models/creditos.py): el recibo que empieza después ya no lo cobra.
+            if credito.qb_fecha_fin and self.date_from and credito.qb_fecha_fin < self.date_from:
                 continue
             if not inicio or not (bim_ini < inicio <= bim_fin):
                 debe_credito, n_credito, desde_credito = cuota_bimestral, periodos, bim_ini

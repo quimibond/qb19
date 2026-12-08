@@ -305,6 +305,18 @@ Por persona, en orden de tiempo:
   su checada queda **huérfana** («Salida sin entrada…»), y la nueva abre su
   propio turno. Quien rota de día a noche (entradas y salidas a las mismas
   horas) no entra en la regla y queda como antes.
+- **Cómo checa** (desde 1.10.0, ficha del empleado, `qb_modo_checada`):
+  «Entrada y salida» (siempre fue así), «Solo entrada» o «No checa». Con
+  **Solo entrada** (vendedores de Ciruelos que checan al llegar y salen a ruta,
+  8-dic-2026) la primera checada del día abre la asistencia, las demás de ese
+  día se le pegan sin cambiarla, y el cron la cierra al cumplir su jornada
+  (`hr.employee._qb_horas_jornada`: del principio al fin del día en su horario
+  fijo, la comida dentro; con horario flexible o un día fuera del horario, sus
+  horas por día; 8 sin horario), con `out_mode = technical`. No queda
+  huérfana. Al marcar a alguien «Solo entrada», sus asistencias de los últimos
+  60 días que se cerraron en cero se cierran con su jornada (sin pasar de la
+  siguiente; desde 1.10.1 sin mirar `out_mode`, que en la base quedó «manual»). **No checa** no cambia nada aquí; lo usa la lista de incidencias
+  de `quimibond_nomina` para no marcar faltas.
 - Dos checadas en menos de `qb_checador.minutos_duplicado` minutos (default 2)
   son la misma: la segunda queda **ignorada**.
 - Una entrada sin salida en más de `qb_checador.horas_turno_max` horas

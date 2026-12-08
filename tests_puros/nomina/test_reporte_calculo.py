@@ -5,6 +5,7 @@ Los recibos son los de la semana 48 de 2026 en Odoo (lote 137, borrador) y los
 importes esperados son los del «Reporte de la nómina» y el «Percepción/deducción»
 de NOI de esa semana que mandó RH el 20-nov-2026."""
 import importlib.util
+from datetime import date
 import os
 import re
 
@@ -359,3 +360,40 @@ def test_reversa_del_subsidio_como_noi():
 def test_subsidio_aplicado_sin_ajuste():
     p = _por_clave(rc.conceptos_de_recibo(EDDI, _catalogo()))
     assert 'P105' not in p and 'D103' not in p and p['D111']['importe'] == 123.34
+
+
+# --- Lista de incidencias por lote (1.41.0) -----------------------------------
+
+
+def test_categoria_ausencia():
+    assert rc.categoria_ausencia('LEAVE1100') == 'incapacidad'
+    assert rc.categoria_ausencia('LEAVE90') == 'sin_goce'
+    assert rc.categoria_ausencia('LEAVE120') == 'vacaciones'
+    assert rc.categoria_ausencia('LEAVE110', sin_goce=True) == 'sin_goce'
+    assert rc.categoria_ausencia('LEAVE110') == 'permiso'
+    assert rc.categoria_ausencia(False) == 'permiso'
+
+
+def test_dias_en_periodo():
+    q_ini, q_fin = date(2026, 11, 16), date(2026, 11, 30)
+    # Completa dentro: los días de Odoo (vacaciones en días hábiles, medio día).
+    assert rc.dias_en_periodo(date(2026, 11, 17), date(2026, 11, 23), 5, q_ini, q_fin) == 5
+    assert rc.dias_en_periodo(date(2026, 11, 20), None, 0.5, q_ini, q_fin) == 0.5
+    # Cruza el corte: días naturales dentro, sin pasar de los de Odoo.
+    assert rc.dias_en_periodo(date(2026, 11, 28), date(2026, 12, 4), 7, q_ini, q_fin) == 3
+    assert rc.dias_en_periodo(date(2026, 11, 10), date(2026, 11, 20), 3, q_ini, q_fin) == 3
+    # Fuera.
+    assert rc.dias_en_periodo(date(2026, 12, 1), date(2026, 12, 2), 2, q_ini, q_fin) == 0
+
+
+def test_orden_entradas():
+    nombres = {'LOAN': 'Préstamo personal', 'DOM': 'Prima dominical (horas)', 'FALTAS': 'Faltas (días)',
+               'VALES': 'Vales de despensa', 'HE_DOBLE': 'Horas extra dobles'}
+    assert rc.orden_entradas(nombres) == ['FALTAS', 'HE_DOBLE', 'DOM', 'LOAN', 'VALES']
+
+
+def test_periodicidad_y_sede():
+    assert rc.periodicidad_y_sede('cdmx') == ('Quincenal', 'México')
+    assert rc.periodicidad_y_sede('quincenal') == ('Quincenal', 'Toluca')
+    assert rc.periodicidad_y_sede('semanal') == ('Semanal', 'Toluca')
+    assert rc.periodicidad_y_sede(None) == ('Otra', 'Otra')
