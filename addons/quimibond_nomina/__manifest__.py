@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Quimibond - Nómina (CFDI y centinela de reglas)',
-    'version': '19.0.1.50.2',
+    'version': '19.0.1.51.0',
     'license': 'LGPL-3',
     'category': 'Human Resources/Payroll',
     'summary': 'Registro patronal por contrato, SDI y SBC del recibo y nodo HorasExtra en el CFDI de nómina, '
@@ -69,6 +69,11 @@ resuelve y que hacen falta para timbrar la nómina de Quimibond:
   calcula el SDI por salario variable del bimestre que cerró, con los
   excedentes de premios y despensa (LSS art. 27), y le deja a RH una
   actividad para revisarlo y aplicarlo. No aplica nada solo.
+* **Bajas y finiquitos** (1.51.0). Una baja por trabajador (fecha y causa)
+  propone los días del finiquito, la prima de antigüedad, la indemnización,
+  el fondo de ahorro y los préstamos, y calcula con el recibo de finiquito
+  tres escenarios: irrenunciable, legal completo y negociado (neto acordado).
+  Deja el recibo en borrador e imprime el convenio. Nunca valida ni timbra.
     """,
     'author': 'Quimibond',
     'website': 'https://www.quimibond.com',
@@ -100,6 +105,8 @@ resuelve y que hacen falta para timbrar la nómina de Quimibond:
         'views/dispersion_bbva_views.xml',
         'views/revision_contratos_views.xml',
         'views/prestamos_views.xml',
+        'views/baja_views.xml',
+        'report/baja_convenio.xml',
     ],
     'post_init_hook': 'post_init_hook',
     'installable': True,
