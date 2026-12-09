@@ -263,6 +263,29 @@ apuntes y a las órdenes. Tejido y Tintorería ya no cargan energía: va dentro
 del metro acabado. Cambiar quién paga una cuenta es editar sus filas, sin
 código.
 
+## Energía por kilo y Acabado por tiempo de rama (1.23.0)
+
+El metro parejo le carga de más a la tela ligera: seca menos agua y corre más
+rápido en la rama que una pesada, y pagaba lo mismo por metro. Dos palancas,
+las dos de configuración:
+
+- **Reparto: Por kilos producidos** en una cuenta de energía. Factor = gasto
+  de la ventana ÷ kilos producidos por el centro (metros de sus órdenes × peso
+  de cada producto). El producto carga factor × sus kg por unidad, directo
+  (columna «Energía por kilo» del desglose), sin pasar por el pool variable.
+  Sin peso no carga y el costo queda en calidad baja.
+- **Acabado «Por horas estándar de lo producido»**: el gasto fijo se reparte
+  por horas de rama. Las horas de cada artículo salen de su operación en la
+  receta o, si no la tiene, de la velocidad de la ficha técnica en las ramas
+  del centro; sin ninguna, de un hermano o de la velocidad del centro. La luz
+  por metro del centro entra a la tarifa variable por hora.
+
+| Cuenta | Centro | Reparto |
+|---|---|---|
+| 504.01.0002 Luz | Acabado y Entretelas | por metros |
+| 504.01.0003 Gas | Acabado | por kilos |
+| 504.01.0004 Agua | Acabado | por kilos |
+
 ## Meses fuera de los promedios (1.22.0)
 
 La capacidad normal promedia 12 meses. Un mes que no es normal (cierre de año

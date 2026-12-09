@@ -290,7 +290,7 @@ class QbPeriodo(models.Model):
         self.ensure_one()
         filas = self.env['qb.cuenta.clase'].search([
             ('company_id', '=', self.company_id.id),
-            ('bucket', '=', 'energia'), ('reparto', '=', 'metros')])
+            ('bucket', '=', 'energia'), ('reparto', 'in', ('metros', 'kg'))])
         if not filas:
             return {}, []
         meses = int(self.env['qb.parametro'].get_float(
@@ -305,33 +305,40 @@ class QbPeriodo(models.Model):
                 gasto_ventana[k] = gasto_ventana.get(k, 0.0) + v
         gasto_mes = self._gasto_por_cuenta(
             cuentas.ids, self.date_from, self.date_to)
+        # 1.23.0: una cuenta por kilos mide la producción en kg de tela.
         u_ventana, u_mes = {}, {}
-        for c in filas.mapped('centro_id'):
-            u_ventana[c.id] = sum(c.produccion_unidades(a, b) for a, b in rangos)
-            u_mes[c.id] = c.produccion_unidades(self.date_from, self.date_to)
+        for base, metodo in (('metros', 'produccion_unidades'),
+                             ('kg', 'produccion_kg')):
+            for c in filas.filtered(lambda f: f.reparto == base).mapped('centro_id'):
+                medir = getattr(c, metodo)
+                u_ventana[base, c.id] = sum(medir(a, b) for a, b in rangos)
+                u_mes[base, c.id] = medir(self.date_from, self.date_to)
         cargo, lineas = {}, []
         for cuenta in cuentas:
             mias = filas.filtered(lambda f: f.account_id == cuenta)
+            base = mias[0].reparto
             centros = mias.mapped('centro_id').filtered(
                 lambda c: c.id in centros_validos)
-            metros = sum(u_ventana[c.id] for c in centros)
+            metros = sum(u_ventana[base, c.id] for c in centros)
             monto = gasto_ventana.get(cuenta.id, 0.0)
             factor = monto / metros if metros else 0.0
             for c in mias.mapped('centro_id'):
                 valido = c.id in centros_validos
-                cargado = factor * u_mes[c.id] if valido else 0.0
-                if valido:
+                cargado = factor * u_mes[base, c.id] if valido else 0.0
+                # Por kilos no entra a la tarifa del centro: cada producto
+                # paga $/kg × sus kilos (`factores_kg`).
+                if valido and base == 'metros':
                     cargo[c.id] = cargo.get(c.id, 0.0) + cargado
                 lineas.append({
                     'periodo_id': self.id, 'account_id': cuenta.id,
-                    'centro_id': c.id, 'meses': meses,
+                    'centro_id': c.id, 'meses': meses, 'base': base,
                     'fecha_desde': d0, 'fecha_hasta': fin,
                     'gasto_mes': gasto_mes.get(cuenta.id, 0.0),
                     'gasto_ventana': monto,
                     'metros_ventana': metros,
                     'factor': factor,
-                    'metros_centro_ventana': u_ventana[c.id],
-                    'metros_mes': u_mes[c.id],
+                    'metros_centro_ventana': u_ventana[base, c.id],
+                    'metros_mes': u_mes[base, c.id],
                     'cargado': cargado,
                     'excluido': not valido,
                 })
@@ -367,6 +374,16 @@ class QbPeriodo(models.Model):
             for k, v in self._gasto_por_clase(a, b).items():
                 tot[k] = tot.get(k, 0.0) + v
         return {k: v / n for k, v in tot.items()} if n else {}
+
+    def factores_kg(self):
+        """1.23.0: {centro_id: $/kg} de la energía repartida por kilos: lo
+        que paga, por cada kilo suyo, un producto que pasa por el centro."""
+        self.ensure_one()
+        out = {}
+        for e in self.energia_ids:
+            if e.base == 'kg' and not e.excluido:
+                out[e.centro_id.id] = out.get(e.centro_id.id, 0.0) + e.factor
+        return out
 
     def _meses_excluidos(self):
         """1.22.0: {primer día} de los meses que Dirección sacó de los
@@ -473,7 +490,8 @@ class QbPeriodo(models.Model):
                     repartir(monto, llave_horas, destino)
         # 1b. 1.18.0: energía repartida por metros producidos (luz, gas).
         cargo, lineas_energia = self._energia_por_metros(
-            {cid for cid in datos if cid in por_unidad})
+            {c.id for c in directos
+             if c.absorcion in ('unidad', 'estandar')})
         for cid, monto in cargo.items():
             datos[cid]['variable'] += monto
         self.energia_ids.unlink()
@@ -752,14 +770,15 @@ class QbPeriodo(models.Model):
                            'en el mes.' % t.centro_id.code)
         for e in self.energia_ids.filtered(
                 lambda e: e.gasto_ventana and not e.metros_ventana):
-            out.append('La cuenta %s se reparte por metros y sus centros no '
-                       'produjeron metros en la ventana: su gasto no se '
-                       'carga.' % e.account_id.code)
+            out.append('La cuenta %s se reparte por metros o kilos y sus '
+                       'centros no produjeron en la ventana (o sus artículos '
+                       'no tienen peso): su gasto no se carga.'
+                       % e.account_id.code)
             break
         for e in self.energia_ids.filtered('excluido'):
-            out.append('El centro %s está en el reparto por metros de la '
-                       'cuenta %s pero no es directo por unidad producida: '
-                       'no carga energía.' % (e.centro_id.code,
+            out.append('El centro %s está en el reparto por metros o kilos '
+                       'de la cuenta %s pero no es directo con producción '
+                       'propia: no carga energía.' % (e.centro_id.code,
                                               e.account_id.code))
         mal = self.env['qb.cuenta.clase'].cuentas_mal_repartidas(
             self.company_id)
@@ -1059,6 +1078,12 @@ class QbPeriodoEnergia(models.Model):
     account_id = fields.Many2one('account.account', string='Cuenta',
                                  required=True)
     centro_id = fields.Many2one('qb.centro', string='Centro', required=True)
+    base = fields.Selection(
+        [('metros', 'Metros'), ('kg', 'Kilos')], string='Se reparte por',
+        default='metros', required=True,
+        help='1.23.0: con «Kilos», las columnas de metros son kilos de tela '
+             'y el factor es $/kg; no entra a la tarifa del centro: cada '
+             'producto lo paga por sus kilos.')
     meses = fields.Integer(string='Meses del $/m')
     fecha_desde = fields.Date(string='Desde',
                               help='Primer día de la ventana del $/m.')
@@ -1073,15 +1098,15 @@ class QbPeriodoEnergia(models.Model):
         string='Gasto de la ventana', digits=(16, 2), aggregator='max',
         help='Saldo de la cuenta en los meses de la ventana.')
     metros_ventana = fields.Float(
-        string='Metros de la ventana', digits=(16, 0), aggregator='max',
+        string='Producción de la ventana (m o kg)', digits=(16, 0), aggregator='max',
         help='Metros producidos en la ventana por todos los centros de la '
              'cuenta (los tipos de operación de cada centro).')
     factor = fields.Float(
-        string='$/m', digits=(16, 4), aggregator='avg',
+        string='$ por m o por kg', digits=(16, 4), aggregator='avg',
         help='Gasto de la ventana ÷ metros de la ventana.')
     metros_centro_ventana = fields.Float(
-        string='Metros del centro (ventana)', digits=(16, 0))
-    metros_mes = fields.Float(string='Metros del centro (mes)',
+        string='Producción del centro (ventana)', digits=(16, 0))
+    metros_mes = fields.Float(string='Producción del centro (mes)',
                               digits=(16, 0))
     cargado = fields.Float(
         string='Cargado al centro', digits=(16, 2),

@@ -3,6 +3,33 @@
 Una sección por versión del manifest, la más nueva arriba. El PR que sube
 `version` en `__manifest__.py` agrega aquí su entrada.
 
+## 19.0.1.23.0 — 2026-12-09
+
+**Nuevo** (Jose, 2026-12-09: «¿No crees que le estamos cargando demasiado a
+las ligeras?»; eligió cambiarlo para el cierre de diciembre)
+- **Energía por kilo producido.** En Clasificación de cuentas, una cuenta de
+  energía admite «Reparto: Por kilos producidos», además de por metros: el
+  factor es el gasto de la ventana ÷ los kilos que produjo el centro (los
+  metros de sus órdenes por el peso de cada producto, `qb.producto.kg`), y
+  cada producto carga factor × sus kg por unidad. Una tela de 60 g/m paga la
+  mitad de gas y agua por metro que una de 120 g/m. La fuente queda en
+  Costos → Energía por metro y por kilo, con la columna «Base». El cargo por
+  kilo va directo al producto («Energía por kilo» en el desglose por
+  centro), no al pool variable del centro.
+- **Un producto sin peso no carga energía por kilo** y su costo baja a
+  calidad «baja» con la nota «sin peso»: hay que capturarle el peso.
+- **Los centros «Por horas estándar de lo producido» admiten energía por
+  metros y por kilos** (antes solo los «Por unidad producida»). Con eso
+  Acabado puede pasar a tiempo de rama: su gasto fijo se reparte por las
+  horas de rama de cada artículo (velocidad de la ficha técnica) y no parejo
+  por metro. La luz por metro del centro se reparte entonces también por
+  tiempo de rama (entra a su tarifa variable por hora).
+
+**Configuración** (no la hace el módulo; se aplica al desplegar, con el visto
+bueno de Dirección): gas 504.01.0003 y agua 504.01.0004 de Acabado a «Por
+kilos producidos»; Acabado a «Por horas estándar de lo producido» con las
+ramas como centros de trabajo.
+
 ## 19.0.1.22.0 — 2026-12-09
 
 **Nuevo** (Jose, 2026-12-08: «no puedes tomar 12 meses porque diciembre está

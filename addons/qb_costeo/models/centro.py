@@ -446,6 +446,31 @@ class QbCentro(models.Model):
         """, (self.company_id.id, tuple(tipos), date_from, date_to))
         return self.env.cr.fetchone()[0] or 0.0
 
+    def produccion_kg(self, date_from, date_to):
+        """1.23.0: kilos de tela que el centro produjo en la ventana: lo
+        terminado en las órdenes de sus tipos de operación × el peso por
+        unidad de cada artículo (`qb.producto.kg`). Un artículo sin peso no
+        suma (ni paga la energía por kilo)."""
+        self.ensure_one()
+        tipos = self.unidad_tipo_ids.ids
+        if not tipos:
+            return 0.0
+        self.env.flush_all()
+        self.env.cr.execute("""
+            SELECT mo.product_id, SUM(sm.quantity)
+            FROM stock_move sm
+            JOIN mrp_production mo ON mo.id = sm.production_id
+            WHERE sm.state = 'done' AND sm.product_id = mo.product_id
+              AND mo.state = 'done' AND mo.company_id = %s
+              AND mo.picking_type_id IN %s
+              AND mo.date_finished >= %s AND mo.date_finished < %s
+            GROUP BY mo.product_id
+        """, (self.company_id.id, tuple(tipos), date_from, date_to))
+        Peso = self.env['qb.producto.kg'].with_company(self.company_id)
+        Prod = self.env['product.product']
+        return sum((qty or 0.0) * (Peso.kg_de(Prod.browse(pid))[0] or 0.0)
+                   for pid, qty in self.env.cr.fetchall())
+
     def productos_unidad(self, date_from, date_to):
         """{product_id: fracción} de los productos que el centro produce.
 

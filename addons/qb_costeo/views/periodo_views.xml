@@ -62,6 +62,7 @@
                 <field name="period"/>
                 <field name="account_id"/>
                 <field name="centro_id"/>
+                <field name="base"/>
                 <field name="meses" optional="hide"/>
                 <field name="fecha_desde"/>
                 <field name="fecha_hasta" optional="hide"/>
@@ -211,11 +212,12 @@
                                 </list>
                             </field>
                         </page>
-                        <page string="Energía por metro" invisible="not energia_ids">
+                        <page string="Energía por metro y por kilo" invisible="not energia_ids">
                             <field name="energia_ids" readonly="1">
                                 <list decoration-muted="excluido">
                                     <field name="account_id"/>
                                     <field name="centro_id"/>
+                                    <field name="base"/>
                                     <field name="fecha_desde"/>
                                     <field name="fecha_hasta" optional="hide"/>
                                     <field name="gasto_ventana"/>
