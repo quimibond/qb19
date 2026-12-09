@@ -84,6 +84,13 @@ def test_aviso_imss_cinco_dias_habiles():
     assert calc.mas_dias_habiles(BAJA, 5, inhabiles={date(2026, 12, 14)}) == date(2026, 12, 21)
 
 
+def test_limite_aviso_imss_cuenta_el_dia_de_baja():
+    # Lorena, 9-dic-2026: baja el viernes 11-dic → el aviso vence el jueves 17-dic.
+    assert calc.limite_aviso_imss(BAJA) == date(2026, 12, 17)
+    # Baja en sábado: cuenta desde el lunes siguiente.
+    assert calc.limite_aviso_imss(date(2026, 12, 12)) == date(2026, 12, 18)
+
+
 def test_resolver_monto_por_tramos():
     # Neto que sube 1:1 hasta 10,000 de pago y luego al 70 % (como un tramo de ISR).
     base = 19800.0
