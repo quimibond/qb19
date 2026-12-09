@@ -21,6 +21,7 @@ sus envíos para C1.13) y su solicitud de mantenimiento (S5.04); la factura, la
 acción de la reclamación (C5.14).
 """
 from odoo import Command, api, fields, models
+from odoo.exceptions import UserError
 
 
 class SgiDydTaskMixin(models.AbstractModel):
