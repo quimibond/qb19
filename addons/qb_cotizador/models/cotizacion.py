@@ -149,7 +149,14 @@ class QbCotizadorCotizacion(models.Model):
     costo_produccion = fields.Float(string='Costo de producción $/u', digits=(16, 4),
                                     help='MP + fabricación por unidad producida.')
     rendimiento = fields.Float(string='Rendimiento vendible', digits=(6, 4), default=1.0)
-    op_pct = fields.Float(string='Operación (fracción de la venta)', digits=(16, 6))
+    op_pct = fields.Float(string='Operación (fracción)', digits=(16, 6),
+                          help='Lo que la unidad paga de administración y ventas, como fracción de la base '
+                               '(«Base de la operación»).')
+    op_base = fields.Selection([('precio', '% del precio'), ('costo', '% sobre el costo')],
+                               string='Base de la operación', default='precio', required=True,
+                               help='1.9.0: «% del precio» (antes): piso lleno = vendible ÷ (1 − op). «% sobre '
+                                    'el costo» (costeo 1.19.0): piso lleno = vendible × (1 + op); no depende del '
+                                    'precio. Sale del período del costo.')
     costo_vendible = fields.Float(string='Costo vendible $/u', digits=(16, 4),
                                   compute='_compute_pisos', store=True)
     piso_ocioso = fields.Float(string='Piso con capacidad ociosa $/u', digits=(16, 4),
@@ -306,14 +313,29 @@ class QbCotizadorCotizacion(models.Model):
         for rec in self:
             rec.es_divisa = rec.currency_id != rec.company_id.currency_id
 
-    @api.depends('costo_variable', 'costo_produccion', 'rendimiento', 'op_pct')
+    @api.depends('costo_variable', 'costo_produccion', 'rendimiento', 'op_pct', 'op_base')
     def _compute_pisos(self):
         for rec in self:
             rend = min(max(rec.rendimiento or 1.0, 0.05), 1.0)
             rec.costo_vendible = rec.costo_produccion / rend
             rec.piso_ocioso = rec.costo_variable / rend
-            op = rec.op_pct or 0.0
-            rec.piso_lleno = rec.costo_vendible / (1 - op) if op < 1 else rec.costo_vendible
+            rec.piso_lleno = rec._piso_lleno_de(rec.costo_vendible)
+
+    def _piso_lleno_de(self, vendible):
+        """Precio de equilibrio: cubre el costo vendible y la operación (1.9.0: según su base)."""
+        op = self.op_pct or 0.0
+        if self.op_base == 'costo':
+            return vendible * (1 + op)
+        return vendible / (1 - op) if op < 1 else vendible
+
+    def _margen_neto_de(self, precio):
+        """Margen neto % a un precio en MXN: precio − vendible − operación, sobre el precio."""
+        if not precio:
+            return 0.0
+        op = self.op_pct or 0.0
+        if self.op_base == 'costo':
+            return 100.0 * (precio - self.costo_vendible * (1 + op)) / precio
+        return 100.0 * (precio - self.costo_vendible) / precio - 100.0 * op
 
     @api.depends('costo_uom', 'volumen_uom', 'calculado_el', 'costo_fuente')
     def _compute_unidad_alerta(self):
@@ -519,7 +541,7 @@ class QbCotizadorCotizacion(models.Model):
             rec.moneda_alerta = alerta
 
     @api.depends('precio_objetivo', 'fx_rate', 'piso_ocioso', 'piso_lleno', 'costo_vendible',
-                 'op_pct')
+                 'op_pct', 'op_base')
     def _compute_margenes(self):
         for rec in self:
             fx = rec.fx_rate or 1.0
@@ -536,7 +558,7 @@ class QbCotizadorCotizacion(models.Model):
             rec.margen_contribucion_pct = 100.0 * (precio - rec.piso_ocioso) / precio
             bruto = 100.0 * (precio - rec.costo_vendible) / precio
             rec.margen_bruto_pct = bruto
-            rec.margen_neto_pct = bruto - 100.0 * (rec.op_pct or 0.0)
+            rec.margen_neto_pct = rec._margen_neto_de(precio)
             rec.precio_vs_piso_pct = (100.0 * (precio / rec.piso_lleno - 1.0)
                                       if rec.piso_lleno else 0.0)
             rec.semaforo = self._semaforo_for(precio, rec.piso_ocioso, rec.piso_lleno)
@@ -703,18 +725,15 @@ class QbCotizadorCotizacion(models.Model):
         return True
 
     def _periodo_para_cotizar(self):
-        """El período con el que se cotiza: el último cerrado. 1.3.0: si no hay ninguno cerrado,
-        el último que ya tenga costos calculados aunque siga en borrador; en ese caso el costo
-        queda marcado provisional (calidad baja) y la hoja interna lo dice. Devuelve (período,
-        provisional)."""
+        """El período con el que se cotiza: el último cerrado. Devuelve (período, provisional).
+
+        1.9.0: nunca un período en borrador. Antes (1.3.0), sin ninguno cerrado se tomaba el último
+        con costos aunque siguiera abierto, marcado provisional: un mes con unos días de gasto salía
+        con fabricación casi en cero y semáforo verde (COT-2026-0049, 3-dic-2026). Sin período
+        cerrado no se cotiza con el costo del período: se cierra uno o se captura el costo a mano.
+        `provisional` queda siempre en False; se conserva por compatibilidad."""
         self.ensure_one()
-        Periodo = self.env['qb.periodo'].sudo()
-        periodo = Periodo.para_cotizar(self.company_id)
-        if periodo:
-            return periodo, False
-        periodo = Periodo.search([('company_id', '=', self.company_id.id), ('costo_ids', '!=', False)],
-                                 order='period desc', limit=1)
-        return periodo, bool(periodo)
+        return self.env['qb.periodo'].sudo().para_cotizar(self.company_id), False
 
     def action_calcular(self):
         """Toma el costo del producto (o del hermano) en el último período
@@ -740,8 +759,8 @@ class QbCotizadorCotizacion(models.Model):
                                     'el costo, o cambia la fuente a «Capturado a mano».')
                 periodo, provisional = rec._periodo_para_cotizar()
                 if not periodo:
-                    raise UserError('No hay un período de costeo con costos calculados en %s: calcula y '
-                                    'cierra uno en Manufactura → Costos → Períodos.' % rec.company_id.name)
+                    raise UserError('No hay un período de costeo cerrado en %s: cierra uno en Manufactura → Costos → '
+                                    'Períodos (un mes abierto no sirve para cotizar) o captura el costo a mano.' % rec.company_id.name)
                 costo = Costo.search([('periodo_id', '=', periodo.id),
                                       ('product_id', '=', producto.id)], limit=1)
                 if not costo:
@@ -757,6 +776,7 @@ class QbCotizadorCotizacion(models.Model):
                     'costo_variable': costo.costo_variable,
                     'costo_produccion': costo.costo_produccion,
                     'rendimiento': costo.rendimiento or 1.0, 'op_pct': costo.op_pct,
+                    'op_base': costo.op_base or 'precio',
                     'calidad': costo.calidad, 'calidad_detalle': costo.calidad_detalle,
                     'precio_mercado': costo.precio_prom,
                 })
@@ -780,6 +800,8 @@ class QbCotizadorCotizacion(models.Model):
                     'costo_variable': rec.mp_unit + rec.energia_unit,
                     'costo_produccion': rec.mp_unit + rec.fabricacion_unit,
                     'op_pct': rec.op_pct or (periodo.op_pct if periodo else 0.0),
+                    # 1.9.0: lo capturado conserva su base; sin captura, la del período.
+                    'op_base': rec.op_base if rec.op_pct or not periodo else periodo.op_base,
                     'calidad': 'baja', 'calidad_detalle': 'capturado a mano',
                 })
             else:
@@ -867,8 +889,8 @@ class QbCotizadorCotizacion(models.Model):
                             'generó el desarrollo) o elige otra fuente.')
         periodo, provisional = self._periodo_para_cotizar()
         if not periodo:
-            raise UserError('No hay un período de costeo con costos calculados en %s: calcula y cierra uno en '
-                            'Manufactura → Costos → Períodos.' % self.company_id.name)
+            raise UserError('No hay un período de costeo cerrado en %s: cierra uno en Manufactura → Costos → '
+                            'Períodos (un mes abierto no sirve para cotizar).' % self.company_id.name)
         env = self.env(su=True)
         Horas = env['qb.producto.horas'].with_company(self.company_id)
         Mp = env['qb.producto.mp'].with_company(self.company_id)
@@ -879,6 +901,8 @@ class QbCotizadorCotizacion(models.Model):
         Costo = env['qb.costo.unitario']
         costos = {c.product_id.id: c for c in Costo.search([('periodo_id', '=', periodo.id)])}
         tarifas = {t.centro_id.id: t for t in periodo.sudo().tarifa_ids}
+        factores_kg = periodo.sudo().factores_kg()
+        Peso = env['qb.producto.kg'].with_company(self.company_id)
         centros = env['qb.centro'].search([('company_id', '=', self.company_id.id), ('nature', '=', 'directo')])
         notas = {'periodo': [], 'compra': [], 'standard': [], 'sin_precio': [], 'ruta': []}
         precios = {}
@@ -912,8 +936,10 @@ class QbCotizadorCotizacion(models.Model):
                     horas = Horas._estandar(prod, bom, centro)
                     tarifa = tarifas.get(centro.id)
                     if horas and tarifa:
-                        fab += horas * tarifa.tarifa
-                        energia += horas * tarifa.tarifa_variable
+                        # qb_costeo 1.23.0: gas y agua por kilos del artículo.
+                        e_kg = Costo.energia_kg(factores_kg.get(centro.id), centro, horas, Peso.kg_de(prod)[0])
+                        fab += horas * tarifa.tarifa + e_kg
+                        energia += horas * tarifa.tarifa_variable + e_kg
                         cubiertos.add(centro.id)
                         notas['ruta'].append('%s %s h × $%s' % (centro.name, _num(horas), _num(tarifa.tarifa)))
                 pila.discard(prod.id)
@@ -945,7 +971,7 @@ class QbCotizadorCotizacion(models.Model):
                     heredado.append('%s (sin kg de tela en la receta nueva: no se hereda)' % linea.centro_id.name)
                     continue
                 por_kg = linea.costo_unit / base_h
-                en_kg = linea.horas_unidad * linea.tarifa_variable / base_h
+                en_kg = (linea.horas_unidad * linea.tarifa_variable + linea.energia_kg_unit) / base_h
                 fab += por_kg * base_n
                 energia += en_kg * base_n
                 cubiertos.add(linea.centro_id.id)
@@ -1007,7 +1033,7 @@ class QbCotizadorCotizacion(models.Model):
             'periodo_id': periodo.id, 'costo_id': False,
             'mp_unit': mp, 'energia_unit': energia, 'fabricacion_unit': fab,
             'costo_variable': mp + energia, 'costo_produccion': mp + fab,
-            'rendimiento': rend, 'op_pct': periodo.op_pct,
+            'rendimiento': rend, 'op_pct': periodo.op_pct, 'op_base': periodo.op_base,
             'calidad': calidad, 'calidad_detalle': ' · '.join(det), 'precio_mercado': 0.0,
             'receta_detalle': '\n'.join(detalle),
             'consumo_kg': consumo, 'consumo_hermano_kg': consumo_h, 'consumo_ajuste': ajuste,
@@ -1034,8 +1060,9 @@ class QbCotizadorCotizacion(models.Model):
                     dict(KG_FUENTES).get(self.costo_kg_fuente, '').lower() or 'ancho de la cotización'))
             else:
                 partes.append('Costos y precio %s.' % dict(COSTO_UOMS_ORIGEN)[self.costo_uom])
-        partes.append('Rendimiento vendible %.1f %%; operación %.2f %% de la venta.'
-                      % (100 * (self.rendimiento or 1.0), 100 * (self.op_pct or 0.0)))
+        partes.append('Rendimiento vendible %.1f %%; operación %.2f %% %s.'
+                      % (100 * (self.rendimiento or 1.0), 100 * (self.op_pct or 0.0),
+                         'sobre el costo' if self.op_base == 'costo' else 'de la venta'))
         if self.es_divisa:
             partes.append('TC %.4f MXN por %s (%s%s).' % (
                 self.fx_rate, self.currency_id.name, dict(FX_FUENTES).get(self.fx_fuente, ''),
@@ -1074,8 +1101,7 @@ class QbCotizadorCotizacion(models.Model):
                     'cotizacion_id': rec.id, 'multiplo': mult, 'volumen': vol,
                     'es_base': mult == 1.0, 'precio_mxn': precio,
                     'precio_divisa': precio / (rec.fx_rate or 1.0),
-                    'margen_neto_pct': (100.0 * (precio - rec.costo_vendible) / precio
-                                        - 100.0 * (rec.op_pct or 0.0)) if precio else 0.0,
+                    'margen_neto_pct': rec._margen_neto_de(precio),
                     'contrib_total_mes': contrib,
                     'semaforo': self._semaforo_for(precio, rec.piso_ocioso, rec.piso_lleno),
                 })

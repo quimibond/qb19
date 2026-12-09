@@ -71,7 +71,7 @@ def _base_sql(company_id):
         ),
         costos AS (
             SELECT cu.product_id, cu.period, cu.costo_variable,
-                   cu.costo_vendible, cu.op_pct, cu.calidad
+                   cu.costo_vendible, cu.op_pct, cu.op_base, cu.calidad
             FROM qb_costo_unitario cu
             WHERE cu.company_id = {cid} AND cu.costo_vendible > 0
         ),
@@ -85,6 +85,7 @@ def _base_sql(company_id):
                    COALESCE(c.costo_variable, u.costo_variable) AS costo_variable,
                    COALESCE(c.costo_vendible, u.costo_vendible) AS costo_vendible,
                    COALESCE(c.op_pct, u.op_pct, 0) AS op_pct,
+                   COALESCE(c.op_base, u.op_base, 'precio') AS op_base,
                    COALESCE(c.calidad, u.calidad) AS calidad,
                    (c.product_id IS NOT NULL) AS mismo_mes
             FROM revenue r
@@ -106,7 +107,10 @@ _AGREGADOS = """
     SUM(CASE WHEN j.costo_vendible IS NOT NULL
              THEN j.rev - j.qty * j.costo_vendible END) AS margen_bruto_12m,
     SUM(CASE WHEN j.costo_vendible IS NOT NULL
-             THEN j.rev * (1 - j.op_pct) - j.qty * j.costo_vendible END) AS margen_neto_12m,
+             THEN CASE WHEN j.op_base = 'costo'
+                       THEN j.rev - j.qty * j.costo_vendible * (1 + j.op_pct)
+                       ELSE j.rev * (1 - j.op_pct) - j.qty * j.costo_vendible
+                  END END) AS margen_neto_12m,
     SUM(CASE WHEN j.costo_vendible IS NOT NULL THEN j.rev END) AS rev_con_costo,
     SUM(CASE WHEN j.mismo_mes THEN j.rev END) AS rev_mismo_mes,
     SUM(CASE WHEN j.calidad = 'alta' THEN j.rev END) AS rev_alta,

@@ -232,26 +232,37 @@ class QbCentro(models.Model):
     # ------------------------------------------------------------------
     # Capacidad normal y horas reales
     # ------------------------------------------------------------------
-    def horas_normales(self, date_from, date_to):
+    def horas_normales(self, date_from, date_to, hasta=None, excluir=None):
         """Horas normales del centro en la ventana: calendario de cada centro
-        de trabajo × eficiencia, o la capturada (prorrateada por mes)."""
+        de trabajo × eficiencia, o la capturada (prorrateada por mes).
+
+        1.19.0: `hasta` es el fin de la ventana del promedio (el período usa
+        el último mes completo, igual que su gasto fijo); sin él, `date_to`.
+        1.22.0: `excluir` son los meses (primer día) que no entran al
+        promedio de producción; el promedio se divide entre los que quedan."""
         self.ensure_one()
         meses = _meses(date_from, date_to)
+        hasta = fields.Date.to_date(hasta or date_to)
         if self.absorcion == 'unidad':
             # 1.12.0: capacidad normal = promedio mensual de producción.
             n = int(self.env['qb.parametro'].get_float(
                 'absorcion_unidad_meses', 12)) or 12
-            hasta = fields.Date.to_date(date_to)
             desde = hasta - relativedelta(months=n)
-            return self.produccion_unidades(desde, hasta) / n * meses, 'promedio'
+            rangos, n = rangos_sin(desde, hasta, excluir)
+            if not n:
+                return 0.0, 'promedio'
+            return (sum(self.produccion_unidades(a, b) for a, b in rangos)
+                    / n * meses, 'promedio')
         if self.absorcion == 'estandar':
             # 1.16.0: capacidad normal = promedio mensual de horas estándar.
             n = int(self.env['qb.parametro'].get_float(
                 'absorcion_unidad_meses', 12)) or 12
-            hasta = fields.Date.to_date(date_to)
             desde = hasta - relativedelta(months=n)
-            return (self.horas_estandar_producidas(desde, hasta) / n * meses,
-                    'promedio')
+            rangos, n = rangos_sin(desde, hasta, excluir)
+            if not n:
+                return 0.0, 'promedio'
+            return (sum(self.horas_estandar_producidas(a, b) for a, b in rangos)
+                    / n * meses, 'promedio')
         if self.capacidad_h_mes:
             return self.capacidad_h_mes * meses, 'capturada'
         total = 0.0
@@ -349,6 +360,31 @@ class QbCentro(models.Model):
             fuente = 'operacion' if h_std else 'producto'
         return total, fuente
 
+    def horas_capturadas(self, date_from, date_to):
+        """1.20.0: el tiempo capturado en las órdenes de trabajo terminadas
+        de las máquinas del centro en la ventana, para comparar contra las
+        horas estándar de lo producido (variación de eficiencia).
+
+        Devuelve (horas, órdenes, órdenes cerradas con el tiempo teórico):
+        una orden cuya duración es igual a la esperada se cerró sola, sin
+        tiempo medido, y no dice nada de la eficiencia."""
+        self.ensure_one()
+        wcs = self.workcenter_ids.ids
+        if not wcs:
+            return 0.0, 0, 0
+        self.env.flush_all()
+        self.env.cr.execute("""
+            SELECT COALESCE(SUM(wo.duration), 0) / 60.0, COUNT(*),
+                   COUNT(*) FILTER (
+                       WHERE COALESCE(wo.duration_expected, 0) > 0
+                         AND ABS(wo.duration - wo.duration_expected) < 0.01)
+            FROM mrp_workorder wo
+            WHERE wo.workcenter_id IN %s AND wo.state = 'done'
+              AND wo.date_finished >= %s AND wo.date_finished < %s
+        """, (tuple(wcs), date_from, date_to))
+        horas, n, teoricas = self.env.cr.fetchone()
+        return horas or 0.0, n or 0, teoricas or 0
+
     def _horas_por_unidad_medidas(self):
         """1.13.0: horas por unidad producida del centro, medidas desde
         «Horas reales desde» (hasta `horas_historia_meses` meses completos,
@@ -409,6 +445,31 @@ class QbCentro(models.Model):
               AND mo.date_finished >= %s AND mo.date_finished < %s
         """, (self.company_id.id, tuple(tipos), date_from, date_to))
         return self.env.cr.fetchone()[0] or 0.0
+
+    def produccion_kg(self, date_from, date_to):
+        """1.23.0: kilos de tela que el centro produjo en la ventana: lo
+        terminado en las órdenes de sus tipos de operación × el peso por
+        unidad de cada artículo (`qb.producto.kg`). Un artículo sin peso no
+        suma (ni paga la energía por kilo)."""
+        self.ensure_one()
+        tipos = self.unidad_tipo_ids.ids
+        if not tipos:
+            return 0.0
+        self.env.flush_all()
+        self.env.cr.execute("""
+            SELECT mo.product_id, SUM(sm.quantity)
+            FROM stock_move sm
+            JOIN mrp_production mo ON mo.id = sm.production_id
+            WHERE sm.state = 'done' AND sm.product_id = mo.product_id
+              AND mo.state = 'done' AND mo.company_id = %s
+              AND mo.picking_type_id IN %s
+              AND mo.date_finished >= %s AND mo.date_finished < %s
+            GROUP BY mo.product_id
+        """, (self.company_id.id, tuple(tipos), date_from, date_to))
+        Peso = self.env['qb.producto.kg'].with_company(self.company_id)
+        Prod = self.env['product.product']
+        return sum((qty or 0.0) * (Peso.kg_de(Prod.browse(pid))[0] or 0.0)
+                   for pid, qty in self.env.cr.fetchall())
 
     def productos_unidad(self, date_from, date_to):
         """{product_id: fracción} de los productos que el centro produce.
@@ -503,6 +564,25 @@ def _wage_mensual(version):
     wage = version.wage or 0.0
     sched = version.schedule_pay if 'schedule_pay' in version._fields else ''
     return wage * _FACTOR_MES.get(sched or 'monthly', 1.0)
+
+
+def rangos_sin(desde, hasta, excluir=None):
+    """1.22.0: ([(inicio, fin)], n): los meses de [desde, hasta) que no
+    están en `excluir`, juntos en rangos contiguos, y cuántos son."""
+    excluir = set(excluir or ())
+    desde = fields.Date.to_date(desde)
+    hasta = fields.Date.to_date(hasta)
+    rangos, n, m = [], 0, desde
+    while m < hasta:
+        sig = m + relativedelta(months=1)
+        if m not in excluir:
+            n += 1
+            if rangos and rangos[-1][1] == m:
+                rangos[-1] = (rangos[-1][0], sig)
+            else:
+                rangos.append((m, sig))
+        m = sig
+    return rangos, n
 
 
 def _meses(date_from, date_to):

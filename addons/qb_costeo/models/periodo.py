@@ -14,6 +14,19 @@ Por cada centro directo:
     tarifa         = tarifa_fija + tarifa_var
     ociosidad      = pool_fijo − tarifa_fija × horas reales   (IAS 2)
 
+1.19.0, capacidad normal: la ventana del promedio (gasto fijo, producción
+normal, energía por metro y operación) termina en el último mes completo:
+un mes que no ha terminado no entra a su propia tarifa. Con capacidad normal
+por promedio de producción, un mes arriba del promedio ya no baja la tarifa:
+absorbe de más y queda como variación de volumen favorable. El gasto real
+del mes se compara con lo absorbido:
+
+    pool_fijo_mes      = gasto fijo real del mes (mismos repartos)
+    absorbido          = tarifa_fija × horas reales
+    variacion_volumen  = pool_fijo − absorbido     (+ ociosidad, − sobreabsorción)
+    variacion_gasto    = pool_fijo_mes − pool_fijo (+ gastó más que su promedio)
+    pool_fijo_mes − absorbido = variacion_volumen + variacion_gasto
+
 Al cerrar, la tarifa se publica en «Costo por hora» de los centros de
 trabajo de Odoo y Odoo costea con ella las órdenes del mes siguiente.
 """
@@ -25,6 +38,8 @@ from markupsafe import Markup
 
 from odoo import api, fields, models
 from odoo.exceptions import UserError
+
+from .centro import rangos_sin
 
 
 class QbPeriodo(models.Model):
@@ -101,20 +116,74 @@ class QbPeriodo(models.Model):
             'suavizado_fijo_meses', 12)),
         help='Meses promediados para el gasto fijo (la renta y la nómina '
              'llegan a saltos al mayor; la tarifa no debe saltar con ellas).')
+    meses_excluidos = fields.Char(
+        string='Meses fuera de los promedios', readonly=True,
+        help='1.22.0: meses de la ventana que no entraron al gasto fijo, a '
+             'la producción normal, a la energía por metro ni a la '
+             'operación de este período, con su motivo. Se definen en '
+             'Configuración de costos → Meses fuera de los promedios.')
     ventas_month = fields.Float(
         string='Ventas/mes (suavizadas)', readonly=True, digits=(16, 2))
     operacion_month = fields.Float(
         string='Operación/mes (suavizada)', readonly=True, digits=(16, 2))
+    op_base = fields.Selection(
+        [('precio', '% del precio'), ('costo', '% sobre el costo')],
+        string='Base de la operación', required=True,
+        default=lambda self: self._op_base_default(),
+        help='1.19.0: sobre qué se cobra el gasto de administración y ventas '
+             'a cada unidad. «% del precio»: administración y ventas ÷ ventas '
+             '(como antes). «% sobre el costo»: administración y ventas ÷ '
+             'costo vendible de lo vendido, en los mismos meses; no depende '
+             'del precio. Parámetro operacion_base.')
     op_pct = fields.Float(
+        string='Operación %', readonly=True, digits=(16, 6),
+        help='Fracción que cada unidad paga de oficinas y vendedores, sobre '
+             'la base de la operación (precio o costo), suavizada.')
+    op_pct_ventas = fields.Float(
         string='Operación % de ventas', readonly=True, digits=(16, 6),
-        help='Administración y ventas ÷ ventas, suavizados. Es lo que cada '
-             'unidad vendida paga de oficinas y vendedores.')
+        help='1.19.0: administración y ventas ÷ ventas en la ventana, sea '
+             'cual sea la base (referencia).')
+    op_meses = fields.Integer(
+        string='Meses de la operación', readonly=True,
+        help='1.19.0: meses con costo que entraron a la tasa sobre el costo.')
+    operacion_ventana = fields.Float(
+        string='Operación de la ventana', readonly=True, digits=(16, 2),
+        help='1.19.0: gasto de administración y ventas de los meses de la '
+             'tasa sobre el costo.')
+    costo_vendido_ventana = fields.Float(
+        string='Costo vendible de lo vendido (ventana)', readonly=True,
+        digits=(16, 2),
+        help='1.19.0: Σ costo vendible × cantidad vendida de esos meses, '
+             'cada uno con el costeo de su período.')
     pool_fijo_total = fields.Float(readonly=True, digits=(16, 2))
     pool_variable_total = fields.Float(readonly=True, digits=(16, 2))
     ociosidad_total = fields.Float(
         readonly=True, digits=(16, 2),
         help='Costo fijo de la capacidad parada en todos los centros. Va al '
              'resultado del mes, no al producto.')
+    variacion_volumen_total = fields.Float(
+        string='Variación de volumen', readonly=True, digits=(16, 2),
+        help='1.19.0: Σ gasto fijo promedio − lo absorbido a tarifa normal. '
+             'Positiva: capacidad ociosa; negativa: el mes produjo arriba '
+             'de lo normal y absorbió de más. Va al resultado del mes.')
+    variacion_gasto_total = fields.Float(
+        string='Variación de gasto', readonly=True, digits=(16, 2),
+        help='1.19.0: Σ gasto fijo real del mes − gasto fijo promedio. '
+             'Positiva: el mes gastó más que su promedio (aguinaldo, '
+             'mantenimiento mayor). Va al resultado del mes. Volumen + gasto '
+             '= gasto real del mes − lo absorbido: así el mes cuadra con el '
+             'mayor aunque la tarifa sea la normal.')
+    variacion_eficiencia_total = fields.Float(
+        string='Variación de eficiencia', readonly=True, digits=(16, 2),
+        help='1.20.0: Σ (horas capturadas − horas estándar) × tarifa de los '
+             'centros por horas estándar. Informativa: el producto carga el '
+             'estándar y el mes ya cuadra con volumen + gasto.')
+    ventana_hasta = fields.Date(
+        string='Promedios hasta', readonly=True,
+        help='1.19.0: último día de la ventana de los promedios (gasto fijo, '
+             'producción normal, energía por metro y operación). Si el mes '
+             'no ha terminado es el fin del mes anterior: los días que van '
+             'del mes no entran a su tarifa.')
     sin_clasificar = fields.Float(
         string='Gasto sin clasificar', readonly=True, digits=(16, 2),
         help='Saldo del mes en cuentas de resultados que nadie clasificó. '
@@ -128,6 +197,11 @@ class QbPeriodo(models.Model):
     _period_company_uniq = models.Constraint(
         'unique(period, company_id)', 'Ya existe ese período.')
 
+    @api.model
+    def _op_base_default(self):
+        base = self.env['qb.parametro'].get_text('operacion_base', 'precio')
+        return base if base in ('precio', 'costo') else 'precio'
+
     # ------------------------------------------------------------------
     # Ventana y mayor
     # ------------------------------------------------------------------
@@ -138,6 +212,15 @@ class QbPeriodo(models.Model):
     @property
     def date_to(self):
         return self.date_from + relativedelta(months=1)
+
+    def _fin_ventana(self):
+        """1.19.0: fin (exclusivo) de la ventana de los promedios: el fin
+        del período si el mes ya terminó; si no, su primer día (la ventana
+        acaba en el último mes completo). Así un mes recién abierto no
+        promedia unos días de gasto como si fueran el mes entero."""
+        self.ensure_one()
+        hoy = fields.Date.context_today(self)
+        return self.date_to if self.date_to <= hoy else self.date_from
 
     def _refs_excluidas_sql(self):
         """Asientos que no se reparten (cierre anual, enajenaciones), por
@@ -207,43 +290,55 @@ class QbPeriodo(models.Model):
         self.ensure_one()
         filas = self.env['qb.cuenta.clase'].search([
             ('company_id', '=', self.company_id.id),
-            ('bucket', '=', 'energia'), ('reparto', '=', 'metros')])
+            ('bucket', '=', 'energia'), ('reparto', 'in', ('metros', 'kg'))])
         if not filas:
             return {}, []
         meses = int(self.env['qb.parametro'].get_float(
             'energia_metros_meses', 12)) or 1
-        d0 = self.date_from - relativedelta(months=meses - 1)
+        fin = self._fin_ventana()
+        d0 = fin - relativedelta(months=meses)
         cuentas = filas.mapped('account_id')
-        gasto_ventana = self._gasto_por_cuenta(cuentas.ids, d0, self.date_to)
+        rangos, meses = rangos_sin(d0, fin, self._meses_excluidos())
+        gasto_ventana = {}
+        for a, b in rangos:
+            for k, v in self._gasto_por_cuenta(cuentas.ids, a, b).items():
+                gasto_ventana[k] = gasto_ventana.get(k, 0.0) + v
         gasto_mes = self._gasto_por_cuenta(
             cuentas.ids, self.date_from, self.date_to)
+        # 1.23.0: una cuenta por kilos mide la producción en kg de tela.
         u_ventana, u_mes = {}, {}
-        for c in filas.mapped('centro_id'):
-            u_ventana[c.id] = c.produccion_unidades(d0, self.date_to)
-            u_mes[c.id] = c.produccion_unidades(self.date_from, self.date_to)
+        for base, metodo in (('metros', 'produccion_unidades'),
+                             ('kg', 'produccion_kg')):
+            for c in filas.filtered(lambda f: f.reparto == base).mapped('centro_id'):
+                medir = getattr(c, metodo)
+                u_ventana[base, c.id] = sum(medir(a, b) for a, b in rangos)
+                u_mes[base, c.id] = medir(self.date_from, self.date_to)
         cargo, lineas = {}, []
         for cuenta in cuentas:
             mias = filas.filtered(lambda f: f.account_id == cuenta)
+            base = mias[0].reparto
             centros = mias.mapped('centro_id').filtered(
                 lambda c: c.id in centros_validos)
-            metros = sum(u_ventana[c.id] for c in centros)
+            metros = sum(u_ventana[base, c.id] for c in centros)
             monto = gasto_ventana.get(cuenta.id, 0.0)
             factor = monto / metros if metros else 0.0
             for c in mias.mapped('centro_id'):
                 valido = c.id in centros_validos
-                cargado = factor * u_mes[c.id] if valido else 0.0
-                if valido:
+                cargado = factor * u_mes[base, c.id] if valido else 0.0
+                # Por kilos no entra a la tarifa del centro: cada producto
+                # paga $/kg × sus kilos (`factores_kg`).
+                if valido and base == 'metros':
                     cargo[c.id] = cargo.get(c.id, 0.0) + cargado
                 lineas.append({
                     'periodo_id': self.id, 'account_id': cuenta.id,
-                    'centro_id': c.id, 'meses': meses,
-                    'fecha_desde': d0,
+                    'centro_id': c.id, 'meses': meses, 'base': base,
+                    'fecha_desde': d0, 'fecha_hasta': fin,
                     'gasto_mes': gasto_mes.get(cuenta.id, 0.0),
                     'gasto_ventana': monto,
                     'metros_ventana': metros,
                     'factor': factor,
-                    'metros_centro_ventana': u_ventana[c.id],
-                    'metros_mes': u_mes[c.id],
+                    'metros_centro_ventana': u_ventana[base, c.id],
+                    'metros_mes': u_mes[base, c.id],
                     'cargado': cargado,
                     'excluido': not valido,
                 })
@@ -268,11 +363,34 @@ class QbPeriodo(models.Model):
         return self.env.cr.fetchone()[0] or 0.0
 
     def _suavizado(self, meses):
-        """Gasto mensual promedio de los `meses` que terminan en el período:
+        """Gasto mensual promedio de los `meses` completos que terminan en
+        el período (o en el mes anterior, si el período no ha terminado):
         {(bucket, centro_id): monto/mes}."""
-        d0 = self.date_from - relativedelta(months=meses - 1)
-        tot = self._gasto_por_clase(d0, self.date_to)
-        return {k: v / meses for k, v in tot.items()}
+        fin = self._fin_ventana()
+        d0 = fin - relativedelta(months=meses)
+        rangos, n = rangos_sin(d0, fin, self._meses_excluidos())
+        tot = {}
+        for a, b in rangos:
+            for k, v in self._gasto_por_clase(a, b).items():
+                tot[k] = tot.get(k, 0.0) + v
+        return {k: v / n for k, v in tot.items()} if n else {}
+
+    def factores_kg(self):
+        """1.23.0: {centro_id: $/kg} de la energía repartida por kilos: lo
+        que paga, por cada kilo suyo, un producto que pasa por el centro."""
+        self.ensure_one()
+        out = {}
+        for e in self.energia_ids:
+            if e.base == 'kg' and not e.excluido:
+                out[e.centro_id.id] = out.get(e.centro_id.id, 0.0) + e.factor
+        return out
+
+    def _meses_excluidos(self):
+        """1.22.0: {primer día} de los meses que Dirección sacó de los
+        promedios (Configuración de costos → Meses fuera de los promedios)."""
+        self.ensure_one()
+        return set(self.env['qb.mes.excluido'].search(
+            [('company_id', '=', self.company_id.id)]).mapped('period'))
 
     # ------------------------------------------------------------------
     # Cálculo
@@ -294,6 +412,8 @@ class QbPeriodo(models.Model):
         if not directos:
             raise UserError('No hay centros directos configurados.')
 
+        fin = self._fin_ventana()
+        excluidos = self._meses_excluidos()
         fijo = self._suavizado(self.suavizado_fijo_meses or 1)
         real = self._gasto_por_clase(self.date_from, self.date_to)
 
@@ -305,7 +425,8 @@ class QbPeriodo(models.Model):
         padre_de = {c.id: c.tarifa_de_id.id for c in dependientes}
         horas_dep = {}
         for c in dependientes:
-            hn, hn_fuente = c.horas_normales(self.date_from, self.date_to)
+            hn, hn_fuente = c.horas_normales(self.date_from, self.date_to,
+                                             hasta=fin, excluir=excluidos)
             hr, hr_fuente = c.horas_reales(self.date_from, self.date_to)
             horas_dep[c.id] = (hn, hn_fuente, hr, hr_fuente)
         directos -= dependientes
@@ -318,13 +439,15 @@ class QbPeriodo(models.Model):
         # Horas y nómina por centro directo (llaves de reparto).
         datos = {}
         for c in directos:
-            hn, hn_fuente = c.horas_normales(self.date_from, self.date_to)
+            hn, hn_fuente = c.horas_normales(self.date_from, self.date_to,
+                                             hasta=fin, excluir=excluidos)
             hr, hr_fuente = c.horas_reales(self.date_from, self.date_to)
             datos[c.id] = {
                 'horas_normales': hn, 'horas_fuente': hn_fuente,
                 'horas_reales': hr, 'horas_reales_fuente': hr_fuente,
                 'nomina': c.nomina_mensual(),
                 'fijo': 0.0, 'variable': 0.0, 'indirecto': 0.0,
+                'fijo_mes': 0.0, 'indirecto_mes': 0.0,
             }
 
         def repartir(monto, llave, destino):
@@ -344,9 +467,12 @@ class QbPeriodo(models.Model):
         #    centro indirecto se junta para repartir; lo que no trae centro se
         #    reparte entre los directos (nómina por sueldos, el resto por
         #    horas normales).
+        #    1.19.0: el fijo del mes real se reparte igual (destino
+        #    «fijo_mes») para la variación de gasto.
         pools_indirectos = {}
         fuentes = [('fijo', 'fijo', fijo), ('nomina', 'fijo', fijo),
-                   ('energia', 'variable', real)]
+                   ('energia', 'variable', real),
+                   ('fijo', 'fijo_mes', real), ('nomina', 'fijo_mes', real)]
         for bucket, destino, origen in fuentes:
             for (b, cid), monto in origen.items():
                 if b != bucket:
@@ -355,32 +481,36 @@ class QbPeriodo(models.Model):
                 if cid in datos:
                     datos[cid][destino] += monto
                 elif cid:
-                    pools_indirectos[cid] = pools_indirectos.get(cid, 0.0) + monto
+                    k = (cid, 'indirecto_mes' if destino == 'fijo_mes'
+                         else 'indirecto')
+                    pools_indirectos[k] = pools_indirectos.get(k, 0.0) + monto
                 elif bucket == 'nomina':
-                    repartir(monto, 'nomina', 'fijo')
+                    repartir(monto, 'nomina', destino)
                 else:
                     repartir(monto, llave_horas, destino)
         # 1b. 1.18.0: energía repartida por metros producidos (luz, gas).
         cargo, lineas_energia = self._energia_por_metros(
-            {cid for cid in datos if cid in por_unidad})
+            {c.id for c in directos
+             if c.absorcion in ('unidad', 'estandar')})
         for cid, monto in cargo.items():
             datos[cid]['variable'] += monto
         self.energia_ids.unlink()
         self.env['qb.periodo.energia'].create(lineas_energia)
         # 2. Indirectos → directos con la llave de cada centro.
-        for cid, monto in pools_indirectos.items():
+        for (cid, destino), monto in pools_indirectos.items():
             centro = Centro.browse(cid)
             repartir(monto, llave_default.get(centro.reparto_llave, llave_horas),
-                     'indirecto')
+                     destino)
 
         # 3. Tarifas.
         self.tarifa_ids.unlink()
         Tarifa = self.env['qb.tarifa']
-        tot_fijo = tot_var = tot_ocio = 0.0
+        tot_fijo = tot_var = tot_ocio = tot_vol = tot_gasto = tot_efic = 0.0
         tarifa_fija_de = {}
         for c in directos:
             d = datos[c.id]
             pool_fijo = d['fijo'] + d['indirecto']
+            pool_fijo_mes = d['fijo_mes'] + d['indirecto_mes']
             hn = d['horas_normales']
             hr = d['horas_reales']
             # El gasto fijo es de todas sus máquinas: con calendario, la
@@ -390,17 +520,46 @@ class QbPeriodo(models.Model):
                     if padre_de[cid] == c.id and c.id not in por_unidad]
             if d['horas_fuente'] == 'calendario':
                 hn += sum(h[0] for h in deps)
+            elif d['horas_fuente'] == 'promedio' and deps and hr:
+                # 1.23.1: con capacidad normal por promedio de producción
+                # (horas estándar), la capacidad de los dependientes no es
+                # la de su calendario: se toma lo que trabajaron, en la
+                # misma proporción normal/real del centro. Sin esto sus
+                # horas absorbían la tarifa completa encima del gasto ya
+                # repartido entre las horas del centro (cobro doble).
+                hn += sum(h[2] for h in deps) * hn / hr
             # Lo que trabajan sus centros dependientes absorbe la misma tarifa
             # fija: cuenta para la capacidad superada y no es ociosidad.
             hr_abs = hr + sum(h[2] for h in deps)
             superada = bool(hn) and hr_abs > hn
-            if superada:
+            if superada and d['horas_fuente'] != 'promedio':
+                # Calendario o capturada: una capacidad teórica rebasada
+                # está desactualizada; se usa la real. 1.19.0: con capacidad
+                # normal por promedio de producción no: un mes bueno absorbe
+                # de más (variación de volumen favorable) y la tarifa no
+                # baja por un mes.
                 hn = hr_abs
             tarifa_fija = pool_fijo / hn if hn else 0.0
             tarifa_var = d['variable'] / hr if hr else 0.0
             tarifa_fija_de[c.id] = tarifa_fija
-            ociosidad = max(pool_fijo - tarifa_fija * hr_abs, 0.0) if hn else 0.0
+            absorbido = tarifa_fija * hr_abs
+            var_volumen = pool_fijo - absorbido if hn else 0.0
+            var_gasto = pool_fijo_mes - pool_fijo
+            ociosidad = max(var_volumen, 0.0)
+            # 1.20.0: con horas estándar, el tiempo capturado en las órdenes
+            # de trabajo no cambia el costo del producto: se compara contra
+            # el estándar y la diferencia es la variación de eficiencia.
+            capt = n_ot = n_teo = 0
+            var_efic = 0.0
+            if c.absorcion == 'estandar':
+                capt, n_ot, n_teo = c.horas_capturadas(
+                    self.date_from, self.date_to)
+                if capt and hr:
+                    var_efic = (capt - hr) * (tarifa_fija + tarifa_var)
+            tot_efic += var_efic
             Tarifa.create({
+                'horas_capturadas': capt, 'ot_terminadas': n_ot,
+                'ot_teoricas': n_teo, 'variacion_eficiencia': var_efic,
                 'periodo_id': self.id, 'centro_id': c.id,
                 'pool_fijo': pool_fijo, 'pool_variable': d['variable'],
                 'nomina_llave': d['nomina'],
@@ -409,10 +568,15 @@ class QbPeriodo(models.Model):
                 'horas_reales_fuente': d['horas_reales_fuente'],
                 'tarifa_fija': tarifa_fija, 'tarifa_variable': tarifa_var,
                 'ociosidad': ociosidad, 'capacidad_superada': superada,
+                'pool_fijo_mes': pool_fijo_mes, 'absorbido': absorbido,
+                'variacion_volumen': var_volumen,
+                'variacion_gasto': var_gasto,
             })
             tot_fijo += pool_fijo
             tot_var += d['variable']
             tot_ocio += ociosidad
+            tot_vol += var_volumen
+            tot_gasto += var_gasto
         for c in dependientes:
             hn, hn_fuente, hr, hr_fuente = horas_dep[c.id]
             Tarifa.create({
@@ -426,22 +590,35 @@ class QbPeriodo(models.Model):
                 'capacidad_superada': False,
             })
 
-        # 4. Operación como % de ventas.
-        P = self.env['qb.parametro']
-        meses_op = int(P.get_float('suavizado_operacion_meses', 12)) or 1
-        if P.get_float('suavizado_operacion_anio', 1.0):
-            # 1.13.0: solo los meses del año del período (el cierre del año
-            # anterior no pesa sobre los márgenes de este).
-            meses_op = min(meses_op, self.period.month)
-        suav = self._suavizado(meses_op)
+        # 4. Operación como % de ventas (con base «costo», la tasa se fija al
+        #    calcular los costos: necesita el costo de lo vendido).
+        suav = self._suavizado(self._meses_operacion())
         ventas = sum(v for (b, _c), v in suav.items() if b == 'ventas')
         operacion = sum(v for (b, _c), v in suav.items() if b == 'operacion')
+        op_ventas = operacion / ventas if ventas else 0.0
+        vals_op = {'op_pct_ventas': op_ventas}
+        if self.op_base == 'precio':
+            vals_op.update(op_pct=op_ventas, op_meses=0, operacion_ventana=0.0,
+                           costo_vendido_ventana=0.0)
+        d0x = fin - relativedelta(months=max(
+            self.suavizado_fijo_meses or 1, self._meses_operacion()))
+        fuera = self.env['qb.mes.excluido'].search(
+            [('company_id', '=', self.company_id.id),
+             ('period', '>=', d0x), ('period', '<', fin)], order='period')
+        self.write(dict(
+            vals_op,
+            meses_excluidos='; '.join(
+                '%s: %s' % (m.period.strftime('%Y-%m'), m.motivo)
+                for m in fuera) or False,
+            calculado_el=fields.Datetime.now(),
+            ventas_month=ventas, operacion_month=operacion))
         self.write({
-            'calculado_el': fields.Datetime.now(),
-            'ventas_month': ventas, 'operacion_month': operacion,
-            'op_pct': operacion / ventas if ventas else 0.0,
             'pool_fijo_total': tot_fijo, 'pool_variable_total': tot_var,
             'ociosidad_total': tot_ocio,
+            'variacion_volumen_total': tot_vol,
+            'variacion_gasto_total': tot_gasto,
+            'variacion_eficiencia_total': tot_efic,
+            'ventana_hasta': fin - relativedelta(days=1),
             'sin_clasificar': self._gasto_sin_clasificar(
                 self.date_from, self.date_to),
         })
@@ -500,6 +677,53 @@ class QbPeriodo(models.Model):
         action['domain'] = [('periodo_id', '=', self.id)]
         return action
 
+    def _meses_operacion(self):
+        P = self.env['qb.parametro']
+        meses_op = int(P.get_float('suavizado_operacion_meses', 12)) or 1
+        if P.get_float('suavizado_operacion_anio', 1.0):
+            # 1.13.0: solo los meses del año del período (el cierre del año
+            # anterior no pesa sobre los márgenes de este).
+            meses_op = min(meses_op, self.period.month)
+        return meses_op
+
+    def _fijar_operacion_costo(self, vendido_este):
+        """1.19.0, base «costo»: op_pct = administración y ventas ÷ costo
+        vendible de lo vendido, en los meses de la ventana que tienen costo.
+        `vendido_este` es el de este período (recién calculado); los demás
+        meses se leen de sus costos guardados (costo total − operación). El
+        mes de este período entra solo si ya terminó."""
+        self.ensure_one()
+        fin = self._fin_ventana()
+        d0 = fin - relativedelta(months=self._meses_operacion())
+        otros = self.search([('company_id', '=', self.company_id.id),
+                             ('period', '>=', d0), ('period', '<', fin),
+                             ('period', 'not in', list(self._meses_excluidos())),
+                             ('id', '!=', self.id)])
+        vendido = {}
+        if otros:
+            self.env.flush_all()
+            self.env.cr.execute("""
+                SELECT periodo_id, SUM(costo_total_periodo - op_total)
+                FROM qb_costo_unitario
+                WHERE periodo_id IN %s AND precio_prom > 0
+                GROUP BY periodo_id
+            """, (tuple(otros.ids),))
+            vendido = {pid: v or 0.0 for pid, v in self.env.cr.fetchall()}
+        meses = [p for p in otros if vendido.get(p.id)]
+        den = sum(vendido[p.id] for p in meses)
+        if self.date_from < fin and vendido_este:
+            meses.append(self)
+            den += vendido_este
+        num = 0.0
+        for p in meses:
+            gasto = self._gasto_por_clase(p.date_from, p.date_to)
+            num += sum(v for (b, _c), v in gasto.items() if b == 'operacion')
+        self.write({
+            'op_pct': num / den if den else 0.0,
+            'op_meses': len(meses), 'operacion_ventana': num,
+            'costo_vendido_ventana': den,
+        })
+
     def _calcular_costos(self, refrescar=True):
         self.ensure_one()
         env = self.with_company(self.company_id).env
@@ -538,6 +762,10 @@ class QbPeriodo(models.Model):
             return out
         if not self.costos_calculado_el:
             out.append('No se ha calculado el costo por producto.')
+        elif self.op_base == 'costo' and not self.costo_vendido_ventana:
+            out.append('La operación va sobre el costo y no hay costo de lo '
+                       'vendido en la ventana: calcule los costos de los '
+                       'meses anteriores.')
         for t in self.tarifa_ids:
             if t.centro_id.tarifa_de_id:
                 continue    # 1.8.0: sin gasto propio; cobra la tarifa fija del otro
@@ -550,14 +778,15 @@ class QbPeriodo(models.Model):
                            'en el mes.' % t.centro_id.code)
         for e in self.energia_ids.filtered(
                 lambda e: e.gasto_ventana and not e.metros_ventana):
-            out.append('La cuenta %s se reparte por metros y sus centros no '
-                       'produjeron metros en la ventana: su gasto no se '
-                       'carga.' % e.account_id.code)
+            out.append('La cuenta %s se reparte por metros o kilos y sus '
+                       'centros no produjeron en la ventana (o sus artículos '
+                       'no tienen peso): su gasto no se carga.'
+                       % e.account_id.code)
             break
         for e in self.energia_ids.filtered('excluido'):
-            out.append('El centro %s está en el reparto por metros de la '
-                       'cuenta %s pero no es directo por unidad producida: '
-                       'no carga energía.' % (e.centro_id.code,
+            out.append('El centro %s está en el reparto por metros o kilos '
+                       'de la cuenta %s pero no es directo con producción '
+                       'propia: no carga energía.' % (e.centro_id.code,
                                               e.account_id.code))
         mal = self.env['qb.cuenta.clase'].cuentas_mal_repartidas(
             self.company_id)
@@ -781,6 +1010,53 @@ class QbTarifa(models.Model):
         help='Horas reales arriba de las normales: la capacidad normal está '
              'desactualizada. Se usó la real como denominador (IAS 2).')
     publicada = fields.Boolean(readonly=True)
+    pool_fijo_mes = fields.Float(
+        string='Gasto fijo real del mes', digits=(16, 2),
+        help='1.19.0: el gasto fijo del centro en el mes, sin promediar, con '
+             'los mismos repartos de nómina e indirectos.')
+    absorbido = fields.Float(
+        string='Absorbido', digits=(16, 2),
+        help='1.19.0: tarifa fija × horas (o unidades) reales del mes: lo que '
+             'el producto se llevó del gasto fijo.')
+    variacion_volumen = fields.Float(
+        string='Variación de volumen', digits=(16, 2),
+        help='1.19.0: gasto fijo promedio − absorbido. Positiva: capacidad '
+             'ociosa; negativa: produjo arriba de lo normal.')
+    variacion_gasto = fields.Float(
+        string='Variación de gasto', digits=(16, 2),
+        help='1.19.0: gasto fijo real del mes − gasto fijo promedio.')
+
+    horas_capturadas = fields.Float(
+        string='Horas capturadas', digits=(16, 2),
+        help='1.20.0: centros por horas estándar: el tiempo de las órdenes '
+             'de trabajo terminadas en sus máquinas en el mes. No entra al '
+             'costo del producto; se compara contra las horas estándar.')
+    ot_terminadas = fields.Integer(
+        string='Órdenes de trabajo',
+        help='1.20.0: órdenes de trabajo terminadas en el mes en las '
+             'máquinas del centro.')
+    ot_teoricas = fields.Integer(
+        string='Cerradas con tiempo teórico',
+        help='1.20.0: órdenes de trabajo cuya duración es igual a la '
+             'esperada: se cerraron sin tiempo medido. Mientras sean la '
+             'mayoría, la eficiencia del centro no dice nada.')
+    eficiencia_pct = fields.Float(
+        string='Eficiencia %', compute='_compute_eficiencia', digits=(6, 1),
+        help='1.20.0: horas estándar de lo producido ÷ horas capturadas. '
+             'Arriba de 100: produjo más rápido que el estándar.')
+    variacion_eficiencia = fields.Float(
+        string='Variación de eficiencia', digits=(16, 2),
+        help='1.20.0: (horas capturadas − horas estándar) × tarifa. '
+             'Positiva: las máquinas tardaron más que el estándar y ese '
+             'tiempo costó esto. Es informativa: el producto carga el '
+             'estándar.')
+
+    @api.depends('horas_capturadas', 'horas_reales')
+    def _compute_eficiencia(self):
+        for rec in self:
+            rec.eficiencia_pct = (100.0 * rec.horas_reales
+                                  / rec.horas_capturadas
+                                  if rec.horas_capturadas else 0.0)
 
     @api.depends('tarifa_fija', 'tarifa_variable')
     def _compute_tarifa(self):
@@ -810,9 +1086,19 @@ class QbPeriodoEnergia(models.Model):
     account_id = fields.Many2one('account.account', string='Cuenta',
                                  required=True)
     centro_id = fields.Many2one('qb.centro', string='Centro', required=True)
+    base = fields.Selection(
+        [('metros', 'Metros'), ('kg', 'Kilos')], string='Se reparte por',
+        default='metros', required=True,
+        help='1.23.0: con «Kilos», las columnas de metros son kilos de tela '
+             'y el factor es $/kg; no entra a la tarifa del centro: cada '
+             'producto lo paga por sus kilos.')
     meses = fields.Integer(string='Meses del $/m')
     fecha_desde = fields.Date(string='Desde',
                               help='Primer día de la ventana del $/m.')
+    fecha_hasta = fields.Date(
+        string='Hasta (exclusivo)',
+        help='1.19.0: fin de la ventana del $/m: el fin del período o, si '
+             'el mes no ha terminado, su primer día.')
     gasto_mes = fields.Float(
         string='Gasto del mes', digits=(16, 2), aggregator='max',
         help='Saldo de la cuenta en el mes del período (referencia).')
@@ -820,15 +1106,15 @@ class QbPeriodoEnergia(models.Model):
         string='Gasto de la ventana', digits=(16, 2), aggregator='max',
         help='Saldo de la cuenta en los meses de la ventana.')
     metros_ventana = fields.Float(
-        string='Metros de la ventana', digits=(16, 0), aggregator='max',
+        string='Producción de la ventana (m o kg)', digits=(16, 0), aggregator='max',
         help='Metros producidos en la ventana por todos los centros de la '
              'cuenta (los tipos de operación de cada centro).')
     factor = fields.Float(
-        string='$/m', digits=(16, 4), aggregator='avg',
+        string='$ por m o por kg', digits=(16, 4), aggregator='avg',
         help='Gasto de la ventana ÷ metros de la ventana.')
     metros_centro_ventana = fields.Float(
-        string='Metros del centro (ventana)', digits=(16, 0))
-    metros_mes = fields.Float(string='Metros del centro (mes)',
+        string='Producción del centro (ventana)', digits=(16, 0))
+    metros_mes = fields.Float(string='Producción del centro (mes)',
                               digits=(16, 0))
     cargado = fields.Float(
         string='Cargado al centro', digits=(16, 2),
@@ -849,7 +1135,7 @@ class QbPeriodoEnergia(models.Model):
                        ('company_id', '=', self.company_id.id),
                        ('parent_state', '=', 'posted'),
                        ('date', '>=', self.fecha_desde),
-                       ('date', '<', self.periodo_id.date_to)],
+                       ('date', '<', self.fecha_hasta or self.periodo_id.date_to)],
         }
 
     def action_ver_produccion(self):
@@ -865,5 +1151,5 @@ class QbPeriodoEnergia(models.Model):
                        ('picking_type_id', 'in',
                         self.centro_id.unidad_tipo_ids.ids),
                        ('date_finished', '>=', self.fecha_desde),
-                       ('date_finished', '<', self.periodo_id.date_to)],
+                       ('date_finished', '<', self.fecha_hasta or self.periodo_id.date_to)],
         }

@@ -3,6 +3,20 @@
 Una sección por versión del manifest, la más nueva arriba. El PR que sube
 `version` en `__manifest__.py` agrega aquí su entrada.
 
+## 19.0.1.9.1 — 2026-12-09
+
+- La ruta de una cotización suma la **energía por kilo** del costeo (qb_costeo 1.23.0): factor del centro × kg por
+  unidad del producto, y la hereda del producto hermano cuando el costo se toma de él.
+
+
+## 19.0.1.9.0 — 2026-12-08
+
+- **Solo se cotiza con un período cerrado.** Antes (1.3.0), sin ninguno cerrado se tomaba el último con costos aunque
+  siguiera abierto, marcado provisional: el 3-dic-2026 la COT-2026-0049 salió con diciembre (3 días de gasto),
+  fabricación casi en cero y semáforo verde. Sin período cerrado, el costo se captura a mano.
+- **Base de la operación** (`op_base`) en la foto del costo, del período del costeo (1.19.0): con «% sobre el costo»
+  el piso lleno es vendible × (1 + op) y el margen neto descuenta op × vendible; con «% del precio», como antes. Hoja
+  interna y supuestos dicen la base. Pruebas `test_02` y `test_09`.
 
 ## 19.0.1.8.1 — 2026-11-19
 

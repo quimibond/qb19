@@ -159,6 +159,7 @@ class TestAbsorcionUnidad(CosteoCase):
         período; el gasto del año anterior no entra."""
         P = self.env['qb.parametro']
         P.set_float('suavizado_operacion_meses', 12)
+        P.set_float('suavizado_operacion_anio', 1)
         self.venta(100000)                                   # sep-2026
         self.gasto(self.acc_admin, 10000)                    # sep-2026
         self.gasto(self.acc_admin, 500000, fecha=date(2025, 12, 15))
@@ -275,6 +276,78 @@ class TestAbsorcionUnidad(CosteoCase):
         self.assertEqual(tin.horas_fuente, 'promedio')
         self.assertAlmostEqual(tin.horas_reales, 50.0, 2)
         self.assertAlmostEqual(tin.tarifa_variable, 200.0, 2)
+
+    def test_estandar_con_centro_dependiente(self):
+        """1.23.1: un centro por horas estándar con un dependiente (las
+        abridoras con la tarifa fija de Acabado) reparte su gasto entre sus
+        horas y las del dependiente: lo absorbido cierra con el gasto, sin
+        cobrar dos veces."""
+        self.env['qb.parametro'].set_float('absorcion_unidad_meses', 1)
+        wh = self.env['stock.warehouse'].search(
+            [('company_id', '=', self.company.id)], limit=1)
+        tipo = self.env['stock.picking.type'].create({
+            'name': 'Teñido dependiente', 'code': 'mrp_operation',
+            'sequence_code': 'QBDEP', 'warehouse_id': wh.id})
+        self.c_tin.write({'absorcion': 'estandar',
+                          'unidad_tipo_ids': [(6, 0, [tipo.id])]})
+        self.env['qb.producto.horas'].create({
+            'product_id': self.tela.id, 'centro_id': self.c_tin.id,
+            'horas_propias': 0.5, 'horas_unidad': 0.5, 'fuente': 'manual',
+            'horas_manual': 0.5, 'manual_motivo': 'prueba'})
+        wc_dep = self.env['mrp.workcenter'].create({
+            'name': 'Abridora prueba',
+            'resource_calendar_id': self.wc_tin.resource_calendar_id.id})
+        self.env['qb.centro'].create({
+            'code': 'DEP', 'name': 'Dependiente', 'nature': 'directo',
+            'driver': 'm_velocidad', 'workcenter_ids': [(6, 0, [wc_dep.id])],
+            'tarifa_de_id': self.c_tin.id})
+        self.producir(100, '2026-09-12 10:00:00', tipo=tipo)
+        self.workorder_done(wc_dep, 20)
+        self.gasto(self.acc_renta, 100000)
+        self.periodo.action_calcular()
+        tin = self._tarifa(self.c_tin)
+        self.assertEqual(tin.horas_fuente, 'promedio')
+        self.assertAlmostEqual(tin.horas_reales, 50.0, 2)
+        self.assertAlmostEqual(tin.horas_normales, 70.0, 2)
+        self.assertTrue(tin.pool_fijo)
+        self.assertAlmostEqual(tin.tarifa_fija, tin.pool_fijo / 70.0, 2)
+        self.assertAlmostEqual(tin.absorbido, tin.pool_fijo, 0)
+        self.assertAlmostEqual(tin.variacion_volumen, 0.0, 0)
+
+    def test_variacion_de_eficiencia(self):
+        """1.20.0: con horas estándar, el tiempo capturado no cambia la
+        tarifa ni el costo: queda como eficiencia y variación del centro, y
+        se cuentan las órdenes cerradas con el tiempo teórico."""
+        self.env['qb.parametro'].set_float('absorcion_unidad_meses', 1)
+        wh = self.env['stock.warehouse'].search(
+            [('company_id', '=', self.company.id)], limit=1)
+        tipo = self.env['stock.picking.type'].create({
+            'name': 'Teñido eficiencia', 'code': 'mrp_operation',
+            'sequence_code': 'QBEFI', 'warehouse_id': wh.id})
+        self.c_tin.write({'absorcion': 'estandar',
+                          'unidad_tipo_ids': [(6, 0, [tipo.id])]})
+        self.env['qb.producto.horas'].create({
+            'product_id': self.tela.id, 'centro_id': self.c_tin.id,
+            'horas_propias': 0.5, 'horas_unidad': 0.5, 'fuente': 'manual',
+            'horas_manual': 0.5, 'manual_motivo': 'prueba'})
+        self.producir(100, '2026-09-12 10:00:00', tipo=tipo)   # 50 h estándar
+        _mo, wo = self.workorder_done(self.wc_tin, 40)          # medida
+        _mo, teorica = self.workorder_done(self.wc_tin, 22.5)
+        teorica.duration_expected = teorica.duration            # sin medir
+        wo.duration_expected = 30 * 60.0
+        self.gasto(self.acc_luz, 10000)
+        self.periodo.action_calcular()
+        tin = self._tarifa(self.c_tin)
+        self.assertAlmostEqual(tin.horas_reales, 50.0, 2)
+        self.assertAlmostEqual(tin.tarifa_variable, 200.0, 2)
+        self.assertAlmostEqual(tin.horas_capturadas, 62.5, 2)
+        self.assertEqual(tin.ot_terminadas, 2)
+        self.assertEqual(tin.ot_teoricas, 1)
+        self.assertAlmostEqual(tin.eficiencia_pct, 80.0, 1)
+        self.assertAlmostEqual(tin.variacion_eficiencia,
+                               12.5 * tin.tarifa, 2)
+        self.assertAlmostEqual(self.periodo.variacion_eficiencia_total,
+                               tin.variacion_eficiencia, 2)
 
     def test_estandar_exige_tipos(self):
         with self.assertRaises(ValidationError):
