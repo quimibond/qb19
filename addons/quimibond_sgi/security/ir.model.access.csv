@@ -398,3 +398,5 @@ access_sgi_doc_review_user,sgi.doc.review.user,model_sgi_doc_review,group_sgi_us
 access_sgi_system_rule_user,sgi.system.rule.user,model_sgi_system_rule,group_sgi_user,1,0,0,0
 access_sgi_system_rule_auditor,sgi.system.rule.auditor,model_sgi_system_rule,group_sgi_auditor,1,0,0,0
 access_sgi_system_rule_manager,sgi.system.rule.manager,model_sgi_system_rule,group_sgi_manager,1,1,1,1
+access_sgi_cron_failure_manager,sgi.cron.failure.manager,model_sgi_cron_failure,group_sgi_manager,1,0,0,0
+access_sgi_cron_failure_admin,sgi.cron.failure.admin,model_sgi_cron_failure,group_sgi_admin,1,1,0,1
