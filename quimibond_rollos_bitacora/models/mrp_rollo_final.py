@@ -6,6 +6,8 @@ la tara de Inspección, le pone metros, calidad y defectos, le asigna su lote (`
 imprime la etiqueta final. No mueve inventario: los rollos finales quedan «inspeccionados» y se registran en la orden
 en metros cuando el supervisor cierra la orden en kg con el botón nativo (D7, D9; ``mrp_production_inspeccion``).
 """
+import re
+
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError
 
@@ -282,7 +284,9 @@ class MrpRolloFinal(models.Model):
         aunque varios abastezcan una orden en metros. `orden_m` queda por compatibilidad."""
         # 3.3.5: sin huecos. Al anular un rollo de en medio su número queda libre y el siguiente lo toma; un rollo anulado
         # no tiene lote (solo se registra al cerrar el baño), así que el nombre no choca.
-        usados = set(self.search([('production_id', '=', orden_kg.id)]).mapped('secuencia')) if orden_kg else set()
+        # 3.34.2: los tramos (``<baño>-T001``) llevan su propio consecutivo y no gastan números de rollo final.
+        usados = set(self.search([('production_id', '=', orden_kg.id)]).filtered(
+            lambda r: not r._es_tramo_t()).mapped('secuencia')) if orden_kg else set()
         secuencia = 1
         while secuencia in usados:
             secuencia += 1
@@ -295,18 +299,30 @@ class MrpRolloFinal(models.Model):
         de Rama («J00002-0001»), que es del mismo producto."""
         return '%s-F%03d' % ((orden_kg.numero_bano if orden_kg else False) or _('(baño)'), secuencia)
 
+    def _es_tramo_t(self):
+        """Rollo de tramos con el código propio «<baño>-T001» (3.34.2)."""
+        self.ensure_one()
+        return bool(self.es_tramos and re.search(r'-T\d+$', self.name or ''))
+
+    @api.model
+    def _siguiente_tramo(self, orden_kg):
+        """3.34.2 (pruebas en piso, 2026-12-09): los rollos de tramos (FE, Segunda y Desperdicio) llevan su propio consecutivo
+        «T001», «T002», … por baño y no toman número del consecutivo de rollos finales (F001, …)."""
+        usados = set(self.search([('production_id', '=', orden_kg.id), ('es_tramos', '=', True)]).filtered(
+            lambda r: r._es_tramo_t()).mapped('secuencia')) if orden_kg else set()
+        numero = 1
+        while numero in usados:
+            numero += 1
+        return numero
+
+    @api.model
+    def _nombre_tramo(self, orden_kg, numero):
+        return '%s-T%03d' % ((orden_kg.numero_bano if orden_kg else False) or _('(baño)'), numero)
+
     @api.model
     def _nombre_desperdicio_tramos(self, orden_kg):
-        """3.32.4: el rollo de Desperdicio de JUNTAR TRAMOS no es un rollo de tela: ya es el subproducto DESPERDICIO TEJIDO. No
-        toma número del consecutivo de rollos finales (F001, F002, …), que queda continuo; lleva su propio código
-        «<baño>-D001»."""
-        base = (orden_kg.numero_bano if orden_kg else False) or _('(baño)')
-        usados = set(self.search([('production_id', '=', orden_kg.id), ('es_tramos', '=', True),
-                                  ('clasificacion', '=', 'DESP')]).mapped('name')) if orden_kg else set()
-        numero = 1
-        while '%s-D%03d' % (base, numero) in usados:
-            numero += 1
-        return '%s-D%03d' % (base, numero)
+        """Compatibilidad: el siguiente código de tramo («<baño>-T001»)."""
+        return self._nombre_tramo(orden_kg, self._siguiente_tramo(orden_kg))
 
     # ------------------------------------------------------------------ anular (3.3.0)
     def _revertir_rama(self):
@@ -406,7 +422,7 @@ class MrpRolloFinal(models.Model):
         pnc = clasif != 'PQ'
         fecha = fields.Datetime.context_timestamp(self, self.fecha or fields.Datetime.now())
         of = self.name.rsplit('-', 1)[0]
-        rollo = '%03d' % self.secuencia
+        rollo = ('T%03d' if self._es_tramo_t() else '%03d') % self.secuencia  # 3.34.2: T001 no choca con el rollo 001
         etiqueta = {
             'codigo': '%s%s' % (datos['codigo'], SUFIJO_CODIGO.get(clasif, '')),
             'metros': '%.2f' % metros,

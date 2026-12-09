@@ -49,6 +49,15 @@ Diseño técnico v5.4 (§3.2, §8, §9, §10, §12, §13, §16). Entregas: **Ram
   (alerta contra los teóricos de la ficha). El Desperdicio se etiqueta DESPERDICIO TEJIDO y sus kg se suman al mismo lote mensual
   del desperdicio de Rama (`<baño>-<mm-aaaa>`), no a un lote por tramo (revierte esa parte de 3.33.0).
 
+## Tramos con su propio consecutivo y desperdicio aparte (3.34.2, 2026-12-09)
+
+- Los rollos de tramos (FE, Segunda y Desperdicio) se numeran **`<baño>-T001`, `T002`, …**, por baño, y **no gastan número de
+  rollo final**: los rollos de Inspección siguen `F001`, `F002`, … continuos. La etiqueta y su código de barras llevan `T001`.
+- El **Desperdicio de un tramo es otra partida**: su propio lote (`<baño>-T001`) y su propia etiqueta, aparte del desperdicio
+  de Tejido que pesa Rama (lote del mes). En el traslado DESPERDICIOS ACABADO Almacén lee una etiqueta por cada una. Revierte la
+  parte de 3.34.0 que los sumaba en el lote mensual (vuelve a lo de 3.33.0, con el código `T`).
+- Los tramos viejos con nombre `F…` o `D…` se respetan tal cual.
+
 ## Cliente de la orden desde Contactos (3.34.1, 2026-12-08)
 
 - La orden en kg lleva el **Cliente** (`cliente_rollo_id`, contacto de Odoo, pestaña Rollos). Ya **no se asigna solo**: se
