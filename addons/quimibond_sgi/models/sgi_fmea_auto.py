@@ -81,10 +81,19 @@ class SgiFmeaAuto(models.Model):
             ops = project._sgi_dev_route_operations()
             if ops:
                 return ops
+        return self._sgi_bom_route(variants[:1])[0]
+
+    @api.model
+    def _sgi_bom_route(self, product):
+        """Recorre las listas de materiales de la materia prima en proceso al terminado.
+
+        Devuelve ([(artículo, operación)], listas de materiales sin operaciones). Lo usan el AMEF y el
+        diagrama de flujo del PPAP (elemento 5), para que los dos vean la misma ruta."""
         Bom = self.env['mrp.bom']
-        out, seen = [], set()
+        out, seen, sin_ops = [], set(), Bom
 
         def walk(product, depth):
+            nonlocal sin_ops
             if product.id in seen or depth > 5:
                 return
             seen.add(product.id)
@@ -93,10 +102,13 @@ class SgiFmeaAuto(models.Model):
                 return
             for line in bom.bom_line_ids:
                 walk(line.product_id, depth + 1)
-            out.extend((product, op) for op in bom.operation_ids.sorted(lambda o: (o.sequence, o.id)))
+            if bom.operation_ids:
+                out.extend((product, op) for op in bom.operation_ids.sorted(lambda o: (o.sequence, o.id)))
+            else:
+                sin_ops |= bom
 
-        walk(variants[:1], 0)
-        return out
+        walk(product, 0)
+        return out, sin_ops
 
     def _sgi_auto_ncs(self, products):
         since = fields.Datetime.now() - relativedelta(months=NC_WINDOW_MONTHS)
