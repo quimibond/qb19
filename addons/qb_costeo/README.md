@@ -114,8 +114,9 @@ rama medida en la ruta vieja no se suma a la que hereda de la tela en kg.
 |---|---|---|
 | Merma de proceso (crudo → tela en kg: devanado, teñido, rama, orillas) | Factor del crudo en la lista A (1.113 kg de crudo por kg) | Ingeniería en la lista |
 | Conversión kg → m de la tela acabada | 1 ÷ rendimiento de la ficha de acabado (1000 ÷ g/m² ÷ ancho m); el costeo usa la ficha aunque la lista B diga otra cosa, y la validación `conversion_clasificacion` avisa si se aleja más de 0.5 % | Ficha técnica de acabado |
-| Segundas, FE y desperdicio de la clasificación | `rendimiento` de la tela en metros: lo que sale de la clasificación a primera ÷ lo que sale a primera + merma (`vendible = producción ÷ rendimiento`). Desde 1.10.0, segundas y desperdicio que salen como saldo en kg cuentan en metros con la ficha | Movimientos de la clasificación |
-| Tela en kg (semielaborado) | Ninguna: rendimiento 1 («semielaborado») | — |
+| Segundas, FE y desperdicio de la clasificación | `rendimiento` de la tela en metros: (primera + FE que se recupera) ÷ lo que sale a primera + merma (`vendible = producción ÷ rendimiento`). Desde 1.10.0, segundas y desperdicio que salen como saldo en kg cuentan en metros con la ficha | Movimientos de la clasificación |
+| FE que se vende (1.24.0) | No es merma: la parte de la FE que en la ventana salió de su ubicación (`calidad_locs_fe`) a un cliente o a una orden de conversión o cambio de artículo que no produce saldo (`fe_tipos_conversion`) cuenta como vendible. Por tela con historia propia; si no, la de planta. Tope de 1 | Movimientos de salida de la ubicación de FE |
+| Tela en kg («I» + código) y artículos reetiquetados (1.24.0) | El rendimiento de su tela (fuente «El de su tela»): la tela en kg se vende en kg convertida de metros de primera, y un artículo cuya única receta es de reetiquetado con un solo componente (X140NT165 ← XJ140Q21JNT165) no se clasifica. Manda lo capturado en el artículo, y su propia historia si clasifica más que la tela. Sin tela medida, la tela en kg queda en 1 («semielaborado»). La capa valúa la existencia en kg sin merma | Rendimiento de la tela |
 
 Lo que sale de la orden en kg (`tipos_kg`) no cuenta para el rendimiento
 vendible aunque caiga en una ubicación de primera.

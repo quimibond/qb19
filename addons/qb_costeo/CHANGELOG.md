@@ -3,6 +3,42 @@
 Una sección por versión del manifest, la más nueva arriba. El PR que sube
 `version` en `__manifest__.py` agrega aquí su entrada.
 
+## 19.0.1.24.0 — 2026-12-09
+
+**Merma** (Jose, 2026-12-08: «siento que está mal hecho o está ensuciando»;
+análisis en `costeo/merma_en_el_costeo_dic2026.xlsx`)
+- **La FE que se vende ya no es merma.** El rendimiento contaba toda la FE
+  como pérdida («no tiene canal de venta»), pero de enero a noviembre de 2026
+  salieron de la ubicación de FE 87,522 m vendidos a clientes, a los mismos
+  precios de lista que la primera, y unos 92,000 m convertidos a artículos en
+  kg que se venden. Ahora, por tela, la FE que en la ventana salió a un
+  cliente o a una orden de conversión de unidades o cambio de artículo que no
+  produce saldo cuenta como vendible: rendimiento = (primera + FE × su
+  recuperación) ÷ clasificado. La recuperación es lo que salió ÷ lo
+  clasificado a FE en la ventana, con tope de 1; una tela sin historia propia
+  usa la de planta. La FE que se queda en la ubicación, o va a reproceso,
+  inspección, cuarentena o ajuste, sigue siendo merma. Parámetros
+  `calidad_locs_fe` (41) y `fe_tipos_conversion` (77,147); con el primero
+  vacío todo queda como antes.
+- **La tela en kg y los artículos reetiquetados pagan la merma de su tela.**
+  La tela en kg («I» + código) iba con rendimiento 1 por semielaborado, pero
+  se vende en kg convertida de metros de primera (19 % de la venta de
+  noviembre de 2026), y X140NT165, que es XJ140Q21JNT165 reetiquetado, traía
+  1.00 por una sola liberación de 11,488 m. Ahora usan el rendimiento de su
+  tela (fuente «El de su tela», columna «Tela de la que hereda»): la tela en
+  metros del mismo código, o el único componente de una receta de
+  reetiquetado (`tipos_reetiquetado`) cuando el artículo no tiene otra ruta.
+  Manda lo capturado en el artículo, y su propia historia si clasifica más
+  unidades que la tela (un importado que se inspecciona ya con su código).
+- **La capa de absorción no cambia para la tela en kg**: su existencia es
+  tela por clasificar y se sigue valuando sin merma.
+- En Costos → Rendimiento vendible: «Solo primera» (el rendimiento de antes),
+  «FE clasificada», «FE que salió vendida o convertida» y «Recuperación de
+  FE», para ver de dónde sale cada número.
+
+**Al desplegar**: recalcular el rendimiento y los costos del período abierto.
+Un período cerrado no cambia hasta que se reabre con motivo.
+
 ## 19.0.1.23.1 — 2026-12-09
 
 **Corrección** (prueba en main del 9-dic-2026 con Acabado «Por horas estándar

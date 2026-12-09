@@ -39,6 +39,7 @@ from odoo import api, fields, models
 from odoo.fields import Domain
 
 from .costo import CALIDAD_SEL
+from .horas import es_proceso_kg
 
 ESTADOS = [
     ('falta', 'Le falta conversión'),
@@ -155,6 +156,10 @@ class QbCapaAbsorcion(models.Model):
             rend = (costo.rendimiento or 1.0) if costo else 1.0
             rend = min(max(rend, 0.05), 1.0)
             vendible = (costo.costo_vendible or produccion / rend) if costo else 0.0
+            if es_proceso_kg(p):
+                # 1.24.0: la existencia de tela en kg es tela por clasificar:
+                # todavía no paga la merma que su costo trae para la venta.
+                rend, vendible = 1.0, produccion
             completo = faltante = tope = 0.0
             if not costo or produccion <= 0:
                 estado = 'sin_costo'

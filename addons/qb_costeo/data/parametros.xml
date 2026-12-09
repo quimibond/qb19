@@ -154,6 +154,20 @@
         <field name="value_text">77,147</field>
         <field name="help">Conversión de unidades y cambio de artículo reetiquetan material ya clasificado.</field>
     </record>
+    <record id="param_calidad_locs_fe" model="qb.parametro">
+        <field name="key">calidad_locs_fe</field>
+        <field name="name">Ubicaciones de FE (ids)</field>
+        <field name="tipo">text</field>
+        <field name="value_text">41</field>
+        <field name="help">De las ubicaciones de merma, las de FE. La FE que sale de aquí vendida a un cliente o convertida a otro artículo cuenta como vendible en el rendimiento (medido por tela). Vacío = toda la FE es merma, como hasta 1.23.</field>
+    </record>
+    <record id="param_fe_tipos_conversion" model="qb.parametro">
+        <field name="key">fe_tipos_conversion</field>
+        <field name="name">Tipos de operación que recuperan FE (ids)</field>
+        <field name="tipo">text</field>
+        <field name="value_text">77,147</field>
+        <field name="help">Conversión de unidades y cambio de artículo: la FE que consumen sus órdenes se vende como otro artículo y cuenta como recuperada, salvo que la orden produzca un saldo (saldos_clasificacion).</field>
+    </record>
     <record id="param_rendimiento_min_unidades" model="qb.parametro">
         <field name="key">rendimiento_min_unidades</field>
         <field name="name">Unidades mínimas para rendimiento propio</field>

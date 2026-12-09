@@ -76,13 +76,20 @@
         <field name="name">qb.producto.rendimiento.list</field>
         <field name="model">qb.producto.rendimiento</field>
         <field name="arch" type="xml">
-            <list create="false" editable="bottom" decoration-info="fuente == 'manual'" decoration-muted="fuente == 'planta'" decoration-warning="plan_revisar">
+            <list create="false" editable="bottom" decoration-info="fuente == 'manual'" decoration-muted="fuente in ('planta', 'heredado')" decoration-warning="plan_revisar">
                 <field name="default_code" readonly="1"/>
                 <field name="product_id" readonly="1"/>
                 <field name="rendimiento" readonly="1"/>
                 <field name="fuente" readonly="1"/>
+                <field name="heredado_de_id" readonly="1" optional="show"/>
                 <field name="rendimiento_calculado" readonly="1"/>
+                <field name="rendimiento_primera" readonly="1" optional="show"/>
                 <field name="unidades_clasificadas" readonly="1"/>
+                <field name="unidades_vendibles" readonly="1" optional="hide"/>
+                <field name="fe_unidades" readonly="1" optional="show"/>
+                <field name="fe_recuperadas" readonly="1" optional="show"/>
+                <field name="fe_recuperacion" readonly="1" optional="show"/>
+                <field name="fe_fuente" readonly="1" optional="hide"/>
                 <field name="rendimiento_plan" readonly="1"/>
                 <field name="plan_fuente" readonly="1" optional="show"/>
                 <field name="plan_lotes" readonly="1" optional="show"/>
@@ -109,6 +116,8 @@
                 <field name="default_code"/>
                 <filter name="manuales" string="Capturados" domain="[('fuente', '=', 'manual')]"/>
                 <filter name="planta" string="Con tasa de planta" domain="[('fuente', '=', 'planta')]"/>
+                <filter name="heredados" string="Con el rendimiento de su tela" domain="[('fuente', '=', 'heredado')]"/>
+                <filter name="con_fe" string="Con FE recuperada" domain="[('fe_recuperacion', '&gt;', 0)]"/>
                 <filter name="plan_revisar" string="Primera para planear por revisar" domain="[('plan_revisar', '=', True)]"/>
                 <filter name="plan_capturada" string="Primera para planear capturada" domain="[('plan_fuente', '=', 'manual')]"/>
                 <filter name="por_fuente" string="Fuente" context="{'group_by': 'fuente'}"/>

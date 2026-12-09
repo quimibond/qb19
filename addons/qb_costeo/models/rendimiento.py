@@ -34,6 +34,18 @@ Reglas (heredadas del módulo anterior, memo del 31-ago-2026):
   `rendimiento_plan_accidentes_max` (10 %) de los lotes, la tela queda en
   «Revisar» para Ingeniería. Lo capturado para planear va aparte de lo
   capturado para costear.
+- 1.24.0, la FE no es pérdida total: de enero a noviembre de 2026 salieron de
+  la ubicación de FE 87,522 m vendidos a clientes, a los mismos precios de
+  lista que la primera, y ~92,000 m convertidos a producto en kg que se
+  vende; el módulo la contaba toda como merma. Ahora la parte de la FE que
+  en la ventana salió vendida o convertida a otro artículo que no es saldo
+  cuenta como vendible (`fe_recuperacion`, medida por tela; con poca FE, la
+  de planta). Lo que se queda en la ubicación sigue siendo merma.
+- 1.24.0, rendimiento heredado: un artículo que solo se fabrica
+  reetiquetando o convirtiendo otro (X140NT165 es XJ140Q21JNT165 1 a 1) y
+  la tela en kg («I» + código, que se vende en kg) no se clasifican: usan
+  el rendimiento de su tela. Antes llevaban 1.00 o el promedio de planta y
+  la merma de esos metros no se cobraba en ningún lado.
 """
 from datetime import date
 
@@ -47,6 +59,7 @@ from .horas import codigo_metros, es_proceso_kg
 FUENTES = [
     ('manual', 'Capturado con motivo'),
     ('producto', 'Historia propia'),
+    ('heredado', 'El de su tela'),
     ('planta', 'Promedio de planta'),
     ('ninguna', 'Sin dato'),
 ]
@@ -74,7 +87,36 @@ class QbProductoRendimiento(models.Model):
     unidades_clasificadas = fields.Float(
         digits=(16, 2), help='Unidades que entraron a primera o merma en la '
         'ventana; abajo del umbral se usa la tasa de planta.')
-    unidades_vendibles = fields.Float(digits=(16, 2))
+    unidades_vendibles = fields.Float(
+        digits=(16, 2), string='Unidades de primera',
+        help='Unidades que entraron a primera calidad en la ventana.')
+    # 1.24.0: la FE que se recupera cuenta como vendible.
+    rendimiento_primera = fields.Float(
+        digits=(6, 4), string='Solo primera',
+        help='Primera ÷ clasificado, sin contar la FE que se recupera. Es el '
+             'rendimiento que usaba el costeo hasta 1.23.')
+    fe_unidades = fields.Float(
+        digits=(16, 2), string='FE clasificada',
+        help='Unidades que la clasificación mandó a FE en la ventana.')
+    fe_recuperadas = fields.Float(
+        digits=(16, 2), string='FE que salió vendida o convertida',
+        help='Unidades que salieron de la ubicación de FE en la ventana a un '
+             'cliente o a una orden de conversión o cambio de artículo que no '
+             'produce saldo. Puede incluir FE clasificada antes de la ventana.')
+    fe_recuperacion = fields.Float(
+        digits=(6, 4), string='Recuperación de FE',
+        help='Fracción de la FE que el costeo cuenta como vendible: lo que '
+             'salió vendido o convertido ÷ lo clasificado a FE, con tope de 1. '
+             'Sin historia propia, la de planta.')
+    fe_fuente = fields.Selection(
+        [('producto', 'Historia propia'), ('planta', 'Promedio de planta'),
+         ('ninguna', 'Sin FE')], default='ninguna', required=True,
+        string='Fuente de la recuperación')
+    heredado_de_id = fields.Many2one(
+        'product.product', string='Tela de la que hereda', readonly=True,
+        ondelete='set null',
+        help='El artículo se fabrica reetiquetando o convirtiendo esta tela '
+             '(o es su tela en kg): no se clasifica y usa su rendimiento.')
     # 1.9.0: para planear. El costeo usa el rendimiento del total de metros (lo
     # esperado); para que la venta llegue completa, la clasificación final pide
     # los kg con el rendimiento que cubre la mayoría de los lotes de la tela.
@@ -232,25 +274,39 @@ class QbProductoRendimiento(models.Model):
         return out
 
     @api.model
-    def medir(self, hasta=None, meses=None):
-        """{product_id: (vendible, total)} en la ventana que termina en
-        `hasta` (exclusivo), más la tasa de planta."""
+    def _locs_fe(self):
+        """1.24.0: ubicaciones de FE (parámetro `calidad_locs_fe`), solo las
+        que además son de merma."""
+        merma = set(self._ids_param('calidad_locs_merma', '41,42,43'))
+        return [i for i in self._ids_param('calidad_locs_fe', '41') if i in merma]
+
+    @api.model
+    def _ventana(self, hasta=None, meses=None):
         P = self.env['qb.parametro']
+        meses = meses or int(P.get_float('horas_historia_meses', 12)) or 12
+        hasta = hasta or (date.today() + relativedelta(days=1))
+        return hasta - relativedelta(months=meses), hasta
+
+    @api.model
+    def medir_base(self, hasta=None, meses=None):
+        """1.24.0: {product_id: (primera, fe, total)} de la clasificación en
+        la ventana que termina en `hasta` (exclusivo). `fe` es la parte del
+        total que entró a una ubicación de FE."""
         vendible = self._ids_param('calidad_locs_vendible', '40')
         merma = self._ids_param('calidad_locs_merma', '41,42,43')
         origen = self._ids_param('calidad_locs_origen', '15,36,246')
         excluir = self._ids_param('calidad_picking_excluir', '77,147') or [0]
         tipos_kg = self._ids_param('tipos_kg', '410') or [0]
         if not (vendible and merma and origen):
-            return {}, 1.0
-        meses = meses or int(P.get_float('horas_historia_meses', 12)) or 12
-        hasta = hasta or (date.today() + relativedelta(days=1))
-        desde = hasta - relativedelta(months=meses)
+            return {}
+        desde, hasta = self._ventana(hasta, meses)
         self.env.flush_all()
         self.env.cr.execute("""
             SELECT sml.product_id,
                    SUM(CASE WHEN sml.location_dest_id IN %s
                             THEN sml.quantity ELSE 0 END) AS vend,
+                   SUM(CASE WHEN sml.location_dest_id IN %s
+                            THEN sml.quantity ELSE 0 END) AS fe,
                    SUM(sml.quantity) AS total
               FROM stock_move_line sml
               JOIN stock_move sm ON sm.id = sml.move_id
@@ -267,22 +323,123 @@ class QbProductoRendimiento(models.Model):
                         AND COALESCE(mo.picking_type_id, 0) IN %s)
                AND sm.company_id = %s
              GROUP BY sml.product_id
-        """, (tuple(vendible), desde, hasta, tuple(vendible + merma),
+        """, (tuple(vendible), tuple(self._locs_fe() or [0]), desde, hasta,
+              tuple(vendible + merma),
               tuple(origen), tuple(excluir), tuple(tipos_kg), tuple(self._saldo_ids()),
               tuple(self._ids_param('tipos_clasificacion', '409,411') or [0]),
               self.env.company.id))
         filas = self.env.cr.fetchall()
         Prod = self.env['product.product']
-        datos = {pid: (v or 0.0, t or 0.0) for pid, v, t in filas
+        datos = {pid: (v or 0.0, fe or 0.0, t or 0.0) for pid, v, fe, t in filas
                  if not es_proceso_kg(Prod.browse(pid))}
         # 1.10.0: segundas y desperdicio salen de la clasificación como saldo
         # en kg; cuentan como merma de su tela, en la unidad de la tela.
         for (pid, _lote), unidades in self._saldos_clasificacion(desde, hasta).items():
-            v, t = datos.get(pid, (0.0, 0.0))
-            datos[pid] = (v, t + unidades)
+            v, fe, t = datos.get(pid, (0.0, 0.0, 0.0))
+            datos[pid] = (v, fe, t + unidades)
+        return datos
+
+    @api.model
+    def medir_fe_recuperada(self, hasta=None, meses=None):
+        """1.24.0: {product_id: unidades} que salieron de las ubicaciones de
+        FE en la ventana a un cliente o a una orden de conversión de unidades
+        o cambio de artículo (`fe_tipos_conversion`) que no produce saldo. Es
+        la FE que sí se vende: como FE al precio de lista o como otro
+        artículo. Lo que va a reproceso, inspección, cuarentena o ajuste no
+        cuenta."""
+        fe = self._locs_fe()
+        if not fe:
+            return {}
+        conv = self._ids_param('fe_tipos_conversion', '77,147') or [0]
+        desde, hasta = self._ventana(hasta, meses)
+        self.env.flush_all()
+        self.env.cr.execute("""
+            SELECT sml.product_id, SUM(sml.quantity)
+              FROM stock_move_line sml
+              JOIN stock_move sm ON sm.id = sml.move_id
+              JOIN stock_location ld ON ld.id = sml.location_dest_id
+              LEFT JOIN mrp_production mo ON mo.id = sm.raw_material_production_id
+             WHERE sml.state = 'done'
+               AND sml.date >= %s AND sml.date < %s
+               AND sml.location_id IN %s
+               AND sm.company_id = %s
+               AND (ld.usage = 'customer'
+                    OR (mo.id IS NOT NULL AND mo.picking_type_id IN %s
+                        AND mo.product_id NOT IN %s))
+             GROUP BY sml.product_id
+        """, (desde, hasta, tuple(fe), self.env.company.id, tuple(conv),
+              tuple(self._saldo_ids())))
+        return {pid: q or 0.0 for pid, q in self.env.cr.fetchall()}
+
+    @api.model
+    def _recuperacion_fe(self, base, recuperada):
+        """1.24.0: ({product_id: (fracción, fuente)}, fracción de planta). Por
+        tela si tiene historia propia (clasificó al menos
+        `rendimiento_min_unidades`); abajo, la de planta (toda la FE que
+        salió vendida o convertida ÷ toda la FE clasificada). Tope de 1: en
+        la ventana puede salir FE clasificada antes."""
+        min_u = self.env['qb.parametro'].get_float('rendimiento_min_unidades', 10000.0)
+        tot_fe = sum(fe for _v, fe, _t in base.values())
+        tot_rec = sum(q for pid, q in recuperada.items() if base.get(pid, (0, 0, 0))[1] > 0)
+        planta = min(tot_rec / tot_fe, 1.0) if tot_fe else 0.0
+        out = {}
+        for pid, (_v, fe, t) in base.items():
+            if fe <= 0:
+                out[pid] = (0.0, 'ninguna')
+            elif t >= min_u:
+                out[pid] = (min(recuperada.get(pid, 0.0) / fe, 1.0), 'producto')
+            else:
+                out[pid] = (planta, 'planta')
+        return out, planta
+
+    @api.model
+    def medir(self, hasta=None, meses=None):
+        """{product_id: (vendible, total)} en la ventana que termina en
+        `hasta` (exclusivo), más la tasa de planta. 1.24.0: vendible =
+        primera + la FE que se recupera."""
+        base = self.medir_base(hasta, meses)
+        if not base:
+            return {}, 1.0
+        rec, _planta_fe = self._recuperacion_fe(
+            base, self.medir_fe_recuperada(hasta, meses))
+        datos = {pid: (v + rec[pid][0] * fe, t) for pid, (v, fe, t) in base.items()}
         tot_v = sum(v for v, _t in datos.values())
         tot_t = sum(t for _v, t in datos.values())
         return datos, (tot_v / tot_t if tot_t else 1.0)
+
+    @api.model
+    def _tela_origen(self, product, _vistos=None):
+        """1.24.0: la tela de la que un artículo hereda el rendimiento, o
+        vacío. (a) La tela en kg («I» + código) hereda de su tela en metros.
+        (b) Un artículo cuya receta vigente es de reetiquetado
+        (`tipos_reetiquetado`: conversión de unidades, cambio de artículo) con
+        un solo componente almacenable hereda de ese componente: no tiene
+        otra ruta (`_bom_vigente` deja esas recetas al final). Si el
+        componente también hereda, se sigue la cadena. `recalcular` solo usa
+        la herencia cuando la tela clasificó al menos tantas unidades como el
+        artículo."""
+        Prod = self.env['product.product']
+        Horas = self.env['qb.producto.horas']
+        vistos = _vistos or set()
+        if not product or product.id in vistos:
+            return Prod
+        vistos.add(product.id)
+        padre = Prod
+        if es_proceso_kg(product):
+            padre = Prod.search([
+                ('default_code', '=', codigo_metros(product.default_code))], limit=1)
+        else:
+            bom = Horas._bom_vigente(product)
+            if bom and bom.picking_type_id.id in Horas._tipos(
+                    'tipos_reetiquetado', '77,147,78,106,107'):
+                comps = bom.bom_line_ids.filtered(
+                    lambda l: not l._skip_bom_line(product)
+                    and l.product_id.type != 'service').mapped('product_id')
+                if len(comps) == 1 and comps != product:
+                    padre = comps
+        if not padre:
+            return Prod
+        return self._tela_origen(padre, vistos) or padre
 
     @api.model
     def medir_lotes(self, hasta=None, meses=None):
@@ -378,7 +535,12 @@ class QbProductoRendimiento(models.Model):
         P = self.env['qb.parametro']
         company = self.env.company
         min_u = P.get_float('rendimiento_min_unidades', 10000.0)
-        datos, planta = self.medir(hasta)
+        base = self.medir_base(hasta)
+        recuperada = self.medir_fe_recuperada(hasta)
+        rec_fe, _planta_fe = self._recuperacion_fe(base, recuperada)
+        datos = {pid: (v + rec_fe[pid][0] * fe, t) for pid, (v, fe, t) in base.items()}
+        tot_t = sum(t for _v, t in datos.values())
+        planta = (sum(v for v, _t in datos.values()) / tot_t) if tot_t else 1.0
         lotes = self.medir_lotes(hasta)
         cobertura = min(max(P.get_float('rendimiento_plan_cobertura', 0.90), 0.5), 1.0)
         min_lotes = int(P.get_float('rendimiento_plan_min_lotes', 8)) or 1
@@ -392,13 +554,28 @@ class QbProductoRendimiento(models.Model):
         hoy = fields.Date.today()
         existentes = {r.product_id.id: r for r in self.search(
             [('company_id', '=', company.id)])}
+        Prod = self.env['product.product']
         if products is None:
             ids = set(datos) | set(existentes) | set(lotes)
+            # 1.24.0: lo que hereda de su tela necesita fila aunque nunca se
+            # haya clasificado.
+            calculables = self.env['qb.producto.horas']._productos_a_calcular()
         else:
             ids = set(products.ids)
+            calculables = products
+        origen = {}
+        for p in calculables | Prod.browse(list(ids)):
+            tela = self._tela_origen(p)
+            if tela:
+                origen[p.id] = tela.id
+        ids |= set(origen)
+        # Primero las telas con historia propia: las que heredan leen su fila.
+        if products is not None:
+            ids |= {t for t in origen.values() if t not in existentes}
         ahora = fields.Datetime.now()
         filas = self.browse()
-        for pid in ids:
+        propios = {}
+        for pid in sorted(ids, key=lambda i: i in origen):
             rec = existentes.get(pid)
             v, t = datos.get(pid, (0.0, 0.0))
             if t >= min_u:
@@ -409,6 +586,25 @@ class QbProductoRendimiento(models.Model):
                 calc, fuente = planta, 'planta'
             manual = rec and rec.rendimiento_manual and (
                 not rec.manual_vigente_hasta or rec.manual_vigente_hasta >= hoy)
+            vigente = rec.rendimiento_manual if manual else calc
+            fuente = 'manual' if manual else fuente
+            # 1.24.0: lo reetiquetado, lo convertido y la tela en kg usan el
+            # rendimiento vigente de su tela si ésta lo tiene medido o
+            # capturado. Lo capturado en el propio artículo manda.
+            tela_id = origen.get(pid)
+            heredado = False
+            # Si el artículo clasifica más que su tela (un importado que se
+            # inspecciona ya con su código), su historia es la buena.
+            if tela_id and not manual and \
+                    base.get(tela_id, (0, 0, 0.0))[2] >= t:
+                padre = propios.get(tela_id)
+                if padre is None and tela_id in existentes:
+                    e = existentes[tela_id]
+                    padre = (e.rendimiento, e.fuente)
+                if padre and padre[1] in ('producto', 'manual') and padre[0]:
+                    vigente, fuente, heredado = padre[0], 'heredado', tela_id
+            propios[pid] = (vigente, fuente)
+            v0, fe0, _t0 = base.get(pid, (0.0, 0.0, 0.0))
             fs = lotes.get(pid, [])
             normales, accidentes, mediana = separados.get(pid, ([], [], 0.0))
             plan_manual = rec and rec.plan_manual and (
@@ -431,13 +627,19 @@ class QbProductoRendimiento(models.Model):
                            and len(accidentes) > acc_max * len(fs))
             vals = {
                 'rendimiento_calculado': calc,
-                'rendimiento': rec.rendimiento_manual if manual else calc,
-                'fuente': 'manual' if manual else fuente,
+                'rendimiento': vigente,
+                'fuente': fuente,
+                'heredado_de_id': heredado,
+                'rendimiento_primera': (v0 / t) if t else 0.0,
+                'fe_unidades': fe0,
+                'fe_recuperadas': recuperada.get(pid, 0.0) if fe0 else 0.0,
+                'fe_recuperacion': rec_fe.get(pid, (0.0, 'ninguna'))[0],
+                'fe_fuente': rec_fe.get(pid, (0.0, 'ninguna'))[1],
                 'rendimiento_plan': plan or 1.0, 'plan_fuente': plan_fuente,
                 'plan_lotes': len(fs),
                 'plan_mediana': mediana, 'plan_accidentes': len(accidentes),
                 'plan_revisar': revisar,
-                'unidades_clasificadas': t, 'unidades_vendibles': v,
+                'unidades_clasificadas': t, 'unidades_vendibles': v0,
                 'calculado_el': ahora,
             }
             if rec:
