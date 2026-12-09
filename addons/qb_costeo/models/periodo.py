@@ -520,6 +520,14 @@ class QbPeriodo(models.Model):
                     if padre_de[cid] == c.id and c.id not in por_unidad]
             if d['horas_fuente'] == 'calendario':
                 hn += sum(h[0] for h in deps)
+            elif d['horas_fuente'] == 'promedio' and deps and hr:
+                # 1.23.1: con capacidad normal por promedio de producción
+                # (horas estándar), la capacidad de los dependientes no es
+                # la de su calendario: se toma lo que trabajaron, en la
+                # misma proporción normal/real del centro. Sin esto sus
+                # horas absorbían la tarifa completa encima del gasto ya
+                # repartido entre las horas del centro (cobro doble).
+                hn += sum(h[2] for h in deps) * hn / hr
             # Lo que trabajan sus centros dependientes absorbe la misma tarifa
             # fija: cuenta para la capacidad superada y no es ociosidad.
             hr_abs = hr + sum(h[2] for h in deps)
