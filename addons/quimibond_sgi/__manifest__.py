@@ -18,7 +18,7 @@ mano. Documentación: docs/sgi/ del repositorio; cambios: CHANGELOG.md.
     'author': "Quimibond",
     'website': "https://www.quimibond.com",
     'category': 'Services/SGI',
-    'version': '19.0.57.204.0',
+    'version': '19.0.57.206.0',
     'license': 'OPL-1',
     'application': True,
     # 57.9.0 (A-011, A-012, A-015, A-014, A-010): solo las dependencias
@@ -226,6 +226,7 @@ mano. Documentación: docs/sgi/ del repositorio; cambios: CHANGELOG.md.
         'report/report_dev_sample_label.xml',  # 57.118.0: etiqueta de la muestra física
         'report/report_machine_sheet.xml',
         'report/report_dev_flow.xml',  # 57.126.0: diagrama de flujo desde la ruta
+        'report/report_ppap.xml',  # 57.204.0: PSW y paquete PPAP llenados desde Odoo
         'report/report_dev_coa.xml',  # 57.130.0: reporte de conformidad (F-P-C07-01) desde la tabla
         'report/report_dev_tech_sheet.xml',  # 57.132.0: ficha técnica interna (F-P-D01-24)
         'report/report_dev_customer_spec.xml',  # 57.132.0: especificaciones del producto (F-P-D01-08)

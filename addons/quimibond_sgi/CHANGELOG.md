@@ -14,7 +14,7 @@ Secciones posibles dentro de una entrada: Agregado, Cambiado, Corregido,
 Retirado, Seguridad, Migración, Datos de producción.
 
 
-## 19.0.57.204.0 — 2026-12-09
+## 19.0.57.206.0 — 2026-12-09
 
 Revisión del SGI por persona (Jose, 9-dic): la firma electrónica es donde la gente deja la evidencia que el SGI buscaba en módulos que no se usan.
 
@@ -29,8 +29,31 @@ Revisión del SGI por persona (Jose, 9-dic): la firma electrónica es donde la g
 
 ### Migración
 
-- `migrations/19.0.57.204.0/post-migrate.py` corre `_sgi_conectar()` otra vez y luego `_sgi_auto_close()`. Idempotente.
+- `migrations/19.0.57.206.0/post-migrate.py` corre `_sgi_conectar()` otra vez y luego `_sgi_auto_close()`. Idempotente.
 
+
+## 19.0.57.205.0 — 2026-12-09
+
+Jose (9-dic): «haz lo del AMEF también». En producción no hay ningún AMEF, así que el elemento 6 del PPAP no tenía de dónde salir.
+
+### Agregado
+
+- **AMEF de proceso armado desde Odoo** («Actualizar desde Odoo» en el AMEF en borrador): pasos = la ruta del producto de la materia prima en proceso al terminado (operaciones del desarrollo o de las listas de materiales, bajando a los componentes fabricados); cada punto de control de la operación con característica da «<característica> fuera de especificación» con el punto como control actual; una operación sin punto queda con el renglón vacío para el equipo; las NC del producto de los últimos 12 meses se agrupan por desviación, en su operación si traen centro de trabajo, con «Datos de ocurrencia» (NC contra órdenes terminadas). El modo de falla de una NC es su causa (catálogo «Causa raíz»), si no su desviación; las NC automáticas de devoluciones no dicen el defecto y van juntas en «Devolución del cliente sin defecto registrado en la NC». Columnas nuevas «De dónde sale», «Datos de ocurrencia» y «NC del modo de falla».
+- **Severidad, ocurrencia, detección, efecto y causa no se llenan**: no hay dato en Odoo que las sustente; el AMEF muestra cuántos modos de falla faltan por calificar. Actualizar no duplica renglones ni toca lo escrito por el equipo.
+- El PPAP crea el AMEF de proceso en borrador si el producto no tiene uno, y su elemento 6 dice cuántos renglones faltan por calificar. Los PPAP que genera un ECO se llenan después de ligar su AMEF (no crean otro).
+
+## 19.0.57.204.0 — 2026-12-09
+
+Jose (9-dic): «quiero que se empiece a hacer automático» el PPAP. Había 18 elementos AIAG por expediente, pero se llenaban a mano y no había PSW ni paquete impreso.
+
+### Agregado
+
+- **El PPAP se llena desde Odoo** (al crearse y con «Actualizar desde Odoo»): cada elemento liga su evidencia (`source_ref`) y dice de dónde sale (`source_note`). Solo un elemento Pendiente pasa a Listo, y solo cuando la evidencia está en su estado final; nunca se rebaja lo puesto a mano. Fuentes: 1 especificaciones del producto vigentes o ficha de acabado activa; 2 N/A en producto nuevo (el ECO en `quimibond_sgi_plm`); 3 aprobación del cliente del desarrollo; 4 y 6 AMEF de diseño y de proceso vigentes; 5 ruta del desarrollo o de la lista de materiales; 7 plan de control vigente del producto; 8 MSA aceptable de cada equipo del plan; 9 y 10 resultados de la corrida del desarrollo contra la especificación del cliente (dimensionales por clave del catálogo, parámetro `quimibond_sgi.ppap_codigos_dimensionales`) y CoA emitido; 11 Cpk del pilotaje cerrado; 14 muestra enviada. 12, 13, 15, 16 y 17 quedan con la nota de qué adjuntar.
+- **Datos del PSW** si están vacíos: número de parte y PO del cliente (catálogo de partes confirmado de Ventas, si está instalado), revisión del desarrollo o de la ficha, peso del producto.
+- **Emitir PSW**: exige los elementos a presentar listos (o la explicación si algún resultado no cumple), guarda firma y PDF y deja Listo el elemento 18. **Generar paquete** adjunta el paquete (PSW, índice, ruta, resultados, Cpk, MSA) y el PDF de cada evidencia.
+- Reportes «PSW» y «Paquete PPAP» (`report/report_ppap.xml`).
+- **Al liberar un desarrollo** cuyo cliente tiene «Exige PPAP» se crea su PPAP (producto nuevo, con el «Nivel de PPAP que pide» del cliente, campo nuevo en Cliente automotriz). Botón PPAP en el desarrollo.
+- `quimibond_sgi_plm` 3.3.0: el PPAP que genera un ECO se llena igual y su elemento 2 queda ligado al ECO (Listo si está aplicado).
 
 ## 19.0.57.203.1 — 2026-12-09
 

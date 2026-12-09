@@ -8,9 +8,9 @@ Elemento de un PPAP con su documento, AMEF o plan de control y su estado.
 
 Orden: `ppap_id, sequence, id`.
 
-Archivos: `addons/quimibond_sgi/models/sgi_ppap.py`.
+Archivos: `addons/quimibond_sgi/models/sgi_ppap.py`, `addons/quimibond_sgi/models/sgi_ppap_auto.py`.
 
-## Campos (10)
+## Campos (12)
 
 | Campo | Tipo | Etiqueta | Ayuda | Req. | Relación | Cálculo | Grupos | Dónde |
 |---|---|---|---|---|---|---|---|---|
@@ -21,12 +21,15 @@ Archivos: `addons/quimibond_sgi/models/sgi_ppap.py`.
 | `notes` | Text | Notas |  |  |  |  |  | `addons/quimibond_sgi/models/sgi_ppap.py:308` |
 | `ppap_id` | Many2one | PPAP |  | sí | `sgi.ppap` |  |  | `addons/quimibond_sgi/models/sgi_ppap.py:288` |
 | `sequence` | Integer | N° |  |  |  |  |  | `addons/quimibond_sgi/models/sgi_ppap.py:290` |
+| `source_note` | Char | De dónde sale | Qué encontró Odoo para este elemento y por qué quedó listo o pendiente. |  |  |  |  | `addons/quimibond_sgi/models/sgi_ppap_auto.py:552` |
+| `source_ref` | Reference | Evidencia en Odoo | Registro de Odoo que respalda el elemento. Lo llena «Actualizar desde Odoo»; se puede cambiar. |  |  |  |  | `addons/quimibond_sgi/models/sgi_ppap_auto.py:549` |
 | `state` | Selection | Estado |  | sí |  |  |  | `addons/quimibond_sgi/models/sgi_ppap.py:292` |
 | `submission` | Selection | S/R | Según el nivel AIAG del expediente: S se presenta al cliente y bloquea el envío si está pendiente; R se retiene en planta a disposición. Editable por elemento (p. ej. nivel 4). | sí |  |  |  | `addons/quimibond_sgi/models/sgi_ppap.py:298` |
 | `template_id` | Many2one | Elemento (catálogo) |  |  | `sgi.ppap.element.template` |  |  | `addons/quimibond_sgi/models/sgi_ppap.py:289` |
 
-## Métodos públicos (1)
+## Métodos públicos (2)
 
 | Método | Qué hace (docstring) |
 |---|---|
+| `action_sgi_open_source` | — |
 | `unlink` | — |

@@ -132,6 +132,21 @@ todo, salvo exámenes médicos (Salud ocupacional) y salarios (RH).
   que se les vende marca solo «Requiere PPAP» y genera un PPAP por cliente al
   aplicarse. Una salida validada sin CoA a un cliente que lo exige le avisa al
   Jefe de Calidad (o a usted si no hay) hasta que se adjunte.
+- **PPAP automático (desde 57.204.0):** el PPAP se llena solo al crearse y con
+  «Actualizar desde Odoo»: cada elemento liga su evidencia (columna «Evidencia
+  en Odoo») y dice de dónde sale; pasa a Listo solo si la evidencia está
+  vigente, emitida o cerrada, y nunca le quita un estado que usted puso.
+  «Emitir PSW» firma el PSW cuando los elementos a presentar están listos y
+  «Generar paquete» adjunta el paquete con la evidencia en PDF. Al liberar un
+  desarrollo de un cliente que exige PPAP, el PPAP se crea solo con el «Nivel
+  de PPAP que pide» del cliente.
+- **AMEF de proceso desde Odoo (desde 57.205.0):** en un AMEF en borrador con
+  producto, «Actualizar desde Odoo» escribe los pasos (la ruta del producto),
+  un modo de falla por cada punto de control con característica y uno por cada
+  desviación de las NC del producto de los últimos 12 meses, con sus datos de
+  ocurrencia. Severidad, ocurrencia, detección, efecto y causa las califica el
+  equipo: Odoo no las inventa. Si el producto no tiene AMEF, el PPAP crea uno
+  en borrador.
 - **IA en la NC:** apagada. Se enciende solo con la autorización escrita de
   Jose (manual de administración, sección 12). Encendida, en la pestaña
   «Desviación y análisis» de una NC abierta aparece «Pedir sugerencia a la
