@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""57.204.0: el PPAP se llena desde Odoo, emite su PSW y arma su paquete."""
+"""57.204.0: el PPAP se llena desde Odoo, emite su PSW y arma su paquete (57.206.0: piloto TQ-1)."""
 from odoo import fields
 from odoo.exceptions import UserError
 from odoo.tests import TransactionCase, tagged
@@ -144,3 +144,62 @@ class TestPpapAuto(TransactionCase):
         self.assertEqual(dev.sgi_ppap_ids.reason, 'nuevo_producto')
         dev._sgi_create_release_ppap()
         self.assertEqual(len(dev.sgi_ppap_ids), 1, "No se repite")
+
+    # 57.206.0: piloto TQ-1 (revalidación anual) contra el PPAP real hecho a mano.
+    def test_09_revalidacion_explica_2_y_3(self):
+        ppap = self._ppap(reason='recertificacion')
+        self.assertIn('Revalidación', self._el(ppap, 2).source_note)
+        self.assertIn('Revalidación', self._el(ppap, 3).source_note)
+        self.assertEqual(self._el(ppap, 3).state, 'pendiente', "No se marca N/A solo: lo decide Calidad")
+
+    def test_10_anexos_del_17_y_lo_que_pide_el_cliente(self):
+        self.partner.sgi_ppap_csr = "Hoja de empaque, MSDS y certificado ISO 9001"
+        ppap = self._ppap()
+        el = self._el(ppap, 17)
+        self.assertEqual(el.state, 'pendiente')
+        self.assertIn('MSDS', el.source_note)
+        att = self.env['ir.attachment'].create({'name': 'MSDS.pdf', 'raw': b'%PDF-1.4 prueba',
+                                                'mimetype': 'application/pdf'})
+        el.attachment_ids = att
+        ppap.action_sgi_fill()
+        self.assertEqual(el.state, 'listo')
+        self.assertIn('MSDS.pdf', el.source_note)
+
+    def test_11_proveedor_del_cliente_al_psw(self):
+        self.partner.sgi_supplier_code = '454'
+        self.assertEqual(self._ppap().psw_supplier_code, '454')
+
+    def test_12_preparaciones_no_son_ruta_faltante(self):
+        wc = self.env['mrp.workcenter'].create({'name': 'CIRCULAR PPAP 2'})
+        cocina = self.env['product.category'].create({'name': 'Cocina'})
+        formula = self.env['product.product'].create({'name': 'formula ppap', 'type': 'consu', 'categ_id': cocina.id})
+        quimico = self.env['product.product'].create({'name': 'quimico ppap', 'type': 'consu'})
+        self.env['mrp.bom'].create({'product_tmpl_id': formula.product_tmpl_id.id, 'product_qty': 1.0,
+                                    'bom_line_ids': [(0, 0, {'product_id': quimico.id, 'product_qty': 1.0})]})
+        self.env['mrp.bom'].create({'product_tmpl_id': self.tmpl.id, 'product_qty': 1.0,
+                                    'bom_line_ids': [(0, 0, {'product_id': formula.id, 'product_qty': 1.0})],
+                                    'operation_ids': [(0, 0, {'name': 'Teñido', 'workcenter_id': wc.id})]})
+        el = self._el(self._ppap(), 5)
+        self.assertEqual(el.state, 'listo', el.source_note)
+
+    def test_13_resultados_de_produccion_en_la_revalidacion(self):
+        team = self.env['quality.alert.team'].create({'name': 'Calidad PPAP'})
+        point = self.env['quality.point'].create({
+            'title': 'Masa por unidad de área', 'sgi_characteristic': 'Masa', 'team_id': team.id,
+            'test_type_id': self.env.ref('quality_control.test_type_measure').id,
+            'product_ids': [(4, self.tela.id)], 'tolerance_min': 140.0, 'tolerance_max': 160.0,
+            'picking_type_ids': [(4, self.env.ref('stock.picking_type_in').id)]})
+        Check = self.env['quality.check']
+        for i in range(30):
+            Check.create({'point_id': point.id, 'team_id': team.id, 'product_id': self.tela.id,
+                          'measure': 149.0 + (i % 3), 'quality_state': 'pass'})
+        ppap = self._ppap(reason='recertificacion')
+        el9 = self._el(ppap, 9)
+        self.assertEqual(el9.state, 'listo', el9.source_note)
+        self.assertIn('30 mediciones', el9.source_note)
+        el11 = self._el(ppap, 11)
+        self.assertIn('Cpk', el11.source_note)
+        stats = ppap._sgi_production_stats()
+        self.assertTrue(stats[0]['dimensional'])
+        self.assertGreater(stats[0]['cpk'], 1.33)
+        ppap.action_sgi_build_package()
