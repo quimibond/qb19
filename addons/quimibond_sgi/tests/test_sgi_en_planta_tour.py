@@ -5,7 +5,7 @@ from odoo.tests import HttpCase, new_test_user, tagged
 from .common_documents import sgi_hide_real_documents
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestSgiEnPlantaTour(HttpCase):
 
     def test_firma_de_acuse_en_la_tableta(self):

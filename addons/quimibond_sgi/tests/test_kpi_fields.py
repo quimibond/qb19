@@ -7,7 +7,7 @@ from odoo.tests import TransactionCase, tagged
 from .common_documents import sgi_new_company
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestKpiFields(TransactionCase):
 
     def test_01_bitacora_de_bloqueo(self):

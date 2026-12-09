@@ -14,13 +14,152 @@ Secciones posibles dentro de una entrada: Agregado, Cambiado, Corregido,
 Retirado, Seguridad, Migración, Datos de producción.
 
 
-## 19.0.57.201.1 — 2026-11-27
+## 19.0.57.203.0 — 2026-12-09
 
-Solo a producción: el arreglo de 57.202.6 (#1172) sobre 57.201.0, sin el resto de 57.202.x.
+Jose (9-dic): «seguimos sin usar el SGI; que se alimente solo con todo lo que tenemos en Odoo».
+
+### Agregado
+
+- **Conectores** (`models/sgi_conectores.py`, tabla `SGI_CONECTORES`): 15 actividades que se medían a mano pasan a «Por su entregable» con el registro de Odoo que prueba que se hicieron, y sus renglones de Mis pendientes se cierran solos (`_sgi_auto_close`). C6.24 (ajustes de inventario), S3.06 (líneas del banco conciliadas), S3.08 (depreciación publicada), E1.06 (foto semanal del flujo a 13 semanas), S4.10 (ausencias validadas), S1.22 (pagos aprobados en la Programación de pagos), C3.16 (programa de tintorería), S3.14 (IVA del mes SAT contra contabilidad de `quimibond_sat`, automático), C3.13 (órdenes de tejido canceladas), C2.29, C2.31 y C2.32 (expediente de pedimento de exportación: pagado, despachado, cerrado; C2.32 leía campos de la entrega que nunca se llenaron), S1.14 (pedimento de importación), E2.18 (permiso de trabajo) y S5.14 (bloqueo LOTO).
+- Una actividad se conecta solo si el modelo y los campos existen y hay al menos un registro en los últimos 90 días; si no, se queda manual. El cron diario **«SGI: Conectar actividades con Odoo»** (07:45 UTC) las vuelve a probar, así que se conectan solas cuando el módulo de origen se despliega o se empieza a usar (programación de pagos, tintorería, permisos, LOTO). No toca un entregable con el que ya se mide otra actividad. Nota en el historial de cada actividad conectada; E1.06, S3.08 y S3.14 quedan en automatización «Automático» (los registra un cron de Odoo).
+
+- **Revisiones medidas por su indicador** (Jose, 9-dic, `SGI_REVISIONES`): 18 juntas, revisiones y reportes periódicos (C2.36, C3.14, C4.23, C5.18, C6.26, E1.05, E2.03, S1.28, S2.04, S3.07, S3.13, S4.01, S4.27, S5.13, S6.05, S6.12, S5.17 con TR-03 y E2.28 con SST-01) se dan por hechos cuando el dueño valida la medición de los indicadores que revisan (`sgi.indicator.measure` en «validado», fecha `sgi_validated_date`). Se mide con el entregable que la actividad ya entrega; se conecta aunque nadie haya validado todavía (basta con que el indicador tenga mediciones). Los 104 indicadores están «En prueba», así que la autovalidación de 57.176.0 no aplica: hasta pasarlos a «Oficial», validar es un clic del dueño.
+
+### Migración
+
+- `migrations/19.0.57.203.0/post-migrate.py` corre `_sgi_conectar()` una vez. Idempotente; no borra nada. Prefijo en el log: «SGI conectores».
+
+### Datos de producción
+
+- Al desplegar cambian la medición de las actividades conectadas (método, entregable, modelo, filtro, fecha y usuario) y sus entregables. Con los datos del 9-dic se conectan C6.24, S3.06, S3.08, E1.06, S4.10, C3.13 (si hubo cancelaciones), C2.29, C2.31, C2.32 y S1.14.
+
+
+## 19.0.57.202.10 — 2026-12-01
+
+Jose (1-dic): que el build de desarrollo de Odoo.sh no corra las pruebas del SGI.
+
+### Cambiado
+
+- **Pruebas del SGI fuera del build automático**: las 278 clases de `tests/` llevan `@tagged('post_install', '-at_install', '-standard', 'qb_sgi')`. El build de dev de Odoo.sh solo corre pruebas `standard`, así que deja de correr las ~1,440 del SGI (unos 7 minutos de cada build). Se corren a mano en el shell del build de la rama con `--test-tags qb_sgi` (comando en `docs/RUNBOOK_DESPLIEGUE.md`). Los satélites (`_plm`, `_revisado`, `_knowledge`, `_studio`) y `qb_costeo_sgi`/`quimibond_sat_sgi` siguen en el build. Sin cambio de código.
+
+
+## 19.0.57.202.9 — 2026-12-01
+
+Falla del build de dev de `main` (`b3px58`, 1-dic, base nueva).
+
+### Corregido
+
+- **Pruebas de roles relativos** (`test_04`): «Responsable del área» se prueba sobre un incidente guardado y no sobre `new()`, con el que el responsable salía vacío en la base nueva de Odoo.sh. Sin cambio de código.
+
+
+## 19.0.57.202.8 — 2026-11-30
+
+Fallas del build de dev (`iu9ip3`, 30-nov, ya con el #1165) y de la corrida completa de pruebas en el
+shell del build `b3px58` (30-nov).
+
+### Corregido
+
+- **Ficha técnica y especificaciones**: emitirlas desde Ventas tronaba con «AccessError» al dejar la nota en el proyecto del desarrollo (Ventas no escribe en el proyecto). La nota se deja con sudo y a nombre de quien emite.
+- **«Ir a hacerlo»** (`sgi_menu_allowed`): Odoo 19 cuenta como visible un menú con acción permitida aunque su carpeta tenga grupos que el usuario no tiene; ahora también se revisan las carpetas activas y lo dice en vez de abrir.
+- **Hoja de checklist**: un `default_*` del contexto con el firmante, la plantilla o el día se rechaza antes del alta con el mensaje del candado (antes Odoo 19 respondía con un error de permisos sin decir por qué).
+- **Portal de NC**: las rutas `/my/nc/<id>` llevan `website=True` (con Sitio web instalado, sin él no abren).
+- **MIID**: el título «Datos del sistema sin sección» va en una sola línea.
+- **Mis pendientes**: un acuse ya no muestra «Hecho» además de «Leído y entendido» y «Leer el documento».
+
+### Pruebas
+
+- `test_dev_start.test_03`: la segunda requisición lleva un aprobador antes de confirmarse (Aprobaciones lo exige).
+- `test_dropbox_section`: los menús archivados en 57.167.0 («Procedimientos anteriores», «Formatos y documentos anteriores», «Rutina por rutina») ya no se buscan en el menú visible.
+- `common_raises.SgiRollbackRaisesMixin`: `assertRaisesRegex` con savepoint, como el `assertRaises` de Odoo (el de unittest dejaba escrito lo que el candado rechazó). Lo usan las pruebas de NC con evidencia y de SGI en planta.
+- Al día con el código: la siembra del MIID (`09_terminos`), el texto del diagnóstico de reportes sin clave, los nueve indicadores de salud (SG-05 ya no existe), los menús de Documentos e Indicadores que ve el dueño de proceso y la pantalla que no va con su medición (Usuarios cuelga de Contactos desde 57.115.0: la prueba usa Idiomas).
+- Seguimiento de cambios: antes de escribir con otro usuario se cierra el seguimiento pendiente del alta (si no, lo firma quien se anotó primero).
+- Pagos de complementos (S2-01): el diario de banco lleva cuenta de recibos pendientes (sin ella Odoo 18+ no genera asiento).
+- Aviso semanal de RH: se quitan los avisos de los demás departamentos de la base antes de buscar el renglón.
+- `test_relative_roles` (03, 04 y 06): en Odoo 19, `new()` deja el valor por omisión de quien pide o reporta (el usuario de la sesión) aunque se le pase otro; la solicitud y el incidente sin guardar se arman con la sesión de quien pide. La 03 revisa paso por paso dónde se pierde.
+
+## 19.0.57.202.7 — 2026-11-27
+
+Fallas del build de dev (`qq9qm4`, 26-nov).
+
+### Corregido
+
+- **Arranque del desarrollo**: cancelar o rechazar la requisición de materia prima detiene el reloj aunque la solicitud no tenga aprobadores. `request_status` se calcula con los aprobadores y no pasaba a «Cancelada», así que el reloj seguía corriendo.
+
+### Pruebas
+
+- `test_dev_start_approval_format`: el consumo mensual se calcula desde el anual (12 × 150,000 m); la prueba capturaba el mensual, que se pisaba con 0.
+
+## 19.0.57.202.6 — 2026-11-27
 
 ### Corregido
 
 - **Abrir un desarrollo en etapa Muestra** con todas sus órdenes de muestra terminadas tronaba (`AttributeError: 'project.project' object has no attribute 'sgi_dev_run_validated_by_id'`): el paso pendiente (C1.11 / C1.12) buscaba «Corrida validada por» en el proyecto, pero vive en cada orden de muestra. Ahora C1.11 queda pendiente mientras alguna orden no esté validada y C1.12 corre desde la última validación.
+
+## 19.0.57.202.5 — 2026-11-24
+
+Segunda tanda de las fallas viejas del suite del SGI en Odoo.sh (corrida completa del 24-nov: 38 fallas y 63 errores anteriores a 57.202.3).
+
+### Corregido
+
+- **IA de la NC**: el resumen que se manda leía `quality.alert.lot_id`, que en Odoo 19 es `lot_ids` (muchos lotes): toda sugerencia tronaba con `AttributeError`. Ahora lista los lotes.
+- **«El PDF sigue vigente»** también lo puede confirmar el sistema (`sudo`), no solo el Jefe MAST.
+- **Mis pendientes**: en una medición por validar se veían «Hecho» y «Validar» (los dos validan); queda solo «Validar» y el botón para abrir.
+- **Textos en «usted»**: «Sube con…» → «Se sube con…», «Pide cambios» → «Solicita cambios», la ayuda de «No aplica» y la columna «Lo que pide el cliente»; «Jefe MAST» en el ejemplo del MIID.
+- **Filtros «Míos»** (eran «Mías» en acciones, auditorías, solicitudes de cambio y de análisis y procedimientos) y **colores de la tabla del README**: borrador en gris (solicitudes de modificación, estado del MIID y sus revisiones) y cerrado en verde (avisos por tiempo del desarrollo).
+- El nombre del archivo del MIID en borrador sale del nombre del manual, no de la clave «P-G01» escrita a mano.
+
+### Pruebas
+
+- Al día con el código: `safe_eval` de Odoo 19 pide su `time` envuelto; `Field.depends` ya no existe (`get_depends`); `test_menus_capitulos` compara una lista; el rol «Escala» pide al menos 1 día hábil; claves de procedimiento que cumplen la nomenclatura (`P-V95`, `P-V96`) y responsable al volver controlado un documento; `sgi_stock_picking_view_form_links` volvió en 57.114.0 como herencia de `stock` (permitida) y sale de la lista de integradas.
+
+## 19.0.57.202.4 — 2026-11-24
+
+### Corregido
+
+- El MIID y las rutas de menú (`sgi_menu_paths`) pedían siempre `lang='es_MX'`. La base nueva del build de Odoo.sh no trae ese idioma activo y Odoo 19 lo rechaza («Invalid language code: es_MX»): unas 35 pruebas del SGI tronaban por eso. Nuevo `sgi_lang(env)`: es_MX si está activo (producción, sin cambio), si no el idioma del usuario.
+
+## 19.0.57.202.3 — 2026-11-24
+
+Limpieza de pruebas para aligerar el build de Odoo.sh (pedido de Jose del 24-nov-2026). Solo pruebas: el módulo no cambia.
+
+### Retirado
+- 18 pruebas que corrían scripts `pre-migrate`/`post-migrate` de versiones por las que producción ya pasó (56.31.0 a 57.162.0; producción está en 57.201.0), en `test_clausulas_revision`, `test_entregables_modelo`, `test_format_map_operaciones`, `test_formatos_bloque3`, `test_indicadores_sin_dato`, `test_integridad_metas`, `test_legacy_routine`, `test_menus_capitulos`, `test_menus_entregables`, `test_miid`, `test_miid_pantalla`, `test_procesos_viejos`, `test_replaced_by_process`, `test_salud_sgi` y `test_sst_links`. Los scripts se quedan en `migrations/`; lo que siguen sembrando o corrigiendo lo prueban las demás pruebas de cada archivo.
+
+### Corregido
+- «Regenerar artículos» ya no se detiene por el historial de costo de Odoo 19 (`product.value` sin movimiento de inventario, que Odoo escribe al crear el producto o cambiar su costo; producción tiene 26,769): no cuenta como uso del artículo y se borra con él (`test_dev_product` test_08 y test_10).
+- Mandar el aviso de un envío de muestra al cliente ya no se cicla: al cerrar la actividad, Odoo publica un mensaje en el envío que volvía a cerrar la misma actividad sin fin (`RecursionError`; `test_dev_shipment` test_02).
+- `test_dev_project` test_02: registra la aprobación del cliente antes de pasar a «Muestra» o «Pilotaje», como `test_dev_product` en 57.202.2.
+- `test_dev_project` test_06: la plantilla de prueba se crea en es_MX, como en producción; en la base nueva del build solo quedaba en_US.
+- `test_dev_project` test_08: revisa que el modelo quede expuesto al MCP y no lo que devuelve la corrida, que solo trae lo que abrió (desde 57.149.0 lo ya habilitado no se repite).
+
+## 19.0.57.202.2 — 2026-11-24
+
+Cinco pruebas que detenían el build completo de Odoo.sh (rama del flujo de efectivo, 24-nov-2026).
+
+### Corregido
+- Mover de etapa un desarrollo como Usuario SGI ya no truena al cerrar el reloj de la etapa anterior (`sgi.dev.stage.log` se cierra con `sudo`, como se abre); solo el Jefe MAST y SGI podía escribirlo (`test_dev_folio_access` test_07).
+- `test_dev_measure` test_03: C1-RESPUESTA se mide por el envío respondido (`sgi.dev.shipment`) desde 57.129.0; la prueba seguía esperando el reloj por etapa.
+- `test_dev_process`: las actividades de prueba llevan método de medición, porque el procedimiento pasa a vigente y lo exige.
+- `test_dev_process_sheet` test_02: el reporte se pide con `discard_logo_check`; en la base nueva Odoo contestaba con el asistente de diseño de documentos.
+- `test_dev_product` test_02: registra la aprobación del cliente antes de pasar a pilotaje.
+
+## 19.0.57.202.1 — 2026-11-24
+
+Tres pruebas que fallaban en el build completo de Odoo.sh (rama de fichas, 24-nov-2026). Solo pruebas: el módulo no cambia.
+
+### Corregido
+- `test_dev_escalation` test_02: C1.03 empieza con la fecha real del análisis; la corrida va justo después y no a los 7 días simulados.
+- `test_dev_fabric_sheet` test_05: la orden de teñido de prueba (`new()`) se arma otra vez tras validar, porque la validación limpia la caché y la orden perdía su proyecto.
+- `test_dev_folio_access` test_07: el usuario de prueba lleva «Usar etapas en el proyecto», como todos los usuarios internos en producción; en la base nueva del build Odoo 19 no deja escribir la etapa sin él.
+
+## 19.0.57.202.0 — 2026-11-18
+
+Categorías nuevas por línea y unidad (pedido de Jose del 18-nov-2026).
+
+### Cambiado
+- Los artículos de un desarrollo nacen en el árbol nuevo si ya existe: el crudo en «Producto en Proceso / Tejido
+  Circular / KG» y el acabado en «Producto Terminado / Tejido Circular / M» (sin Industrial ni Confección: el
+  mercado es el equipo de ventas del cliente). Si la base no lo tiene, se usan las categorías de antes.
 
 ## 19.0.57.201.0 — 2026-11-18
 

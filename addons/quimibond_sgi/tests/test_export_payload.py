@@ -17,7 +17,7 @@ def _strip_meta(payload):
     return out
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestExportPayload(TransactionCase):
 
     @classmethod

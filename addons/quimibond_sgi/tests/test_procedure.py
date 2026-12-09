@@ -8,7 +8,7 @@ from odoo.tests import TransactionCase, tagged
 from .common_documents import sgi_hide_real_documents
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestProcedureModel(TransactionCase):
     """Paso 1: alcance, responsabilidades y actividades como datos del proceso."""
 
@@ -68,7 +68,7 @@ class TestProcedureModel(TransactionCase):
         self.assertEqual(act.legacy_number, '4.3.3.1')
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestProcedureReport(TransactionCase):
     """Paso 2: el reporte F-P-G01-02 rinde y arma la sección 8 sin duplicados."""
 
@@ -147,7 +147,7 @@ class TestProcedureReport(TransactionCase):
         self.assertEqual(self.process._sgi_procedure_document().sgi_revision, 15)
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestProcedureOdooMenu(TransactionCase):
     """Un solo paso: liga la actividad a un menú real de Odoo."""
 
@@ -198,7 +198,7 @@ class TestProcedureOdooMenu(TransactionCase):
             act.action_open_odoo()
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestProcedureActivityMenu(TransactionCase):
     """Adición: menú global de actividades y filtro 'Mis actividades' tolerante."""
 

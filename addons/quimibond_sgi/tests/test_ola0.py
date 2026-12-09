@@ -12,7 +12,7 @@ from odoo.tests import TransactionCase, tagged
 from odoo.tools import mute_logger
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestOla0Base(TransactionCase):
     """El mixin asigna folio con secuencia y garantiza unicidad."""
 
@@ -43,7 +43,7 @@ class TestOla0Base(TransactionCase):
                             "%s debe tener el candado del cimiento." % model)
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestOla0Activities(TransactionCase):
     """Las acciones se hacen accionables como actividades nativas."""
 
@@ -119,7 +119,7 @@ class TestOla0Activities(TransactionCase):
         self.assertEqual(self._count(), before, "La sincronización es idempotente.")
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestOla0Lock(TransactionCase):
     """Inmutabilidad de registros cerrados: sólo MAST reabre/edita."""
 
@@ -188,7 +188,7 @@ class TestOla0Lock(TransactionCase):
         self.assertEqual(line.state, 'terminada')
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestOla0RiskHigh(TransactionCase):
     """H11: un riesgo de atención máxima no se cierra sin acción + residual."""
 

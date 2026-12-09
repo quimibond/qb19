@@ -25,7 +25,7 @@ def _pages(template):
     return len(PdfFileReader(io.BytesIO(data)).pages)
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestSignBuilder(TransactionCase):
 
     @classmethod

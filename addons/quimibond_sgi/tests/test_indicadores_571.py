@@ -18,7 +18,7 @@ from odoo.tests import TransactionCase, tagged
 PERIOD = (date(2044, 3, 1), date(2044, 3, 31))
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestIndicadores571(TransactionCase):
 
     @classmethod

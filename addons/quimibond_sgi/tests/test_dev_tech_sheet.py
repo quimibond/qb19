@@ -6,7 +6,7 @@ from odoo.tests import TransactionCase, tagged
 from ..models.sgi_dev_tech_sheet import PARAM_SIGN_JOBS
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestDevTechSheet(TransactionCase):
 
     @classmethod

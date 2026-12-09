@@ -309,6 +309,11 @@ class MaintenanceRequestChecklist(models.Model):
     def create(self, vals_list):
         for vals in vals_list:
             self._sgi_check_signer_fields(vals)
+        # Un ``default_*`` del contexto también, antes del alta: Odoo 19 revisa
+        # las reglas de registro al crear y el rechazo de permisos no decía por qué.
+        self._sgi_check_signer_fields(
+            key[len('default_'):] for key, value in self.env.context.items()
+            if key.startswith('default_') and value)
         requests = super().create(vals_list)
         # Después del alta: un ``default_*`` del contexto no pasa por vals_list.
         if not self.env.su and any(

@@ -12,7 +12,7 @@ from .common_documents import sgi_hide_real_documents
 from .common_users import sgi_test_user
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestDropboxSection(TransactionCase):
 
     @classmethod
@@ -148,8 +148,9 @@ class TestDropboxSection(TransactionCase):
         menu = self.env.ref('quimibond_sgi.menu_sgi_migration')
         self.assertEqual(menu.parent_id, self.env.ref('quimibond_sgi.menu_sgi_dropbox'))
         self.assertFalse(menu.group_ids, "Todos consultan: hereda del raíz.")
-        visible = self.env['ir.ui.menu'].with_user(self.user)._visible_menu_ids()
-        self.assertIn(menu.id, visible)
+        if menu.active:  # archivado desde 57.167.0: se llega por botón
+            visible = self.env['ir.ui.menu'].with_user(self.user)._visible_menu_ids()
+            self.assertIn(menu.id, visible)
 
     # ------------------------------------------------------------------
     # 57.0.0 (decisión de Jose): qué ve cada grupo en «Del Dropbox a Odoo».
@@ -157,6 +158,10 @@ class TestDropboxSection(TransactionCase):
     RESTRICTED_MENUS = ('menu_sgi_dropbox_procedures', 'menu_sgi_dropbox_routines',
                         'menu_sgi_dropbox_progress')
     OPEN_MENUS = ('menu_sgi_dropbox_search', 'menu_sgi_migration')
+
+    def _active(self, xmlids):
+        """Los menús archivados (57.167.0, se llega por botón) no cuentan."""
+        return [x for x in xmlids if self.env.ref('quimibond_sgi.' + x).active]
 
     def _routine(self):
         proc = self._doc('P-V61', doc_type='procedimiento')
@@ -170,13 +175,13 @@ class TestDropboxSection(TransactionCase):
         self.assertEqual(routine.with_user(user).read(['name'])[0]['name'], 'Rutina de prueba')
         self.env['sgi.dropbox.progress'].with_user(user).search([('process_id', '=', self.process.id)])
         visible = self.env['ir.ui.menu'].with_user(user)._visible_menu_ids()
-        for xmlid in self.RESTRICTED_MENUS + self.OPEN_MENUS:
+        for xmlid in self._active(self.RESTRICTED_MENUS + self.OPEN_MENUS):
             self.assertIn(self.env.ref('quimibond_sgi.' + xmlid).id, visible, (user.login, xmlid))
 
     def test_usuario_sgi_buscador_y_formatos_sin_rutinas_ni_avance(self):
         routine = self._routine()
         visible = self.env['ir.ui.menu'].with_user(self.user)._visible_menu_ids()
-        for xmlid in self.OPEN_MENUS:
+        for xmlid in self._active(self.OPEN_MENUS):
             self.assertIn(self.env.ref('quimibond_sgi.' + xmlid).id, visible, xmlid)
         for xmlid in self.RESTRICTED_MENUS:
             self.assertNotIn(self.env.ref('quimibond_sgi.' + xmlid).id, visible, xmlid)

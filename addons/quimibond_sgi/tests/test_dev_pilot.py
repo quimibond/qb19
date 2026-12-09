@@ -6,7 +6,7 @@ from odoo.tests import TransactionCase, tagged
 from ..models.sgi_dev_pilot import PARAM_CPK_MIN, PARAM_LOTS, PARAM_READINGS, capability
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestDevPilot(TransactionCase):
 
     @classmethod

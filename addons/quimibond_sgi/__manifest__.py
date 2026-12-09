@@ -18,7 +18,7 @@ mano. Documentación: docs/sgi/ del repositorio; cambios: CHANGELOG.md.
     'author': "Quimibond",
     'website': "https://www.quimibond.com",
     'category': 'Services/SGI',
-    'version': '19.0.57.201.1',
+    'version': '19.0.57.203.0',
     'license': 'OPL-1',
     'application': True,
     # 57.9.0 (A-011, A-012, A-015, A-014, A-010): solo las dependencias
@@ -113,6 +113,7 @@ mano. Documentación: docs/sgi/ del repositorio; cambios: CHANGELOG.md.
         'data/sgi_floor_cron.xml',
         # 57.95.0 (K-08): respaldo nocturno de Mi procedimiento y Mi equipo.
         'data/sgi_nightly_cron.xml',
+        'data/sgi_conectores_cron.xml',
         # 57.96.0 (N-06): permisos de trabajo vencidos, cada hora.
         'data/sgi_sst_cron.xml',
         'data/sgi_coa_data.xml',

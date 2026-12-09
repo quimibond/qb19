@@ -26,7 +26,7 @@ def _msg(text, stop='end_turn'):
     return type('M', (), {'stop_reason': stop, 'content': [block], 'usage': usage})()
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestIaNc(TransactionCase):
 
     @classmethod

@@ -2,7 +2,7 @@
 from odoo.tests import TransactionCase, tagged
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestFase9Forms(TransactionCase):
     """Formularios que sustituyen formatos (ronda sin piso): sello de
     embarque, minutas de auditoría y encuestas sembradas."""

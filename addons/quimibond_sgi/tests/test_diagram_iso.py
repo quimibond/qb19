@@ -11,7 +11,7 @@ ISO_KINDS = ['interaction_matrix', 'context_map', 'roles_map', 'risk_matrix', 'l
              'management_review', 'nc_flow', 'pdca', 'kpi_tree']
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestDiagramIso(TransactionCase):
 
     @classmethod

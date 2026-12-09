@@ -3,7 +3,7 @@ from odoo.exceptions import UserError
 from odoo.tests import TransactionCase, tagged
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestAlertSource(TransactionCase):
     """Registro de fuentes de NC automáticas: interruptor, rastro y estampado."""
 

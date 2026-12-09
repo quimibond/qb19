@@ -8,7 +8,7 @@ from odoo.tests import TransactionCase, tagged
 from .common_accounts import sgi_test_payable
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestIndicatorP21(TransactionCase):
 
     @classmethod

@@ -12,7 +12,7 @@ RETIRED_MODES = (
 )
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestLegado(TransactionCase):
 
     def _review(self, state='realizada'):

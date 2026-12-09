@@ -23,7 +23,7 @@ def _blank_pdf(pages=1):
     return out.getvalue()
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestDocChangeSign(TransactionCase):
 
     @classmethod

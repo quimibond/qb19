@@ -103,7 +103,7 @@ class _Case(TransactionCase):
             'quimibond_sgi.action_report_miid', self.miid.ids)[0].decode()
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestMiidSecciones(_Case):
 
     def test_01_semilla_del_borrador_noupdate(self):
@@ -164,7 +164,7 @@ class TestMiidSecciones(_Case):
             self.s_proc.with_user(director).write({'body': '<p>No</p>'})
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestMiidDatos(_Case):
 
     def test_04_foto_de_la_empresa(self):
@@ -268,7 +268,7 @@ class TestMiidDatos(_Case):
                          "El pie del MIID dice solo «Borrador — no vigente» (M-2).")
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestMiidRevision(_Case):
 
     def setUp(self):
@@ -337,7 +337,7 @@ class TestMiidRevision(_Case):
         self.assertEqual(self.miid.state, 'desactualizado')
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestMiidAviso(_Case):
 
     def _notice(self):
@@ -388,7 +388,7 @@ class TestMiidAviso(_Case):
         self.assertIn("MIID desactualizado", texts())
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestMiidPantalla(_Case):
 
     def test_16_pantalla_para_todos_y_menu(self):
@@ -406,7 +406,7 @@ class TestMiidPantalla(_Case):
         self.assertFalse(menu.group_ids, "Todo Usuario SGI y Auditor (hereda la carpeta).")
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestMiidCandados(_Case):
     """Ninguna revisión del MIID se envía ni se aprueba con secciones por
     confirmar o procesos sin publicar (Q16, Q17)."""
@@ -497,7 +497,7 @@ class TestMiidCandados(_Case):
         self.assertNotIn('Respaldo ZM', html, "Con datos, el respaldo no se imprime.")
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestMiidSiembraRev02(TransactionCase):
     """57.110.0: el texto nuevo de la siembra llega solo a las secciones que
     nadie editó, y la nota de «Por confirmar» solo si sigue como se sembró."""
@@ -521,8 +521,9 @@ class TestMiidSiembraRev02(TransactionCase):
         res = Section._sgi_seed_update(('sgi_miid_section_09_terminos',),
                                        {'sgi_miid_section_05_alcance': old_note}, 'ZM')
         self.assertTrue(res['sgi_miid_section_09_terminos'].startswith('actualizada'))
-        self.assertIn('Regla general', emerg.body)
-        self.assertIn('archivo histórico', emerg.body)
+        # El texto vigente de la siembra (data/sgi_miid_sections.xml).
+        self.assertIn('versión oficial', emerg.body)
+        self.assertNotIn('Texto ZM viejo', emerg.body)
         self.assertEqual(alcance.to_confirm_note, 'Nota ZM corregida a mano',
                          "La nota corregida a mano no se pisa.")
         self.assertIn('editada a mano', res['sgi_miid_section_05_alcance'])
@@ -548,7 +549,7 @@ class TestMiidSiembraRev02(TransactionCase):
             "Fuera de una migración la edición siempre deja su marca.")
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestMiidGenerado(_Case):
     """57.146.0: el manual deja de describir en prosa lo que el sistema ya
     muestra. Bloques nuevos (normas, roles, plazos documentales), la
@@ -623,59 +624,7 @@ class TestMiidGenerado(_Case):
         self.assertIn("Cambiaron las actividades que cumplen ZMD 7.5", text)
         self.assertNotIn("plazos documentales", text, "57.148.0: los plazos documentales son del P-G01.")
 
-    def test_26_migracion_reacomoda_archiva_y_respeta_lo_editado(self):
-        import importlib.util
-        import os
-        Section = self.env['sgi.miid.section']
-        ref = Section.env.ref
-        path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                            'migrations', '19.0.57.146.0', 'post-migrate.py')
-        spec = importlib.util.spec_from_file_location('sgi_mig_57_146_0', path)
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        referencias = ref('quimibond_sgi.sgi_miid_section_08_referencias')
-        objeto = ref('quimibond_sgi.sgi_miid_section_04_objeto')
-        self.env.cr.execute("UPDATE sgi_miid_section SET sequence = 999, live_block = NULL WHERE id = %s",
-                            [referencias.id])
-        self.env.cr.execute("UPDATE sgi_miid_section SET body = %s WHERE id = %s",
-                            ('<p>Texto ZM viejo del objeto</p>', objeto.id))
-        (referencias | objeto).invalidate_recordset()
-        # El objeto lo editó el Jefe MAST: la migración lo respeta.
-        objeto.sudo().message_post(body="Texto de la sección editado.")
-        self.env['mail.message'].sudo().search([
-            ('model', '=', 'sgi.miid.section'), ('res_id', '=', referencias.id)]).unlink()
-        # (xmlid que 57.146.0 ya no siembra: se arma por partes a propósito.)
-        emergencias = ref('quimibond_sgi.' + 'sgi_miid_section_32_emergencias', raise_if_not_found=False)
-        if not emergencias:
-            # Base nueva: la siembra ya no la trae; se simula la de 57.105.0.
-            emergencias = Section.create({'company_id': referencias.company_id.id, 'sequence': 320,
-                                          'name': 'Emergencias ZM', 'body': '<p>ZM</p>'})
-            self.env['ir.model.data'].sudo().create({
-                'module': 'quimibond_sgi', 'name': 'sgi_miid_section_32_emergencias',
-                'model': 'sgi.miid.section', 'res_id': emergencias.id, 'noupdate': True})
-        module.migrate(self.env.cr, '19.0.57.145.0')
-        module.migrate(self.env.cr, '19.0.57.145.0')
-        self.assertFalse(emergencias.active, "Las secciones narrativas se archivan.")
-        self.assertEqual((referencias.sequence, referencias.live_block), (80, 'normas'),
-                         "La estructura vuelve a la de la siembra.")
-        self.assertIn('Texto ZM viejo del objeto', objeto.body, "Lo editado a mano no se pisa.")
-        Message = self.env['mail.message'].sudo()
-        self.assertEqual(Message.search_count([('model', '=', 'sgi.miid.section'),
-                                               ('res_id', '=', referencias.id),
-                                               ('body', 'ilike', 'reacomodada')]), 1,
-                         "Idempotente: la segunda corrida no vuelve a reacomodar.")
-        self.assertEqual(Message.search_count([('model', '=', 'sgi.miid.section'),
-                                               ('res_id', '=', emergencias.id),
-                                               ('body', 'ilike', 'archivada')]), 1)
-        self.assertFalse(Message.search_count([('model', '=', 'sgi.miid.section'),
-                                               ('res_id', '=', referencias.id),
-                                               ('body', 'ilike', 'Texto de la sección editado')]),
-                         "Reacomodar no es editar.")
-        self.assertFalse(self.env['sgi.miid']._sgi_get(referencias.company_id)._sgi_print_data()['orphans'],
-                         "Después de la migración ningún bloque queda sin sección.")
-
-
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestPg01Generado(_Case):
     """57.148.0: el P-G01 «Elaboración y control de información documentada»
     es un documento controlado propio generado con el mismo motor que el

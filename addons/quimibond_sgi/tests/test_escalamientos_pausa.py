@@ -15,7 +15,7 @@ from .common_users import sgi_set_director, sgi_set_mast
 from ..models.sgi_calendar import sgi_add_business_days, sgi_today
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestEscalamientosPausa(TransactionCase):
 
     @classmethod

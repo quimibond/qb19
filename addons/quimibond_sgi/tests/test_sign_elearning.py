@@ -3,7 +3,7 @@ from odoo.exceptions import UserError
 from odoo.tests import TransactionCase, new_test_user, tagged
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestSignElearning(TransactionCase):
     """Integraciones Sign/eLearning y digest semanal (v19.0.26.0.0)."""
 

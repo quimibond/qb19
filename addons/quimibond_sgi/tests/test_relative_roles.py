@@ -5,11 +5,12 @@ pide (J-010). Datos propios, nada de producción."""
 from odoo.exceptions import UserError, ValidationError
 from odoo.tests import TransactionCase, tagged, new_test_user
 
+from ..models.sgi_relative_roles import SGI_REQUESTER_FIELDS
 from .common_exec import sgi_exec_start_open
 from .common_escalations import sgi_escalations_on
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestRelativeRoles(TransactionCase):
 
     @classmethod
@@ -85,9 +86,19 @@ class TestRelativeRoles(TransactionCase):
                              "Un salto por la actividad ligada.")
 
     def test_03_solicitante_y_su_jefe(self):
-        request = self.env['approval.request'].new({
+        # Odoo 19 deja en new() el valor por omisión de quien pide (el usuario
+        # de la sesión): la solicitud se arma con la sesión de quien pide.
+        request = self.env['approval.request'].with_user(self.u_asker).new({
             'name': 'Pide QR', 'request_owner_id': self.u_asker.id})
         role = self._relative('solicitante')
+        # Paso por paso, para saber dónde se pierde quien pide si falla.
+        company = self.env['sgi.config']._sgi_company()
+        self.assertEqual(request.request_owner_id, self.u_asker, "new() conserva quien pide")
+        self.assertEqual(request.sudo().request_owner_id, self.u_asker, "sudo() conserva quien pide")
+        self.assertEqual(role._sgi_company_employee(self.u_asker), self.asker,
+                         "Empleado de la empresa del SGI (%s): el de la prueba es de %s, usuario compartido %s"
+                         % (company.name, self.asker.company_id.name, self.u_asker.share))
+        self.assertEqual(role._sgi_record_people(request, SGI_REQUESTER_FIELDS)[0], self.asker)
         self.assertEqual(role._sgi_resolve_employees(request)[0], self.asker)
         role = self._relative('jefe_del_solicitante')
         self.assertEqual(role._sgi_resolve_employees(request)[0], self.owner,
@@ -99,13 +110,15 @@ class TestRelativeRoles(TransactionCase):
     def test_04_quien_detecta_y_area_responsable(self):
         area = self.env['sgi.area'].create({'code': 'ZQR', 'name': 'Área QR',
                                             'department_id': self.department.id})
-        incident = self.env['sgi.incident'].new({
+        # Registro guardado: con new() el responsable del área salía vacío en la base nueva de Odoo.sh.
+        incident = self.env['sgi.incident'].create({
             'name': 'Detectado QR', 'reporter_id': self.u_asker.id, 'sgi_area_id': area.id})
+        self.assertEqual(area.department_id.manager_id, self.owner2, "El departamento conserva su responsable")
         role = self._relative('quien_detecta')
         self.assertEqual(role._sgi_resolve_employees(incident)[0], self.asker)
         role = self._relative('area_responsable')
-        self.assertEqual(role._sgi_resolve_employees(incident)[0], self.owner2,
-                         "El responsable del departamento del área.")
+        employees, note = role._sgi_resolve_employees(incident)
+        self.assertEqual(employees, self.owner2, "El responsable del departamento del área (%s)." % note)
         employees, note = role._sgi_resolve_employees(self.env['sgi.incident'].new({'name': 'x'}))
         self.assertFalse(employees)
         self.assertIn("área", note)
@@ -145,7 +158,7 @@ class TestRelativeRoles(TransactionCase):
                 'substitute_job_id': job_sub.id, 'condition': 'si aplica'})
 
     def test_06_aprueba_solicitante_nunca_es_quien_pide(self):
-        request = self.env['approval.request'].new({
+        request = self.env['approval.request'].with_user(self.u_asker).new({
             'name': 'Mi propia solicitud', 'request_owner_id': self.u_asker.id})
         role = self._relative('solicitante')
         employees, note = role._sgi_target_employees(request)

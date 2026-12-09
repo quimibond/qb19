@@ -14,7 +14,7 @@ from odoo.exceptions import UserError
 from .common_users import assert_locked, sgi_test_user
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestOlaBIncident(TransactionCase):
 
     @classmethod
@@ -65,7 +65,7 @@ class TestOlaBIncident(TransactionCase):
         self.assertEqual(inc.sgi_alert_id, first, "No se duplica la NC del incidente.")
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestOlaBLessonLock(TransactionCase):
 
     @classmethod
@@ -118,7 +118,7 @@ class TestOlaBLessonLock(TransactionCase):
                          "Una NC menor no requiere la atestación de lección.")
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestOlaBCascade(TransactionCase):
 
     def test_01_new_objective_inherits_vigente_policy(self):

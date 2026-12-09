@@ -7,7 +7,7 @@ from odoo.exceptions import UserError
 from .common_documents import sgi_hide_real_documents
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestMyWork(TransactionCase):
     """El ciclo del empleado en «Mi trabajo»: ver qué me toca, entender de
     dónde viene, hacerlo y marcarlo terminado."""

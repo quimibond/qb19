@@ -7,7 +7,7 @@ from odoo.exceptions import UserError, ValidationError
 from .common_users import assert_locked, sgi_set_mast, sgi_test_user
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestEmergency(TransactionCase):
 
     @classmethod
@@ -85,7 +85,7 @@ class TestEmergency(TransactionCase):
         self.assertEqual(len(acts), 1, "El cron no debe duplicar la actividad.")
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestMsa(TransactionCase):
 
     @classmethod
@@ -121,7 +121,7 @@ class TestMsa(TransactionCase):
         self.assertEqual(acts.user_id, self.mast)
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestSupplierApproval(TransactionCase):
 
     def test_01_blocked_supplier_cannot_confirm_po(self):
@@ -152,7 +152,7 @@ class TestSupplierApproval(TransactionCase):
         self.assertIn(po2.state, ('purchase', 'done'))
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestSatisfactionKpi(TransactionCase):
 
     def test_01_no_responses_returns_none(self):
@@ -172,7 +172,7 @@ class TestSatisfactionKpi(TransactionCase):
             self.assertEqual(ind.calc_mode, 'satisfaccion_cliente')
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestDocAltaLink(TransactionCase):
 
     def test_01_create_document_links_request(self):

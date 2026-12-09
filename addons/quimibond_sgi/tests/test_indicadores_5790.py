@@ -14,7 +14,7 @@ from odoo.tests import TransactionCase, tagged
 from ..models.sgi_indicator_detail import SNAPSHOT_NOTE
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestIndicadores5790(TransactionCase):
 
     @classmethod
