@@ -14,7 +14,7 @@ Secciones posibles dentro de una entrada: Agregado, Cambiado, Corregido,
 Retirado, Seguridad, Migración, Datos de producción.
 
 
-## 19.0.57.206.0 — 2026-12-09
+## 19.0.57.207.0 — 2026-12-09
 
 Revisión del SGI por persona (Jose, 9-dic): la firma electrónica es donde la gente deja la evidencia que el SGI buscaba en módulos que no se usan.
 
@@ -29,7 +29,36 @@ Revisión del SGI por persona (Jose, 9-dic): la firma electrónica es donde la g
 
 ### Migración
 
-- `migrations/19.0.57.206.0/post-migrate.py` corre `_sgi_conectar()` otra vez y luego `_sgi_auto_close()`. Idempotente.
+- `migrations/19.0.57.207.0/post-migrate.py` corre `_sgi_conectar()` otra vez y luego `_sgi_auto_close()`. Idempotente.
+
+## 19.0.57.206.0 — 2026-12-09
+
+Piloto con TQ-1 (Jose, 9-dic: «si» al plan): el PPAP automático de la WJ042Q22JNN160 se comparó contra el PPAP
+real que Calidad mandó a TQ-1 (nivel 3, «Revalidación PPAP | Quimibond», 25-nov-2026).
+
+### Agregado
+- PSW con el formato de Calidad **F-P-C14-06** (AIAG 4a ed. con encabezado de Quimibond, en inglés): casillas de
+  motivo, nivel y resultados, código de proveedor, contacto de compras, aplicación, número de dibujo, proceso y
+  tasa de producción de la declaración. Clave, fecha, área y revisión del formato en parámetros
+  `quimibond_sgi.ppap_psw_clave/fecha/area/rev`.
+- Cliente: «Código de proveedor en el cliente» (pasa al PSW) y «Qué pide en el PPAP además del AIAG».
+- Elemento: **Anexos** (p. ej. en el 17 la hoja de empaque F-P-C14-02, la MSDS y el certificado ISO); los PDF
+  se agregan al paquete. El 17 queda listo con anexos y su nota recuerda lo que pide el cliente.
+- «Proceso confidencial» (activo por omisión), como lo hace hoy Calidad: el paquete no manda completos el
+  diagrama de flujo, el AMEF de proceso ni el plan de control; trae su resumen y la nota de confidencialidad.
+- Revalidación: si el desarrollo no da resultados, los elementos 9, 10 y 11 salen de las **mediciones de
+  producción** (puntos de control con medida, últimos 6 meses): media, mín., máx., fuera de tolerancia y Cpk
+  (≥ 25 mediciones, mínimo 1.33). Palabras que hacen dimensional una característica en
+  `quimibond_sgi.ppap_palabras_dimensionales`.
+
+### Cambiado
+- AMEF de diseño y de proceso de familia: si el producto no tiene uno propio, se toma el ligado a su plan de
+  control (antes solo el de proceso).
+- Ruta (elemento 5, AMEF y paquete): las preparaciones (categorías `quimibond_sgi.ruta_categorias_preparacion`,
+  por omisión «Cocina» y «Aux. acabado») no cuentan como listas sin operaciones; el paquete imprime la ruta
+  completa, crudo incluido.
+- Elementos 2 y 3 en una revalidación: dicen qué hacer (N/A si no hubo cambios) en vez de quedar sin nota.
+
 
 ## 19.0.57.205.1 — 2026-12-09
 

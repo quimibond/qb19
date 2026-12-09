@@ -91,6 +91,10 @@ class SgiFmeaAuto(models.Model):
         diagrama de flujo del PPAP (elemento 5), para que los dos vean la misma ruta."""
         Bom = self.env['mrp.bom']
         out, seen, sin_ops = [], set(), Bom
+        # 57.206.0: las preparaciones (fórmulas de cocina, auxiliares de acabado) no son pasos de la ruta de
+        # la tela: no cuentan como «sin operaciones». Categorías en un parámetro, por nombre completo.
+        skip = [c.strip().lower() for c in self.env['ir.config_parameter'].sudo().get_param(
+            'quimibond_sgi.ruta_categorias_preparacion', 'Cocina,Aux. acabado').split(',') if c.strip()]
 
         def walk(product, depth):
             nonlocal sin_ops
@@ -104,7 +108,7 @@ class SgiFmeaAuto(models.Model):
                 walk(line.product_id, depth + 1)
             if bom.operation_ids:
                 out.extend((product, op) for op in bom.operation_ids.sorted(lambda o: (o.sequence, o.id)))
-            else:
+            elif not any(c in (product.categ_id.complete_name or '').lower() for c in skip):
                 sin_ops |= bom
 
         walk(product, 0)
