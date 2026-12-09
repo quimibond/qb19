@@ -30,6 +30,14 @@ protección para que la siguiente se vea el mismo día. (57.204.0 es el conector
   valida antes de usarla (`sgi.activity.input._sgi_match_ok`): si no lleva de la salida a la entrada, esa
   entrada no se mide y la actividad no truena. Lo mismo con una «fecha de vencimiento» que ya no existe.
 
+- **Órdenes de compra que no abrían** (27 veces): si la orden tenía una solicitud de firma que la persona
+  no puede leer, Odoo rechazaba el campo «Solicitudes de firma». La lista ahora lleva solo las que puede
+  leer; el conteo y «Firmado» cuentan todas.
+- **Procesos que no abrían** (10 veces): «Módulos de Odoo conectados» exigía permiso de lectura sobre el
+  catálogo de modelos; quien no lo tiene ve la lista vacía.
+- **Requisición con renglones sin producto** (10 veces): «Crear órdenes de compra» tronaba dentro de Odoo;
+  ahora dice qué renglón corregir.
+
 ### Agregado
 
 - **Fallas de procesos automáticos** (`sgi.cron.failure`, SGI → Configuración → Fallas de procesos

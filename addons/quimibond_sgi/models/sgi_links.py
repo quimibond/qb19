@@ -168,6 +168,14 @@ class ApprovalRequestLink(models.Model):
     def action_create_purchase_orders(self):
         """approvals_purchase crea las órdenes desde las líneas; aquí se les
         deja escrita la requisición de la que salieron."""
+        # 57.205.0: un renglón sin producto tronaba dentro de Odoo («Expected singleton:
+        # product.product()», 10 veces en el log de producción) sin decirle a la persona qué faltaba.
+        if 'product_line_ids' in self._fields:
+            for request in self:
+                if request.product_line_ids.filtered(lambda line: not line.product_id):
+                    raise UserError("La requisición %s tiene renglones sin producto. Elija el producto en "
+                                    "cada renglón (o quite el renglón) antes de crear las órdenes de "
+                                    "compra." % request.display_name)
         res = super().action_create_purchase_orders()
         self._sgi_link_purchase_orders()
         return res
