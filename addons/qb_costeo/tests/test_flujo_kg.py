@@ -424,6 +424,22 @@ class TestFlujoKg(CosteoCase):
         self.assertEqual(fk.rendimiento_fuente, 'semielaborado')
         self.assertAlmostEqual(fk.costo_vendible, fk.costo_produccion, 4)
 
+    def test_tela_en_kg_hereda_la_merma_de_su_tela(self):
+        """1.24.0: la tela en kg también se vende en kg. Si su tela en metros
+        tiene rendimiento medido o capturado, su costo vendible lo paga; la
+        capa de la existencia en kg sigue sin merma (tela por clasificar)."""
+        R = self.env['qb.producto.rendimiento']
+        R.create({'product_id': self.tela.id, 'company_id': self.company.id,
+                  'rendimiento_manual': 0.9, 'manual_motivo': 'prueba'})
+        self.periodo.action_calcular()
+        self.periodo.action_calcular_costos()
+        fk = self.periodo.costo_ids.filtered(lambda r: r.product_id == self.proceso)
+        self.assertEqual(fk.rendimiento_fuente, 'heredado')
+        self.assertAlmostEqual(fk.rendimiento, 0.9, 4)
+        self.assertAlmostEqual(fk.costo_vendible, fk.costo_produccion / 0.9, 4)
+        fila = R.search([('product_id', '=', self.proceso.id)])
+        self.assertEqual(fila.heredado_de_id, self.tela)
+
     def test_banda_por_bano_en_tintoreria(self):
         """Tintorería: banda en horas por orden (baño) para los kg; una orden
         con el cronómetro abierto se descarta y se ve como fuera de rango."""

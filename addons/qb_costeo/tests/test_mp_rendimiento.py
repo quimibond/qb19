@@ -159,6 +159,119 @@ class TestRendimiento(TransactionCase):
         self.assertEqual(fuente, 'planta')
         self.assertAlmostEqual(rend, 9050 / 10100, 4)
 
+    def _sale_de_fe(self, product, qty, dest, mo=None):
+        move = self.env['stock.move'].create({
+            'product_id': product.id, 'product_uom_qty': qty,
+            'product_uom': product.uom_id.id, 'location_id': self.fe.id,
+            'location_dest_id': dest.id})
+        move._action_confirm()
+        move.quantity = qty
+        move.picked = True
+        move._action_done()
+        move.move_line_ids.write({'date': datetime(2026, 9, 20)})
+        return move
+
+    def test_fe_recuperada_cuenta_como_vendible(self):
+        """1.24.0: la FE que sale vendida a un cliente cuenta como vendible,
+        por tela; la que se queda o va a otra ubicación sigue siendo merma.
+        Una tela sin historia propia usa la recuperación de planta. Sin
+        ubicación de FE configurada, todo queda como antes."""
+        clientes = self.env.ref('stock.stock_location_customers')
+        self._mov(self.grande, 9000, self.pq)
+        self._mov(self.grande, 1000, self.fe)
+        self._mov(self.chico, 50, self.pq)
+        self._mov(self.chico, 50, self.fe)
+        self._sale_de_fe(self.grande, 420, clientes)
+        self._sale_de_fe(self.grande, 100, self.pq)       # traspaso: no cuenta
+        hasta = date(2026, 10, 1)
+        self.assertEqual(self.R.medir_base(hasta)[self.grande.id], (9000.0, 0.0, 10000.0))
+        filas = self.R.recalcular(hasta=hasta)
+        g = filas.filtered(lambda r: r.product_id == self.grande)
+        self.assertAlmostEqual(g.rendimiento, 0.9, 4)
+        self.assertEqual(g.fe_fuente, 'ninguna')
+        self.env['qb.parametro']._rec('calidad_locs_fe').value_text = str(self.fe.id)
+        self.assertEqual(self.R.medir_base(hasta)[self.grande.id], (9000.0, 1000.0, 10000.0))
+        self.assertEqual(self.R.medir_fe_recuperada(hasta), {self.grande.id: 420.0})
+        filas = self.R.recalcular(hasta=hasta)
+        g = filas.filtered(lambda r: r.product_id == self.grande)
+        c = filas.filtered(lambda r: r.product_id == self.chico)
+        self.assertEqual(g.fe_fuente, 'producto')
+        self.assertAlmostEqual(g.fe_recuperacion, 0.42, 4)
+        self.assertAlmostEqual(g.rendimiento_primera, 0.9, 4)
+        self.assertAlmostEqual(g.rendimiento, 0.942, 4)
+        self.assertAlmostEqual(g.unidades_vendibles, 9000, 2)
+        # Planta: 420 recuperados de 1,050 de FE = 0.40.
+        self.assertEqual(c.fe_fuente, 'planta')
+        self.assertAlmostEqual(c.fe_recuperacion, 0.4, 4)
+        planta = (9000 + 420 + 50 + 0.4 * 50) / 10100
+        self.assertAlmostEqual(c.rendimiento, planta, 4)
+        # Más salidas que FE clasificada en la ventana: tope de 1.
+        self._sale_de_fe(self.grande, 900, clientes)
+        g = self.R.recalcular(hasta=hasta).filtered(lambda r: r.product_id == self.grande)
+        self.assertAlmostEqual(g.fe_recuperacion, 1.0, 4)
+        self.assertAlmostEqual(g.rendimiento, 1.0, 4)
+
+    def test_rendimiento_heredado_de_su_tela(self):
+        """1.24.0: un artículo que solo se fabrica reetiquetando otro y la
+        tela en kg usan el rendimiento de su tela; lo capturado en el artículo
+        manda, y un artículo que clasifica más que su tela conserva el suyo."""
+        kg = self.env.ref('uom.product_uom_kgm')
+        m = self.env.ref('uom.product_uom_meter')
+        tipo = self.env['stock.picking.type'].search(
+            [('code', '=', 'mrp_operation')], limit=1)
+        self.env['qb.parametro']._rec('tipos_reetiquetado').value_text = str(tipo.id)
+
+        def prod(code, uom):
+            return self.env['product.product'].create({
+                'name': code, 'default_code': code, 'type': 'consu',
+                'is_storable': True, 'uom_id': uom.id})
+        cliente = prod('X140NT165', m)
+        en_kg = prod('IWJ053Q22JNT160', kg)
+        self.env['mrp.bom'].create({
+            'product_tmpl_id': cliente.product_tmpl_id.id, 'product_qty': 1,
+            'product_uom_id': m.id, 'picking_type_id': tipo.id,
+            'bom_line_ids': [(0, 0, {'product_id': self.grande.id, 'product_qty': 1,
+                                     'product_uom_id': m.id})]})
+        self.env['mrp.bom'].create({
+            'product_tmpl_id': en_kg.product_tmpl_id.id, 'product_qty': 1,
+            'product_uom_id': kg.id,
+            'bom_line_ids': [(0, 0, {'product_id': prod('CRUDO', kg).id,
+                                     'product_qty': 1.1, 'product_uom_id': kg.id})]})
+        self.assertEqual(self.R._tela_origen(cliente), self.grande)
+        self.assertEqual(self.R._tela_origen(en_kg), self.grande)
+        self.assertFalse(self.R._tela_origen(self.grande))
+        self._mov(self.grande, 9000, self.pq)
+        self._mov(self.grande, 1000, self.fe)
+        self._mov(cliente, 2000, self.pq)       # una liberación suelta: 1.00 propio
+        hasta = date(2026, 10, 1)
+        filas = self.R.recalcular(hasta=hasta)
+        x = filas.filtered(lambda r: r.product_id == cliente)
+        k = filas.filtered(lambda r: r.product_id == en_kg)
+        for fila in (x, k):
+            self.assertEqual(fila.fuente, 'heredado')
+            self.assertEqual(fila.heredado_de_id, self.grande)
+            self.assertAlmostEqual(fila.rendimiento, 0.9, 4)
+        self.assertAlmostEqual(x.rendimiento_calculado, 1.0, 4)
+        # Solo esos productos: la tela se calcula antes.
+        (x | k).unlink()
+        filas = self.R.recalcular(products=cliente | en_kg, hasta=hasta)
+        self.assertEqual(set(filas.filtered(
+            lambda r: r.product_id in cliente | en_kg).mapped('fuente')), {'heredado'})
+        # Lo capturado en el artículo manda.
+        x = filas.filtered(lambda r: r.product_id == cliente)
+        x.write({'rendimiento_manual': 0.95, 'manual_motivo': 'prueba'})
+        self.R.recalcular(hasta=hasta)
+        self.assertEqual(x.fuente, 'manual')
+        self.assertAlmostEqual(x.rendimiento, 0.95, 4)
+        self.assertFalse(x.heredado_de_id)
+        x.write({'rendimiento_manual': 0})
+        # El artículo clasifica más que su tela: su historia es la buena.
+        self._mov(cliente, 20000, self.pq)
+        self._mov(cliente, 2000, self.fe)
+        self.R.recalcular(hasta=hasta)
+        self.assertEqual(x.fuente, 'producto')
+        self.assertAlmostEqual(x.rendimiento, 22000 / 24000, 4)
+
     def _mov_lote(self, product, lote, qty, dest, fecha):
         lot = self.env['stock.lot'].search(
             [('name', '=', lote), ('product_id', '=', product.id)]) or \

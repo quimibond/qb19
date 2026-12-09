@@ -269,11 +269,12 @@ class QbCostoProducto(models.Model):
                 rango = max(rango, {'alta': 1, 'media': 2, 'baja': 3,
                                     'ninguna': 4}.get(h.calidad, 4))
             rr = rend_rows.get(p.id)
-            if es_proceso_kg(p):
+            if es_proceso_kg(p) and not (rr and rr.fuente in ('heredado', 'manual')):
                 # 1.7.0: la tela en proceso en kg es semielaborado. Su merma
-                # de proceso ya está en el factor del crudo de la lista A y la
-                # de clasificación la paga la tela en metros: aquí no se
-                # descuenta nada.
+                # de proceso ya está en el factor del crudo de la lista A.
+                # 1.24.0: la de clasificación es la de su tela en metros
+                # (fuente «heredado»): la tela en kg también se vende en kg,
+                # convertida de metros de primera. Sin tela medida, 1.
                 rend, rend_fuente = 1.0, 'semielaborado'
             elif rr and rr.fuente != 'ninguna':
                 rend, rend_fuente = rr.rendimiento or 1.0, rr.fuente
