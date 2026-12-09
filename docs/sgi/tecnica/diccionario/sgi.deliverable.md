@@ -8,7 +8,7 @@ Entregable: lo que una actividad produce y otra recibe. Si apunta a un modelo de
 
 Orden: `name`.
 
-Archivos: `addons/quimibond_sgi/models/sgi_deliverable.py`, `addons/quimibond_sgi/models/sgi_activity_spec.py`, `addons/quimibond_sgi/models/sgi_deliverable_models.py`, `addons/quimibond_sgi/models/sgi_measure_history.py`, `addons/quimibond_sgi/models/sgi_sign_record.py`.
+Archivos: `addons/quimibond_sgi/models/sgi_deliverable.py`, `addons/quimibond_sgi/models/sgi_activity_spec.py`, `addons/quimibond_sgi/models/sgi_conectores.py`, `addons/quimibond_sgi/models/sgi_deliverable_models.py`, `addons/quimibond_sgi/models/sgi_measure_history.py`, `addons/quimibond_sgi/models/sgi_sign_record.py`.
 
 ## Campos (25)
 
@@ -40,11 +40,12 @@ Archivos: `addons/quimibond_sgi/models/sgi_deliverable.py`, `addons/quimibond_sg
 | `require_signed` | Boolean | Exige firmado | Cuenta como completo solo si el registro tiene una solicitud de Sign firmada ligada a él (REG-1). |  |  |  |  | `addons/quimibond_sgi/models/sgi_sign_record.py:174` |
 | `survey_id` | Many2one | Encuesta | El entregable es una respuesta terminada de esta encuesta (REG-2). |  | `survey.survey` |  |  | `addons/quimibond_sgi/models/sgi_sign_record.py:177` |
 
-## Métodos públicos (4)
+## Métodos públicos (5)
 
 | Método | Qué hace (docstring) |
 |---|---|
 | `action_view_links` | — |
 | `create` | — |
+| `cron_sgi_conectar` | Cron diario: conecta las que ya tienen registros. |
 | `unlink` | — |
 | `write` | — |
