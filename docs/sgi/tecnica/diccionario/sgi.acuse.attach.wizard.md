@@ -12,10 +12,10 @@ Archivos: `addons/quimibond_sgi/models/sgi_links.py`.
 
 | Campo | Tipo | Etiqueta | Ayuda | Req. | Relación | Cálculo | Grupos | Dónde |
 |---|---|---|---|---|---|---|---|---|
-| `file` | Binary | Acuse firmado |  | sí |  |  |  | `addons/quimibond_sgi/models/sgi_links.py:400` |
-| `file_name` | Char | Nombre del archivo |  |  |  |  |  | `addons/quimibond_sgi/models/sgi_links.py:401` |
-| `note` | Char | Nota |  |  |  |  |  | `addons/quimibond_sgi/models/sgi_links.py:402` |
-| `picking_id` | Many2one |  | Entrega a la que se adjunta el acuse firmado. | sí | `stock.picking` |  |  | `addons/quimibond_sgi/models/sgi_links.py:398` |
+| `file` | Binary | Acuse firmado |  | sí |  |  |  | `addons/quimibond_sgi/models/sgi_links.py:401` |
+| `file_name` | Char | Nombre del archivo |  |  |  |  |  | `addons/quimibond_sgi/models/sgi_links.py:402` |
+| `note` | Char | Nota |  |  |  |  |  | `addons/quimibond_sgi/models/sgi_links.py:403` |
+| `picking_id` | Many2one |  | Entrega a la que se adjunta el acuse firmado. | sí | `stock.picking` |  |  | `addons/quimibond_sgi/models/sgi_links.py:399` |
 
 ## Métodos públicos (1)
 
