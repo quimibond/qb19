@@ -3,6 +3,18 @@
 Una sección por versión del manifest, la más nueva arriba. El PR que sube
 `version` en `__manifest__.py` agrega aquí su entrada.
 
+## 19.0.1.23.1 — 2026-12-09
+
+**Corrección** (prueba en main del 9-dic-2026 con Acabado «Por horas estándar
+de lo producido»)
+- Un centro por horas estándar con un centro dependiente («Tarifa fija de»,
+  las Abridoras con la de Acabado) repartía su gasto fijo solo entre sus
+  horas y además cobraba esa tarifa a las horas del dependiente: en noviembre
+  Acabado absorbía 1.99 M de un gasto de 0.92 M y todas las telas subían. La
+  capacidad normal del centro suma ahora las horas del dependiente (lo
+  trabajado, en la proporción normal/real del centro), como ya hacía con
+  capacidad por calendario.
+
 ## 19.0.1.23.0 — 2026-12-09
 
 **Nuevo** (Jose, 2026-12-09: «¿No crees que le estamos cargando demasiado a
