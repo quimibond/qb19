@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Quimibond - Taras y Bitácora de Rollos (Tela Acabada)',
-    'version': '19.0.3.34.1',
+    'version': '19.0.3.34.2',
     'category': 'Manufacturing',
     'summary': 'Tabla de taras por producto y operación, bitácora de rollos y pesaje en Rama de la MO en kg',
     'description': """
@@ -68,6 +68,8 @@ Diseño técnico v5.4, §8, §9, §12.1 y §13.
   ETIQUETAR TRAMOS sustituye a QUITAR y JUNTAR TRAMOS; el desperdicio de tramos va al lote mensual de Rama.
 * 3.34.1: el cliente de la orden se elige de Contactos (sin selección automática) y con él se busca el renglón del
   artículo en las tablas de metraje; el catálogo se liga a Contactos (botón «Ligar a Contactos»).
+* 3.34.2: los tramos (FE, Segunda y Desperdicio) llevan su propio consecutivo T001, T002 y no gastan número de rollo final;
+  el desperdicio de un tramo es otra partida (su propio lote y etiqueta), aparte del desperdicio de Rama.
 * 3.30.0: los rollos clasificados entran todos a Toluca/Stock/Liberación (sin transferencias 10 → 14/15/16/17); el lote de cada
   rollo guarda su clasificación y las siglas de sus defectos. Interruptor en Ajustes para volver al flujo anterior.
 """,

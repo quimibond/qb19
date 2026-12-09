@@ -80,13 +80,9 @@ class RolloTramosEtiquetarWizard(models.TransientModel):
     def _compute_lote(self):
         Final = self.env['mrp.rollo.final']
         for wiz in self:
-            orden_kg = wiz.production_id
-            orden_m = orden_kg._insp_orden_metros() if orden_kg else self.env['mrp.production']
-            if wiz.clasificacion == 'DESP' and orden_kg:  # no toma número del consecutivo de rollos
-                wiz.lote_name = Final._nombre_desperdicio_tramos(orden_kg)
-                continue
-            wiz.lote_name = Final._nombre_lote(orden_m, Final._siguiente_secuencia(orden_m, orden_kg), orden_kg) \
-                if orden_kg else False
+            # 3.34.2: todos los tramos llevan su propio consecutivo «<baño>-T001», no el de rollos finales.
+            wiz.lote_name = Final._nombre_tramo(wiz.production_id, Final._siguiente_tramo(wiz.production_id)) \
+                if wiz.production_id else False
 
     def _rendimiento_acabado(self):
         self.ensure_one()
@@ -151,10 +147,10 @@ class RolloTramosEtiquetarWizard(models.TransientModel):
         Final = self.env['mrp.rollo.final']
         orden_kg._asignar_numero_bano()
         es_desp = self.clasificacion == 'DESP'
-        # El Desperdicio no gasta un número del consecutivo de rollos finales (queda continuo): secuencia 0 y su propio
-        # código «<baño>-D001».
-        secuencia = 0 if es_desp else Final._siguiente_secuencia(orden_m, orden_kg)
-        nombre = Final._nombre_desperdicio_tramos(orden_kg) if es_desp else Final._nombre_lote(orden_m, secuencia, orden_kg)
+        # 3.34.2: el tramo (FE, Segunda o Desperdicio) no gasta un número del consecutivo de rollos finales: lleva el suyo,
+        # «<baño>-T001», «T002», …
+        secuencia = Final._siguiente_tramo(orden_kg)
+        nombre = Final._nombre_tramo(orden_kg, secuencia)
         ahora = fields.Datetime.now()
         operador = ' - '.join(filter(None, [self.empleado_numero, emp.name or False]))
         subproducto = {}

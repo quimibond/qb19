@@ -730,11 +730,15 @@ class MrpProduction(models.Model):
         # 3.18.0 (Dirección, 2026-11-10): el subproducto entra a la Ubic. 10 como el terminado y al cerrar la orden una
         # transferencia lo pasa a la 17 (`_traspasar_desperdicio_rama`); antes se forzaba su destino a la 17.
         total = kg + (self[campos['kg']] if tipo == 'orillas' else 0.0)
-        # 3.34.0: el desperdicio de ETIQUETAR TRAMOS ya registrado va en el mismo lote mensual de Rama y se suma.
+        # 3.34.2: el desperdicio de ETIQUETAR TRAMOS ya registrado va en sus propias líneas (un lote por rollo de tramos,
+        # ``<baño>-T001``); solo cuenta en la demanda del movimiento.
         extra = self.desperdicio_tramos_kg if tipo == 'tejido' else 0.0
         movimiento.with_context(do_not_unreserve=True).write({'product_uom_qty': total + extra})
         lineas = movimiento.move_line_ids
-        valores = {'quantity': kg + extra, 'lot_id': lote.id or False}
+        if tipo == 'tejido':
+            # Solo la línea del lote del mes es de Rama; las de los rollos de tramos (otro lote) no se tocan.
+            lineas = lineas.filtered(lambda ml: ml.lot_id == lote or not ml.lot_id)
+        valores = {'quantity': kg, 'lot_id': lote.id or False}
         if tipo == 'orillas':
             # Una línea por bolsa. Sin lote ni línea previa (orden anterior a 3.27.0) la línea vacía se aprovecha.
             vacia = lineas.filtered(lambda ml: not ml.quantity and not ml.lot_id)[:1]
@@ -770,13 +774,13 @@ class MrpProduction(models.Model):
         })
         return bolsa
 
-    def _tramos_registrar_desperdicio(self, kg, nombre_lote=None):
-        """Un rollo de Desperdicio de ETIQUETAR TRAMOS se registra como el desperdicio que se pesa con el botón de Rama: sus
-        kg entran al movimiento del subproducto DESPERDICIO TEJIDO de la orden en kg.
+    def _tramos_registrar_desperdicio(self, kg, nombre_lote):
+        """Un rollo de Desperdicio de ETIQUETAR TRAMOS se registra como desperdicio de Tejido: sus kg entran al movimiento del
+        subproducto DESPERDICIO TEJIDO de la orden en kg.
 
-        3.34.0 (pruebas en piso, 2026-12-08): va al mismo lote mensual del desperdicio de Rama (``<baño>-<mm-aaaa>``) y se suma
-        a su línea; sale una sola partida en el traslado DESPERDICIOS ACABADO. (3.33.0 le daba un lote por tramo,
-        ``<baño>-D001``; ``nombre_lote`` queda por compatibilidad.) Devuelve ``(producto, lote)``."""
+        3.34.2 (pruebas en piso, 2026-12-09): cada rollo de tramos es su propio lote (``<baño>-T001``, el de su etiqueta) y su
+        propia línea; no se suma al lote del mes de Rama. Así Almacén lee la etiqueta de cada desperdicio en el traslado
+        DESPERDICIOS ACABADO (la partida de Rama y la de cada tramo, por separado). Devuelve ``(producto, lote)``."""
         self.ensure_one()
         terminado = self.move_finished_ids.filtered(
             lambda m: m.product_id == self.product_id and m.state not in ('done', 'cancel'))[:1]
@@ -787,18 +791,14 @@ class MrpProduction(models.Model):
         if producto.tracking == 'serial':
             raise UserError(_('El subproducto %s no puede tener seguimiento por número de serie.',
                               producto.display_name))
-        lote = self._lote_desperdicio(producto) if producto.tracking == 'lot' else self.env['stock.lot']
+        lote = self._insp_lote(producto, nombre_lote, self.company_id) if producto.tracking == 'lot' \
+            else self.env['stock.lot']
         movimiento.with_context(do_not_unreserve=True).write({
             'product_uom_qty': producto.uom_id.round(movimiento.product_uom_qty + kg)})
-        linea = movimiento.move_line_ids.filtered(lambda ml: ml.lot_id == lote)[:1] \
-            or movimiento.move_line_ids.filtered(lambda ml: not ml.quantity and not ml.lot_id)[:1]
-        if linea:
-            linea.write({'quantity': linea.quantity + kg, 'lot_id': lote.id or False})
-        else:
-            self.env['stock.move.line'].create({
-                'move_id': movimiento.id, 'product_id': producto.id, 'lot_id': lote.id or False, 'quantity': kg,
-                'location_id': movimiento.location_id.id, 'location_dest_id': movimiento.location_dest_id.id,
-                'production_id': self.id})
+        self.env['stock.move.line'].create({
+            'move_id': movimiento.id, 'product_id': producto.id, 'lot_id': lote.id or False, 'quantity': kg,
+            'location_id': movimiento.location_id.id, 'location_dest_id': movimiento.location_dest_id.id,
+            'production_id': self.id})
         movimiento.picked = True
         self.desperdicio_tramos_kg += kg
         return producto, lote
