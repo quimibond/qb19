@@ -6,6 +6,8 @@ la tara de Inspección, le pone metros, calidad y defectos, le asigna su lote (`
 imprime la etiqueta final. No mueve inventario: los rollos finales quedan «inspeccionados» y se registran en la orden
 en metros cuando el supervisor cierra la orden en kg con el botón nativo (D7, D9; ``mrp_production_inspeccion``).
 """
+import re
+
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError
 
@@ -148,6 +150,12 @@ class MrpRolloFinal(models.Model):
              'quede dentro de la tolerancia, para medir la diferencia entre básculas en reporte.')
     exceso_rama_pct = fields.Float('Exceso contra Rama (%)', digits=(12, 3), readonly=True, copy=False)
     exceso_rama_motivo = fields.Char('Motivo del exceso contra Rama', readonly=True, copy=False)
+    # 3.34.0: tablas de metraje y empalmes por cliente (P-I01-07 y P-I01-08).
+    metraje_id = fields.Many2one('mrp.rollo.metraje', 'Cliente (metraje)', readonly=True, copy=False,
+                                 help='Renglón de la tabla de metraje contra el que se validó el rollo.')
+    motivo_excepcion = fields.Char(
+        'Motivo de la excepción', readonly=True, copy=False,
+        help='3.34.0: el operador registró el rollo con metros o empalmes fuera de la tabla del cliente y explicó por qué.')
     reetiquetado = fields.Boolean(
         'Reetiquetado', compute='_compute_valores_registro', store=True,
         help='Empaque cambió la calidad que Inspección había puesto: hay que reimprimir la etiqueta final.')
@@ -198,9 +206,11 @@ class MrpRolloFinal(models.Model):
 
     @api.model
     def _ingreso_liberacion(self):
-        """3.30.0: ¿los rollos clasificados entran a Liberación? (interruptor de Ajustes; sí por defecto)."""
+        """3.30.0: ¿los rollos clasificados entran a Liberación? (interruptor de Ajustes). 3.33.0 (Dirección, 2026-12-03):
+        se retira Liberación, así que por defecto no; la tela entra a la Ubic. 10 y Almacén la pasa a su calidad con el
+        traslado ENTRADA PRODUCTO TERMINADO."""
         valor = self.env['ir.config_parameter'].sudo().get_param(PARAM_INGRESO_LIBERACION)
-        return (valor if valor is not None else '1').strip() not in ('0', 'False', 'false', '')
+        return (valor if valor not in (None, False) else '0').strip() not in ('0', 'False', 'false', '')
 
     @api.model
     def _ubicacion_liberacion(self):
@@ -274,7 +284,9 @@ class MrpRolloFinal(models.Model):
         aunque varios abastezcan una orden en metros. `orden_m` queda por compatibilidad."""
         # 3.3.5: sin huecos. Al anular un rollo de en medio su número queda libre y el siguiente lo toma; un rollo anulado
         # no tiene lote (solo se registra al cerrar el baño), así que el nombre no choca.
-        usados = set(self.search([('production_id', '=', orden_kg.id)]).mapped('secuencia')) if orden_kg else set()
+        # 3.34.2: los tramos (``<baño>-T001``) llevan su propio consecutivo y no gastan números de rollo final.
+        usados = set(self.search([('production_id', '=', orden_kg.id)]).filtered(
+            lambda r: not r._es_tramo_t()).mapped('secuencia')) if orden_kg else set()
         secuencia = 1
         while secuencia in usados:
             secuencia += 1
@@ -287,6 +299,31 @@ class MrpRolloFinal(models.Model):
         de Rama («J00002-0001»), que es del mismo producto."""
         return '%s-F%03d' % ((orden_kg.numero_bano if orden_kg else False) or _('(baño)'), secuencia)
 
+    def _es_tramo_t(self):
+        """Rollo de tramos con el código propio «<baño>-T001» (3.34.2)."""
+        self.ensure_one()
+        return bool(self.es_tramos and re.search(r'-T\d+$', self.name or ''))
+
+    @api.model
+    def _siguiente_tramo(self, orden_kg):
+        """3.34.2 (pruebas en piso, 2026-12-09): los rollos de tramos (FE, Segunda y Desperdicio) llevan su propio consecutivo
+        «T001», «T002», … por baño y no toman número del consecutivo de rollos finales (F001, …)."""
+        usados = set(self.search([('production_id', '=', orden_kg.id), ('es_tramos', '=', True)]).filtered(
+            lambda r: r._es_tramo_t()).mapped('secuencia')) if orden_kg else set()
+        numero = 1
+        while numero in usados:
+            numero += 1
+        return numero
+
+    @api.model
+    def _nombre_tramo(self, orden_kg, numero):
+        return '%s-T%03d' % ((orden_kg.numero_bano if orden_kg else False) or _('(baño)'), numero)
+
+    @api.model
+    def _nombre_desperdicio_tramos(self, orden_kg):
+        """Compatibilidad: el siguiente código de tramo («<baño>-T001»)."""
+        return self._nombre_tramo(orden_kg, self._siguiente_tramo(orden_kg))
+
     # ------------------------------------------------------------------ anular (3.3.0)
     def _revertir_rama(self):
         """Deja pendientes de inspección los rollos de Rama de estos rollos finales, quitando lo que la estación les
@@ -296,13 +333,19 @@ class MrpRolloFinal(models.Model):
                         'no_empalmes': 0, 'defecto_ids': [(5, 0, 0)], 'workcenter_insp_id': False,
                         'operador_insp': False, 'fecha_registro_insp': False})
 
+    def _es_desperdicio_tramos_abierto(self):
+        """3.31.4: un rollo de Desperdicio de JUNTAR TRAMOS se registra en el subproducto al crearse; mientras el baño no
+        cierre se puede anular y el subproducto lo revierte."""
+        self.ensure_one()
+        return self.es_tramos and self.clasificacion == 'DESP' and self.production_id.state not in ('done', 'cancel')
+
     def action_anular(self):
         """3.3.0: corrige una captura de Inspección antes de cerrar el baño. Borra el rollo final y deja pendientes sus
         rollos de Rama (con sus otros rollos registrados, si los hay) para volver a inspeccionarlos. Solo el responsable de
         Manufactura; un rollo ya registrado no se anula (ya está en inventario)."""
         if not self.env.user.has_group('mrp.group_mrp_manager'):
             raise UserError(_('Solo el responsable de Manufactura anula un rollo final.'))
-        registrados = self.filtered(lambda r: r.estado == 'registrado')
+        registrados = self.filtered(lambda r: r.estado == 'registrado' and not r._es_desperdicio_tramos_abierto())
         if registrados:
             raise UserError(_('El rollo final %s ya está registrado en inventario; no se anula.',
                               ', '.join(registrados.mapped('name'))))
@@ -321,8 +364,10 @@ class MrpRolloFinal(models.Model):
 
     def unlink(self):
         """3.3.0: un rollo final registrado no se borra; uno sin registrar deja pendientes sus rollos de Rama."""
-        if self.filtered(lambda r: r.estado == 'registrado'):
+        if self.filtered(lambda r: r.estado == 'registrado' and not r._es_desperdicio_tramos_abierto()):
             raise UserError(_('Un rollo final registrado en inventario no se borra.'))
+        for rollo in self.filtered(lambda r: r.estado == 'registrado'):
+            rollo.production_id._tramos_revertir_desperdicio(rollo)  # 3.31.4: el subproducto vuelve a su peso anterior
         self._revertir_rama()
         # 3.22.0: los tramos de un rollo de tramos anulado vuelven a quedar pendientes de juntar (con write, para que
         # se recalcule el contador de la orden; el ondelete del campo solo actúa en la base).
@@ -350,12 +395,24 @@ class MrpRolloFinal(models.Model):
             ancho = int(codigo_tela[11:14])
         return {'codigo': codigo, 'color': COLORES.get(codigo_tela[9:11].upper(), codigo_tela[9:11]), 'ancho': ancho}
 
+    def _zpl_etiqueta_subproducto(self, kg):
+        """3.31.3 (prueba del piloto, 2026-12-01): un rollo de Desperdicio (JUNTAR TRAMOS) es el subproducto DESPERDICIO
+        TEJIDO, no la tela: su etiqueta es la del desperdicio (producto, nombre, fecha, lote y kg, código de barras del
+        lote), como la del desperdicio de Rama. 3.31.4: el lote es el del mes de la orden (``<baño>-<mm-aaaa>``), el mismo
+        del desperdicio de Rama, con que el subproducto se registró al juntar los tramos."""
+        self.ensure_one()
+        return self.production_id._zpl_etiqueta_desperdicio(
+            self.product_id or self._producto_saldo('DESP'), self.lot_id or self, kg, self.fecha)
+
     def _zpl_etiqueta(self):
         """Etiqueta final con los datos del rollo final (3.25.0, 10 x 7.6 cm): PQ con peso neto y bruto; FE, Segunda y
         Desperdicio con kilos y libras (el código del producto lleva «..», «.» o «*»). Un solo código de barras:
         metros-peso neto-lote-rollo. Sin color, ancho ni segundo código con los defectos: la clasificación y las siglas de
-        los defectos quedan en el inventario del rollo. Acomodo en `mrp.rollo.bitacora._zpl_final_acomodo`."""
+        los defectos quedan en el inventario del rollo. Acomodo en `mrp.rollo.bitacora._zpl_final_acomodo`.
+        3.31.3: el Desperdicio lleva la etiqueta del subproducto DESPERDICIO TEJIDO."""
         self.ensure_one()
+        if (self.clasificacion_registro or self.clasificacion) == 'DESP':
+            return self._zpl_etiqueta_subproducto(self.kg_registro or self.kg_neto)
         datos = self._datos_etiqueta()
         # 3.12.0: la etiqueta final lleva lo definitivo: lo que Empaque confirmó o cambió; sin clasificar, lo de Inspección.
         clasificado = bool(self.clasificacion_final)
@@ -365,7 +422,7 @@ class MrpRolloFinal(models.Model):
         pnc = clasif != 'PQ'
         fecha = fields.Datetime.context_timestamp(self, self.fecha or fields.Datetime.now())
         of = self.name.rsplit('-', 1)[0]
-        rollo = '%03d' % self.secuencia
+        rollo = ('T%03d' if self._es_tramo_t() else '%03d') % self.secuencia  # 3.34.2: T001 no choca con el rollo 001
         etiqueta = {
             'codigo': '%s%s' % (datos['codigo'], SUFIJO_CODIGO.get(clasif, '')),
             'metros': '%.2f' % metros,
@@ -382,8 +439,11 @@ class MrpRolloFinal(models.Model):
 
     def _zpl_etiqueta_preliminar(self):
         """Etiqueta preliminar de Inspección (10 x 7.6 cm): artículo, orden de trabajo, fecha, revisadora, kg,
-        metros, la calidad en un recuadro y el código de barras del lote (que ya lleva el número de rollo)."""
+        metros, la calidad en un recuadro y el código de barras del lote (que ya lleva el número de rollo). 3.31.3: el
+        Desperdicio lleva la etiqueta del subproducto DESPERDICIO TEJIDO."""
         self.ensure_one()
+        if self.clasificacion == 'DESP':
+            return self._zpl_etiqueta_subproducto(self.kg_neto)
         fecha = fields.Datetime.context_timestamp(self, self.fecha or fields.Datetime.now())
         return self.env['mrp.rollo.bitacora']._zpl_preliminar_acomodo([
             'ARTICULO: %s' % self._datos_etiqueta()['codigo'],

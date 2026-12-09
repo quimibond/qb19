@@ -45,8 +45,15 @@ class StockPicking(models.Model):
     def _compute_show_barcode_scan(self):
         for rec in self:
             name = _normalize_text(rec.picking_type_id.name)
-            is_valid = any(kw in name for kw in ['REQUISICI', 'FORMACI', 'DESPERDICIO', 'EMBARCAR']) or 'DEVOLUCION PRODUCCION' in name
+            is_valid = any(kw in name for kw in ['REQUISICI', 'FORMACI', 'DESPERDICIO', 'EMBARCAR', 'ENTRADA PRODUCTO TERMINADO']) \
+                or 'DEVOLUCION PRODUCCION' in name
             rec.show_barcode_scan = is_valid and rec.state not in ['done', 'cancel']
+
+    def _barcode_scan_extension(self, barcode):
+        """ Gancho para que otros módulos atiendan el escaneo de sus propios tipos de operación (p. ej. los traslados de
+        rollos de acabado de ``quimibond_rollos_bitacora``). Devuelve la acción de cliente si el tipo es suyo; ``None`` si
+        no, y sigue la lógica de este módulo. """
+        return None
 
     @api.onchange('barcode_scan_batch')
     def _onchange_barcode_scan_batch(self):
@@ -55,6 +62,9 @@ class StockPicking(models.Model):
 
         barcode = self.barcode_scan_batch
         self.barcode_scan_batch = False
+        extension = self._barcode_scan_extension(barcode)
+        if extension is not None:
+            return extension
         op_name = _normalize_text(self.picking_type_id.name)
 
         # Variables de control para el flujo

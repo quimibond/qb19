@@ -46,7 +46,7 @@ class TestAccesoBotones(TransactionCase):
         patcher.start()
         self.addCleanup(patcher.stop)
         asistentes = ['rollo.pesaje.rama.wizard', 'rollo.desperdicio.rama.wizard', 'rollo.inspeccion.estacion.wizard',
-                      'rollo.inspeccion.wizard', 'rollo.tramos.juntar.wizard', 'rollo.empaque.clasificacion.wizard',
+                      'rollo.tramos.etiquetar.wizard', 'rollo.empaque.clasificacion.wizard',
                       'rollo.liberacion.lab.wizard']
         for modelo in asistentes:
             clave = self.env[modelo].clave_acceso

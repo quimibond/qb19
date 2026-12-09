@@ -27,6 +27,47 @@ Diseño técnico v5.4 (§3.2, §8, §9, §10, §12, §13, §16). Entregas: **Ram
 - En las órdenes con Rama se oculta el lote único de la orden (los lotes son los de cada rollo).
 - Ajustes de Manufactura: alertas de metros y tamaño de las etiquetas de Rama y preliminar.
 
+## Ajustes de la prueba en piso con operadores (3.34.0, 2026-12-08)
+
+- **El rollo de Rama es solo registro.** Ya no se lee su etiqueta en Inspección, no se corta ni se junta, y la bitácora ya no
+  lleva «pendiente/inspeccionado»: el rollo de Inspección (`mrp.rollo.final`, lote `<baño>-F001`) es el definitivo y se
+  registra directo contra la orden. El baño ya no se bloquea por rollos de Rama sin inspeccionar ni por tramos; solo exige
+  al menos un rollo registrado en Inspección. Los campos viejos (`estado_inspeccion`, `rollo_final_insp_ids`, `mrp.rollo.tramo`)
+  se quedan para ver lo registrado antes.
+- **Metraje y empalmes por cliente** (`mrp.rollo.metraje`, Manufactura → Configuración → «Metraje por cliente»; 103 renglones de
+  las tablas P-I01-07 y P-I01-08 cargados con `noupdate`). El cliente se pone en la orden (`cliente_metraje_id`, pestaña Rollos): se
+  llena solo si el artículo tiene un solo cliente; con varios, la estación lo pregunta y lo deja en la orden. El artículo se busca
+  por su código sin la «I» de kg. Los metros del rollo se validan contra el rango de la tabla (`500 ± 100`, `120 [-10/+0]`) y los
+  empalmes contra el máximo; fuera de la tabla avisa y pide «Sí, registrar fuera de la tabla» con motivo (queda en el rollo y en
+  el chatter). Renglones sin rango (`1000`, `1500` sin tolerancia) solo muestran la referencia; sin renglón no se valida.
+- **Merma del baño**: ya no se compara rollo contra rollo con Rama. Se compara el total de kg pesados en Rama contra el total
+  registrado en Inspección (rollos, tramos y desperdicio). La estación lo muestra y, al cerrar, si pasa del límite de Ajustes
+  (3 %) deja una nota en el chatter; nunca bloquea. El baño cierra al terminar INSPECCION.
+- **QUITAR TRAMO se retira** y **JUNTAR TRAMOS pasa a ETIQUETAR TRAMOS** (`rollo.tramos.etiquetar.wizard`, misma clave de acceso
+  `juntar_tramos`): el botón siempre está junto a INSPECCIONAR, pregunta si el tramo es de FE, Segunda o Desperdicio, y se usa las
+  veces que haga falta. Cada tramo de FE o Segunda toma el siguiente número de rollo final y sus metros los captura el operador
+  (alerta contra los teóricos de la ficha). El Desperdicio se etiqueta DESPERDICIO TEJIDO y sus kg se suman al mismo lote mensual
+  del desperdicio de Rama (`<baño>-<mm-aaaa>`), no a un lote por tramo (revierte esa parte de 3.33.0).
+
+## Tramos con su propio consecutivo y desperdicio aparte (3.34.2, 2026-12-09)
+
+- Los rollos de tramos (FE, Segunda y Desperdicio) se numeran **`<baño>-T001`, `T002`, …**, por baño, y **no gastan número de
+  rollo final**: los rollos de Inspección siguen `F001`, `F002`, … continuos. La etiqueta y su código de barras llevan `T001`.
+- El **Desperdicio de un tramo es otra partida**: su propio lote (`<baño>-T001`) y su propia etiqueta, aparte del desperdicio
+  de Tejido que pesa Rama (lote del mes). En el traslado DESPERDICIOS ACABADO Almacén lee una etiqueta por cada una. Revierte la
+  parte de 3.34.0 que los sumaba en el lote mensual (vuelve a lo de 3.33.0, con el código `T`).
+- Los tramos viejos con nombre `F…` o `D…` se respetan tal cual.
+
+## Cliente de la orden desde Contactos (3.34.1, 2026-12-08)
+
+- La orden en kg lleva el **Cliente** (`cliente_rollo_id`, contacto de Odoo, pestaña Rollos). Ya **no se asigna solo**: se
+  elige a mano, en la orden o en la estación de Inspección (que lo pide cuando el artículo tiene tabla de metraje, y lo deja en la
+  orden). Con el cliente y el artículo se busca el renglón de las tablas P-I01-07 y P-I01-08; si el cliente tiene varios renglones
+  del artículo se elige uno, y si no tiene ninguno no se valida (la estación lo dice).
+- El catálogo «Metraje por cliente» trae ahora **Contactos del cliente** (`partner_ids`, varios por renglón: hay renglones de
+  varias plantas). El botón **Ligar a Contactos** (y la migración 19.0.3.34.1) liga por nombre solo cuando el nombre da un único
+  contacto; el resto se liga a mano (filtro «Sin contacto de Odoo»). Un renglón sin contacto no se usa para validar.
+
 ## 3.24.2 (2026-11-25)
 
 - La casilla del exceso de peso se llama «Sí, registrar con el exceso»: tenía la misma etiqueta que la de «sin tramo» y Odoo.sh marcaba el aviso de etiquetas duplicadas.
@@ -689,3 +730,128 @@ formulario completo y el error salía hasta «REGISTRAR E IMPRIMIR ETIQUETA».
   y Revisión (`calidad_rama`, `calidad_revision`).
 - La validación al registrar se conserva (`_qb_operador_requerido`).
 - Prueba `test_acceso.test_03`.
+
+## 3.31.3 (etiqueta del Desperdicio como subproducto, 1-dic-2026)
+
+Prueba del piloto en JUNTAR TRAMOS: un tramo marcado como Desperdicio salía con el código de la tela. Es el subproducto
+DESPERDICIO TEJIDO (`producto_desperdicio`), así que:
+
+- Las etiquetas del rollo de Desperdicio (preliminar y final) son las del desperdicio: PRODUCTO (código), NOMBRE, FECHA, LOTE
+  (el del rollo, `<baño>-F###`), CANTIDAD en kg y el código de barras del lote. Sin metros ni código de la tela.
+- El rollo nace con `product_id` = DESPERDICIO TEJIDO (antes se llenaba solo al cerrar el baño). Al cerrar, entra a inventario
+  como siempre: subproducto en kg, lote del rollo, ubicación de Desperdicio (o Liberación con `ingreso_liberacion`).
+- Prueba `test_clasificacion.test_09`.
+
+## 3.31.4 (Desperdicio de JUNTAR TRAMOS = subproducto de Rama, 1-dic-2026)
+
+Prueba del piloto: el rollo de Desperdicio de JUNTAR TRAMOS debe registrarse igual que el desperdicio que se pesa con el
+botón de Rama.
+
+- Al confirmar, los kg entran al movimiento del subproducto DESPERDICIO TEJIDO de la **orden en kg** con el **lote del mes**
+  (`<baño>-<mm-aaaa>`, el mismo de Rama; si ya tiene línea se suman los kg) y el movimiento queda marcado. Al cerrar el baño pasa
+  a la 17 con la transferencia que Almacén valida (`_traspasar_desperdicio_rama`).
+- El rollo de Desperdicio nace **Registrado** (`product_id`, lote y ubicación 17): ya no pasa a la orden en metros ni a Empaque.
+  Su etiqueta (3.31.3) lleva ese lote y los kg.
+- Campo `desperdicio_tramos_kg` en la orden en kg: no entra en «Desperdicio de Rama» (esos kg ya están en el peso de los rollos).
+  Si Rama pesa su desperdicio después, suma lo de tramos en la misma línea.
+- Anular el rollo de tramos de Desperdicio (responsable de Manufactura, baño abierto) quita sus kg del subproducto y deja el
+  tramo pendiente.
+- Vista de JUNTAR TRAMOS: «Lleva tara (tubo o empaque)» ahora tiene etiqueta y está junto a la tara y el peso.
+- Pruebas: `test_83b` (ampliada) y `test_83e`.
+
+## 3.33.1 (la lectura de etiquetas guarda desde el formulario, 3-dic-2026)
+
+Prueba de punta a punta en la base local: al escanear una etiqueta en el traslado de entrada, el campo se limpiaba pero la línea
+no quedaba como leída. El cliente web lanza el onchange sobre una copia virtual del formulario y el cambio de `picked` solo se
+hacía en memoria. Ahora la lectura trabaja sobre el registro real del traslado (`_origin`), igual que la lectura de
+`mrp_caja_surtido`. Prueba 96 (falla sin el arreglo).
+
+## 3.33.0 (traslados abiertos de rollos para Almacén, 3-dic-2026)
+
+Dirección (2026-12-03): al cerrar las órdenes, la tela y el desperdicio salen en traslados que **quedan abiertos** y Almacén
+valida **leyendo cada etiqueta** (escaneo de `mrp_caja_surtido` 1.1.0, que ahora es dependencia).
+
+- **Orden en kg → un traslado «DESPERDICIOS ACABADO»** (`DESP-ACA`, Ubic. 10 → 17) con DESPERDICIO TEJIDO (lote del mes de
+  Rama y un lote por rollo de Juntar Tramos) y DESPERDICIO ORILLAS (una bolsa por lote). Reservado y sin validar.
+- **Orden en metros → un traslado «ENTRADA PRODUCTO TERMINADO»** (`ENT-PT`, Ubic. 10 → Stock) con todos los rollos y el destino
+  de cada línea según su clasificación al confirmar la producción: PQ → 14, FE → 15, Segunda → 16 (Desarrollo → 31). La
+  orden en metros ya no genera traslado de desperdicio.
+- El tramo de desperdicio de Juntar Tramos tiene lote propio (`<baño>-D001`) y no pasa a la orden en metros: sale en el
+  traslado de desperdicios de la orden en kg.
+- **Solo se leen rollos de la orden del traslado**: un rollo de otra orden se rechaza al leerlo y la validación se detiene
+  si hay líneas ajenas. Un rollo ya leído avisa «Etiqueta ya leída»; no se valida con etiquetas sin leer.
+- Si Almacén limpia las líneas (LIMPIAR) y lee desde cero, cada lectura agrega el rollo con su destino por clasificación.
+  Acepta el código de la etiqueta final (`metros-kg-baño-rollo`) y el nombre del lote.
+- Se retira Liberación (`ingreso_liberacion` en 0 por defecto y en la migración) y el pesaje de desperdicio de Empaque
+  (`desperdicio_empaque_kg` de órdenes viejas se conserva pero se ignora).
+- Los dos tipos de operación se crean solos por almacén (migración y al cerrar). Desarrollo (31) y saldos en kg siguen igual.
+- Pruebas 91 a 95; las que medían existencias al cerrar ahora hacen que Almacén valide.
+
+## 3.32.4 (consecutivo de rollos finales continuo, 1-dic-2026)
+
+Prueba del piloto (J00011-003): el rollo de Desperdicio de JUNTAR TRAMOS tomaba el F005 y el consecutivo quedaba con un hueco
+(F004, F006).
+
+- El rollo de Desperdicio de Juntar Tramos ya no gasta un número del consecutivo de rollos finales: lleva `secuencia` 0 y su
+  propio código `<baño>-D001`, `-D002`… El siguiente rollo de tela toma el siguiente número sin hueco. La ventana de Juntar
+  Tramos muestra ese código al elegir Desperdicio.
+- Lo ya capturado no se renumera: el F005 de la orden de prueba se queda; aplica a los desperdicios que se capturen en
+  adelante.
+- Prueba: `test_83e` ampliada.
+
+## 3.32.3 (Empaque: rollos pendientes de liberar y desperdicio fuera de la lista, 1-dic-2026)
+
+Prueba del piloto con la orden TL/OP-M/J00011-003 (hojas_calidad 3.2.5):
+
+- **Rollo PQ sin liberar:** el asistente de Clasificar en Empaque ya lo avisa en rojo en cuanto se escanea y oculta el botón
+  CLASIFICAR E IMPRIMIR ETIQUETA FINAL (antes lo dejaba elegir y solo rechazaba al confirmar). «Rollos por clasificar» no
+  cuenta los PQ pendientes de liberar, y así debe ser.
+- **Desperdicio de Juntar Tramos:** el rollo que ya es subproducto registrado (con su traspaso) no sale en «Rollos finales:
+  Clasificación final en Empaque» ni suma kg o metros a la orden en metros (campo `rollo_final_m_empaque_ids`).
+- **hojas_calidad 3.2.5:** se quita el menú «Liberar para Empaque» de Calidad → Laboratorio tela acabada; se libera con el botón
+  LIBERAR de «Órdenes en liberación».
+- Pruebas: `test_83d` ampliada; hojas `test_11` (menús).
+
+## 3.32.2 (códigos de barras de las etiquetas, 1-dic-2026)
+
+Prueba del piloto: ninguna etiqueta impresa se leyó con el escáner. Los códigos salían muy anchos, cortados por la derecha y con
+«&gt;:» en el texto de abajo.
+
+- Causa: los reportes de etiqueta (`qweb-text`) escapaban el ZPL como HTML; el «>:» (o «>;», «>5») que fija el subconjunto del
+  Code 128 llegaba como «&gt;:». La etiquetadora codificaba esos caracteres como parte del dato, con lo que el código quedaba
+  más ancho de lo calculado (se salía de la etiqueta y no se centraba) y con un dato distinto al lote.
+- Corrección: las ocho plantillas de etiqueta emiten el ZPL sin escapar (`Markup`). Con el dato correcto, el código cabe y queda
+  centrado (el cálculo del módulo y del centrado ya existía).
+- Prueba: `test_clasificacion.test_10` renderiza los reportes y comprueba que no haya entidades HTML.
+
+## 3.32.1 (un rollo clasificado no se vuelve a clasificar, 1-dic-2026)
+
+Prueba del piloto: después de clasificar un rollo e imprimir su etiqueta final, el asistente «Clasificar en Empaque» dejaba
+escanearlo y clasificarlo otra vez.
+
+- Un rollo en estado «Clasificado en Empaque» ya no se reclasifica: el asistente avisa en rojo al escanearlo, oculta el
+  botón CLASIFICAR E IMPRIMIR ETIQUETA FINAL y, si se intenta confirmar, lanza un error. Si solo falta la etiqueta, se
+  reimprime desde el rollo (botón «Etiqueta final»).
+- **Corrección controlada:** un responsable de Manufactura (grupo `mrp.group_mrp_manager`) sí puede reabrirlo; debe capturar el
+  motivo y queda la nota «CORRECCIÓN» en la orden con lo anterior, lo nuevo y quién corrigió.
+- Prueba: `test_inspeccion_estacion` (la de la estación de Empaque, ampliada).
+
+## 3.32.0 (liberación parcial en Empaque y seguimiento de liberaciones, 1-dic-2026)
+
+Prueba del piloto: con una liberación parcial, el rollo liberado no aparecía en Empaque para clasificar y no había dónde ver el
+avance ni lo ya liberado.
+
+- **Corrección:** el botón CLASIFICAR de la operación de Clasificación final se ocultaba mientras la orden tuviera algún rollo
+  PQ sin liberar (`liberacion_pendiente`), aunque otros ya estuvieran liberados. Ahora usa `clasificacion_disponible`: se muestra
+  si hay al menos un rollo que Empaque pueda clasificar (de otra calidad que PQ, o PQ ya liberado por laboratorio). La
+  validación en Python (3.31.0) no cambia. La columna «Pend. liberación lab» sigue indicando que falta algo.
+- **Seguimiento** (`mrp.production`): `liberacion_pq_total`, `liberacion_liberados`, `liberacion_por_liberar` y `liberacion_estado`
+  (Sin liberar / Parcial / Liberada). Lista «Órdenes en liberación» (`action_lista_ordenes_liberacion`, vista de prioridad 99 para
+  no sustituir la lista general): órdenes en metros abiertas con rollos PQ, con el botón LIBERAR.
+- **Registro de liberaciones realizadas:** acción «Liberaciones realizadas» sobre `mrp.rollo.final` con `liberado_lab`: fecha, rollo,
+  orden en metros y en kg, calidad de Inspección y de laboratorio, defectos, causa, metros, kg y quién liberó. Filtros (cambió de
+  calidad, hoy, 7 días), agrupación (orden, laboratorista, calidad, día) y exportación nativa. Sin modelo nuevo: sale del propio
+  rollo final.
+- Los menús están en `quimibond_hojas_calidad` 3.2.4: Calidad → Laboratorio tela acabada → «Órdenes en liberación» y «Liberaciones
+  realizadas».
+- Prueba: `test_83d` ampliada.

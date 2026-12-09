@@ -11,7 +11,6 @@
                 <field name="product_id"/>
                 <field name="kg_rama" sum="Total kg"/>
                 <field name="metros_rama" sum="Total m" optional="show"/>
-                <field name="estado_inspeccion" widget="badge"/>
                 <field name="clasificacion_inicial"/>
                 <field name="metros_insp" optional="show"/>
                 <field name="clasificacion_final" optional="show"/>
@@ -86,7 +85,6 @@
                         <page string="Inspección" name="inspeccion">
                             <group>
                                 <group>
-                                    <field name="estado_inspeccion"/>
                                     <field name="clasificacion_inicial"/>
                                     <field name="no_empalmes"/>
                                 </group>
@@ -155,8 +153,6 @@
                 <field name="name"/>
                 <field name="production_id"/>
                 <field name="product_id"/>
-                <filter string="Pendientes de inspección" name="pendiente_insp"
-                        domain="[('estado_inspeccion', '=', 'pendiente'), ('production_id.state', '!=', 'cancel')]"/>
                 <filter string="Alerta de metros" name="alerta"
                         domain="['|', ('alerta_metros_insp', '=', True), ('alerta_diferencia_metros', '=', True)]"/>
                 <filter string="Reetiquetados" name="reetiquetado" domain="[('reetiquetado', '=', True)]"/>

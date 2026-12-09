@@ -37,7 +37,7 @@
                     <button name="action_anular" type="object" string="Anular captura" groups="mrp.group_mrp_manager"
                             close="1"
                             invisible="estado != 'inspeccionado'"
-                            confirm="Se borra este rollo final y sus rollos de Rama quedan pendientes para volver a inspeccionarlos. ¿Continuar?"/>
+                            confirm="Se borra este rollo final: hay que volver a registrarlo en Inspección. ¿Continuar?"/>
                     <field name="estado" widget="statusbar"/>
                 </header>
                 <sheet>
@@ -61,6 +61,8 @@
                             <field name="exceso_rama_pct"/>
                             <field name="exceso_rama_motivo" invisible="not exceso_rama_motivo"/>
                             <field name="no_empalmes"/>
+                            <field name="metraje_id"/>
+                            <field name="motivo_excepcion" invisible="not motivo_excepcion"/>
                             <field name="captura_manual"/>
                             <field name="motivo_manual" invisible="not captura_manual"/>
                         </group>

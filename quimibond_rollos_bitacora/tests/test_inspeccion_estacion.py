@@ -18,6 +18,8 @@ from odoo.tests import tagged
 from odoo.tests.common import TransactionCase
 from odoo.tools import mute_logger
 
+from odoo.addons.quimibond_rollos_bitacora.models.mrp_production import TIPOS_TRASLADO
+
 
 @tagged('post_install', '-at_install', 'quimibond_rollos_bitacora')
 class TestInspeccionEstacion(TransactionCase):
@@ -90,6 +92,28 @@ class TestInspeccionEstacion(TransactionCase):
                 lambda o: o.state not in ('done', 'cancel') and o._insp_orden_m_en_empaque()):
             self._empaque_confirma_todos(orden_m)
             orden_m.button_mark_done()
+        # 3.33.0: los traslados DESPERDICIOS ACABADO y ENTRADA PRODUCTO TERMINADO quedan abiertos para Almacén. Con el
+        # parámetro en «1» (el de estas pruebas) Almacén lee y valida enseguida, para medir existencias en 14 a 17.
+        if (self.env['ir.config_parameter'].sudo().get_param('quimibond_rollos_bitacora.validar_traspasos_calidad')
+                or '').strip() == '1':
+            self._almacen_valida(orden_kg, orden_kg.rollo_final_kg_ids.production_m_id)
+
+    def _almacen_auto(self, *ordenes):
+        """Con el parámetro de estas pruebas en «1», Almacén lee y valida enseguida."""
+        if (self.env['ir.config_parameter'].sudo().get_param('quimibond_rollos_bitacora.validar_traspasos_calidad')
+                or '').strip() == '1':
+            self._almacen_valida(*ordenes)
+
+    def _almacen_valida(self, *ordenes):
+        """3.33.0: Almacén lee todas las etiquetas y valida los traslados abiertos de las órdenes."""
+        nombres = [o.name for orden in ordenes for o in orden if o]
+        traslados = self.env['stock.picking'].search([
+            ('origin', 'in', nombres), ('picking_type_id.sequence_code', 'in', [c for _n, c in TIPOS_TRASLADO.values()]),
+            ('state', 'not in', ('done', 'cancel'))])
+        for traslado in traslados:
+            traslado.move_line_ids.filtered('quantity').write({'picked': True})
+            traslado.with_context(skip_backorder=True, skip_sanity_check=True, skip_immediate=True).button_validate()
+        return traslados
 
     def _bano(self, rollos_kg=(50.0,), en_kg=False, con_crudo=True):
         """Orden en metros (2,000 m) y la orden en kg que la abastece, ligadas como el MTO, con rollos pesados en Rama."""
@@ -123,21 +147,18 @@ class TestInspeccionEstacion(TransactionCase):
         return orden_m, orden_kg, wo_insp, rollos
 
     def _inspeccionar(self, orden_kg, wo_insp, rollos, kg_bruto, metros, calidad='PQ', termina=True, **vals):
+        """3.34.0: ``rollos`` y ``termina`` quedan por compatibilidad; el rollo de Inspección se registra directo."""
         if calidad == 'DESP':
             # 3.22.0: la estación ya no deja elegir Desperdicio (solo PQ, FE y Segunda). Estas pruebas cubren el cierre con
             # rollos que ya traen esa calidad (historial): se capturan como Segunda y se dejan como Desperdicio.
             wiz = self._inspeccionar(orden_kg, wo_insp, rollos, kg_bruto, max(metros, 1.0), 'SEGUNDA', termina, **vals)
             final = orden_kg.rollo_final_kg_ids.sorted('id')[-1:]
             final.write({'clasificacion': 'DESP', 'metros': metros, 'defecto_ids': [Command.clear()]})
-            if termina:
-                rollos.write({'clasificacion_inicial': 'DESP'})
             return wiz
         valores = {
             'production_id': orden_kg.id, 'workorder_id': wo_insp.id, 'workcenter_id': self.revisadora.id,
             'empleado_numero': '1', 'weighing_mode': 'manual', 'motivo_manual': 'Prueba sin báscula',
-            'rollo_codigos': ' '.join(rollos.mapped('name')), 'kg_bruto': kg_bruto, 'metros': metros,
-            'clasificacion': calidad, 'termina_rollo': termina,
-            'confirma_sin_tramo': True}  # 3.22.1: estas pruebas no quitan tramos; la alerta se prueba en la 87
+            'kg_bruto': kg_bruto, 'metros': metros, 'clasificacion': calidad}  # 3.34.0: sin códigos de Rama
         if calidad in ('SEGUNDA', 'FE'):
             valores['defecto_ids'] = [Command.set(self.defecto.ids)]  # 3.3.1: obligatorio en Segunda y FE
         valores.update(vals)
@@ -160,7 +181,7 @@ class TestInspeccionEstacion(TransactionCase):
         self.assertEqual(final.name, '%s-F001' % orden_kg.numero_bano)  # 3.18.0: número de baño + F + rollo
         self.assertAlmostEqual(final.kg_neto, 49.1)
         self.assertIn('585.00-', final.zpl_etiqueta)
-        self.assertEqual(rollos.estado_inspeccion, 'inspeccionado')
+        self.assertFalse(final.bitacora_ids, '3.34.0: el rollo de Inspección no depende de un rollo de Rama')
         self.assertEqual(final.estado, 'inspeccionado')
         self._cerrar_bano(orden_kg)
         self.assertEqual((orden_kg.state, orden_m.state), ('done', 'done'))
@@ -173,11 +194,10 @@ class TestInspeccionEstacion(TransactionCase):
     def test_02_corte_primera_y_segunda(self):
         """Caso 2: 250 m de primera y 120 m de segunda; 3.15.0: la segunda es la tela en metros, con su lote, a 16 (diseño §8)."""
         orden_m, orden_kg, wo, rollos = self._bano((40.0,))
-        self._inspeccionar(orden_kg, wo, rollos, 26.5, 250.0, 'PQ', termina=False)
-        self.assertEqual(rollos.estado_inspeccion, 'pendiente', "Con rollos pendientes, el rollo sigue sin inspeccionar")
-        wiz = self._inspeccionar(orden_kg, wo, rollos, 13.4, 120.0, 'SEGUNDA')
-        self.assertAlmostEqual(wiz.kg_ya_cortados, 25.0)
-        self.assertAlmostEqual(wiz.merma_kg, 40.0 - 25.0 - 11.9)
+        self._inspeccionar(orden_kg, wo, rollos, 26.5, 250.0, 'PQ')
+        self._inspeccionar(orden_kg, wo, rollos, 13.4, 120.0, 'SEGUNDA')
+        # 3.34.0: la merma compara el total de Rama (40 kg) contra el total registrado en Inspección (25 + 11.9 kg).
+        self.assertAlmostEqual(orden_kg.rollos_merma_kg, 40.0 - 25.0 - 11.9)
         self._cerrar_bano(orden_kg)
         self.assertAlmostEqual(self._cantidad(self.prod_m, self.ubic['PQ']), 250.0)
         segunda = orden_kg.rollo_final_kg_ids.filtered(lambda r: r.clasificacion == 'SEGUNDA')
@@ -190,22 +210,21 @@ class TestInspeccionEstacion(TransactionCase):
         """Casos 3 y 4: FE en metros a 15; desperdicio en kg (saldo D) a 17."""
         orden_m, orden_kg, wo, rollos = self._bano((40.0, 30.0))
         self._inspeccionar(orden_kg, wo, rollos[0], 41.0, 460.0, 'FE')
-        self._inspeccionar(orden_kg, wo, rollos[1], 30.5, 340.0, 'PQ', termina=False)
+        self._inspeccionar(orden_kg, wo, rollos[1], 30.5, 340.0, 'PQ')
         self._inspeccionar(orden_kg, wo, rollos[1], 1.5 + 0.8, 5.0, 'DESP')
         self._cerrar_bano(orden_kg)
         self.assertAlmostEqual(self._cantidad(self.prod_m, self.ubic['FE']), 460.0)
         self.assertAlmostEqual(self._cantidad(self.prod_m, self.ubic['PQ']), 340.0)
         self.assertAlmostEqual(self._cantidad(self.saldo_d, self.ubic['DESP']), 0.8)
 
-    def test_05_06_juntar_mismo_bano_y_otro_bano(self):
-        """Caso 5: dos rollos cortos del mismo baño dan un rollo final; caso 6: de otro baño, error."""
+    def test_05_06_el_rollo_de_inspeccion_no_depende_del_de_rama(self):
+        """3.34.0: dos rollos de Rama se registran como un solo rollo de Inspección (sin leer etiquetas de Rama); el consumo
+        de la orden en metros es el del rollo final."""
         orden_m, orden_kg, wo, rollos = self._bano((12.0, 9.0))
         self._inspeccionar(orden_kg, wo, rollos, 22.4, 245.0)
         self.assertEqual(len(orden_kg.rollo_final_kg_ids), 1)
-        self.assertEqual(orden_kg.rollo_final_kg_ids.bitacora_ids, rollos)
-        _orden_m2, orden_kg2, wo2, rollos2 = self._bano((10.0,))
-        with self.assertRaisesRegex(UserError, 'mismo baño'):
-            self._inspeccionar(orden_kg2, wo2, rollos2 | rollos[:1], 20.0, 200.0)
+        self.assertFalse(orden_kg.rollo_final_kg_ids.bitacora_ids)
+        self.assertEqual(rollos.mapped('estado_inspeccion'), ['pendiente', 'pendiente'], 'Rama no lleva ese control')
         self._cerrar_bano(orden_kg)
         consumo = orden_m.move_raw_ids.filtered(lambda m: m.product_id == self.prod_kg)
         self.assertAlmostEqual(consumo.quantity, 20.9, msg="3.18.0: consume los rollos finales con los kg de Inspección")
@@ -214,15 +233,16 @@ class TestInspeccionEstacion(TransactionCase):
         """Caso 7: antes de cerrar, el rollo final no existe en inventario; caso 8: con un rollo sin inspeccionar no
         cierra."""
         orden_m, orden_kg, wo, rollos = self._bano((20.0, 20.0))
+        self.assertFalse(orden_kg.inspeccion_completa_sin_cerrar)
+        with self.assertRaisesRegex(UserError, 'ninguno registrado en Inspección'):
+            orden_kg.button_mark_done()
         self._inspeccionar(orden_kg, wo, rollos[0], 21.4, 230.0)
         final = orden_kg.rollo_final_kg_ids
         # 3.7.0: el lote de Rama (producto en kg) se llama igual que el rollo final (producto en metros): se busca el del B.
         self.assertFalse(self.env['stock.lot'].search([
             ('name', '=', final.name), ('product_id', '=', orden_m.product_id.id)]), "El lote se crea al registrar")
         self.assertFalse(self._cantidad(self.prod_m, self.ubic['PQ']))
-        self.assertTrue(orden_kg.inspeccion_completa_sin_cerrar is False)
-        with self.assertRaisesRegex(UserError, 'sin inspeccionar'):
-            orden_kg.button_mark_done()
+        self.assertTrue(orden_kg.inspeccion_completa_sin_cerrar)
         self._inspeccionar(orden_kg, wo, rollos[1], 21.3, 228.0)
         self.assertTrue(orden_kg.inspeccion_completa_sin_cerrar)
         self._cerrar_bano(orden_kg)
@@ -234,10 +254,13 @@ class TestInspeccionEstacion(TransactionCase):
         orden_m, orden_kg, wo, rollos = self._bano((50.0,))
         self.env['ir.config_parameter'].sudo().set_param('quimibond_rollos_bitacora.alerta_merma_inspeccion_pct', '3')
         wiz = self.env['rollo.inspeccion.estacion.wizard'].new({
-            'production_id': orden_kg.id, 'workorder_id': wo.id, 'rollo_codigos': rollos.name, 'kg_bruto': 46.5,
-            'metros': 520.0, 'clasificacion': 'PQ', 'termina_rollo': True})
+            'production_id': orden_kg.id, 'workorder_id': wo.id, 'kg_bruto': 46.5,
+            'metros': 520.0, 'clasificacion': 'PQ'})
+        # 3.34.0: la merma es la del baño (kg de Rama contra lo registrado en Inspección), solo informa.
+        self.assertAlmostEqual(wiz.kg_rama_total, 50.0)
+        self.assertAlmostEqual(wiz.kg_inspeccion_total, 45.0)
         self.assertAlmostEqual(wiz.merma_kg, 5.0)
-        self.assertIn('no se ha quitado ningún tramo', wiz.alertas)  # 3.22.1: sin tramo, la alerta pide confirmar
+        self.assertAlmostEqual(wiz.merma_pct, 10.0)
         with self.assertRaisesRegex(UserError, 'motivo'):
             self._inspeccionar(orden_kg, wo, rollos, 50.6, 585.0, motivo_manual=False)
 
@@ -245,7 +268,7 @@ class TestInspeccionEstacion(TransactionCase):
         """Caso 11: si el registro falla (la ubicación de la segunda no existe), el baño no se cierra y el mensaje dice
         por qué."""
         orden_m, orden_kg, wo, rollos = self._bano((40.0,))
-        self._inspeccionar(orden_kg, wo, rollos, 26.5, 250.0, 'PQ', termina=False)
+        self._inspeccionar(orden_kg, wo, rollos, 26.5, 250.0, 'PQ')
         self._inspeccionar(orden_kg, wo, rollos, 13.4, 120.0, 'SEGUNDA')
         self.env['ir.config_parameter'].sudo().set_param('quimibond_rollos_bitacora.ubicacion_segunda', 'ZZ951 NO EXISTE')
         # 3.3.0: assertRaises (no assertRaisesRegex) abre un savepoint y lo revierte, como la transacción de la pantalla;
@@ -259,18 +282,12 @@ class TestInspeccionEstacion(TransactionCase):
         self.assertNotEqual(orden_m.state, 'done')
         self.assertEqual(set(orden_kg.rollo_final_kg_ids.mapped('estado')), {'clasificado'})
 
-    def test_12_no_cortar_y_juntar_a_la_vez(self):
-        orden_m, orden_kg, wo, rollos = self._bano((20.0, 20.0))
-        self._inspeccionar(orden_kg, wo, rollos[0], 10.0, 100.0, termina=False)
-        with self.assertRaisesRegex(UserError, "ya se dividió"):
-            self._inspeccionar(orden_kg, wo, rollos, 30.0, 300.0)
-
     def test_13_bano_para_venta_en_kg(self):
         """3.2.0: sin orden en metros, los rollos finales quedan como el acabado en kg con su peso real (lote K…): PQ a
         14, FE a 15; la segunda como saldo en kg a 16."""
         _m, orden_kg, wo, rollos = self._bano((40.0, 30.0), en_kg=True)
         self._inspeccionar(orden_kg, wo, rollos[0], 41.0, 460.0, 'PQ')
-        self._inspeccionar(orden_kg, wo, rollos[1], 20.5, 230.0, 'FE', termina=False)
+        self._inspeccionar(orden_kg, wo, rollos[1], 20.5, 230.0, 'FE')
         self._inspeccionar(orden_kg, wo, rollos[1], 10.5, 110.0, 'SEGUNDA')
         primero = orden_kg.rollo_final_kg_ids.sorted('secuencia')[:1]
         self.assertEqual(primero.name, '%s-F001' % orden_kg.numero_bano)
@@ -286,7 +303,7 @@ class TestInspeccionEstacion(TransactionCase):
         """3.2.0: todo desperdicio (3.15.0: la Segunda ya es tela en metros): la orden en metros se cancela y una orden
         de saldos saca el desperdicio en kg, consumiendo los rollos de Rama completos."""
         orden_m, orden_kg, wo, rollos = self._bano((20.0,))
-        self._inspeccionar(orden_kg, wo, rollos, 18.5, 200.0, 'DESP', termina=False)
+        self._inspeccionar(orden_kg, wo, rollos, 18.5, 200.0, 'DESP')
         self._inspeccionar(orden_kg, wo, rollos, 3.0, 20.0, 'DESP')
         self._cerrar_bano(orden_kg)
         self.assertEqual(orden_kg.state, 'done')
@@ -361,7 +378,7 @@ class TestInspeccionEstacion(TransactionCase):
 
     def test_16_bano_de_saldos_no_cancela_con_otro_bano_abierto(self):
         orden_m, ((kg_a, wo_a, rollos_a), (kg_b, wo_b, rollos_b)) = self._dos_banos()
-        self._inspeccionar(kg_a, wo_a, rollos_a, 30.5, 320.0, 'DESP', termina=False)
+        self._inspeccionar(kg_a, wo_a, rollos_a, 30.5, 320.0, 'DESP')
         self._inspeccionar(kg_a, wo_a, rollos_a, 9.0, 80.0, 'DESP')
         self._cerrar_bano(kg_a)
         self.assertEqual(kg_a.state, 'done')
@@ -374,15 +391,11 @@ class TestInspeccionEstacion(TransactionCase):
 
     def test_17_anular_captura(self):
         orden_m, orden_kg, wo, rollos = self._bano((40.0,))
-        self._inspeccionar(orden_kg, wo, rollos, 26.5, 250.0, 'PQ', termina=False)
+        self._inspeccionar(orden_kg, wo, rollos, 26.5, 250.0, 'PQ')
         self._inspeccionar(orden_kg, wo, rollos, 13.4, 120.0, 'SEGUNDA')
-        self.assertEqual(rollos.estado_inspeccion, 'inspeccionado')
         segunda = orden_kg.rollo_final_kg_ids.filtered(lambda r: r.clasificacion == 'SEGUNDA')
         segunda.action_anular()
         self.assertFalse(segunda.exists())
-        self.assertEqual(rollos.estado_inspeccion, 'pendiente', "El rollo de Rama vuelve a quedar abierto")
-        with self.assertRaisesRegex(UserError, 'sin inspeccionar'):
-            orden_kg.button_mark_done()
         self._inspeccionar(orden_kg, wo, rollos, 13.4, 120.0, 'FE')
         self._cerrar_bano(orden_kg)
         self.assertEqual(orden_m.state, 'done')
@@ -394,8 +407,7 @@ class TestInspeccionEstacion(TransactionCase):
         Wizard = type(self.env['rollo.inspeccion.estacion.wizard'])
         with patch.object(Wizard, '_rendimiento_acabado', return_value=11.8):
             wiz = self.env['rollo.inspeccion.estacion.wizard'].new({
-                'production_id': orden_kg.id, 'workorder_id': wo.id, 'rollo_codigos': rollos.name,
-                'kg_bruto': 50.6, 'metros': 58.5, 'clasificacion': 'PQ', 'termina_rollo': True})
+                'production_id': orden_kg.id, 'workorder_id': wo.id, 'kg_bruto': 50.6, 'metros': 58.5, 'clasificacion': 'PQ'})
             self.assertAlmostEqual(wiz.metros_teoricos, 49.1 * 11.8)
             self.assertIn('teóricos', wiz.alertas, "585 capturado como 58.5 avisa")
             wiz.metros = 580.0
@@ -535,7 +547,7 @@ class TestInspeccionEstacion(TransactionCase):
         rollos = bano.rollo_bitacora_ids
         self.assertEqual(rollos.lot_id.name, '%s-0001' % bano.numero_bano)  # 3.7.0: la J ya va en el número
         for i, (kg_bruto, metros, calidad) in enumerate(capturas, 1):
-            self._inspeccionar(bano, wo_insp, rollos, kg_bruto, metros, calidad, termina=i == len(capturas))
+            self._inspeccionar(bano, wo_insp, rollos, kg_bruto, metros, calidad)
         return rollos
 
     def test_21_programacion_divide_y_cada_bano_cierra(self):
@@ -593,7 +605,7 @@ class TestInspeccionEstacion(TransactionCase):
         """E1: el pendiente heredaba la línea sin lote del saldo del primer baño y el último no cerraba («Debe
         proporcionar un número de serie o lote para el producto SALDO…»)."""
         orden_m, ((kg_a, wo_a, rollos_a), (kg_b, wo_b, rollos_b)) = self._dos_banos()
-        self._inspeccionar(kg_a, wo_a, rollos_a, 30.6, 345.0, 'PQ', termina=False)
+        self._inspeccionar(kg_a, wo_a, rollos_a, 30.6, 345.0, 'PQ')
         self._inspeccionar(kg_a, wo_a, rollos_a, 9.9, 100.0, 'SEGUNDA')
         self._cerrar_bano(kg_a)
         self.assertEqual(orden_m.state, 'done')
@@ -624,7 +636,7 @@ class TestInspeccionEstacion(TransactionCase):
         fabricar = self.env.ref('mrp.route_warehouse0_manufacture')
         self.prod_kg.route_ids = [Command.link(ruta.id), Command.link(fabricar.id)]
         antes = self.env['mrp.production'].search([('product_id', '=', self.prod_kg.id)])
-        self._inspeccionar(orden_kg, wo, rollos, 30.5, 320.0, 'DESP', termina=False)
+        self._inspeccionar(orden_kg, wo, rollos, 30.5, 320.0, 'DESP')
         self._inspeccionar(orden_kg, wo, rollos, 9.0, 80.0, 'DESP')
         self._cerrar_bano(orden_kg)
         self.assertEqual(orden_kg.state, 'done')
@@ -645,7 +657,7 @@ class TestInspeccionEstacion(TransactionCase):
         stock = self.env['stock.warehouse'].search([('company_id', '=', self.env.company.id)], limit=1).lot_stock_id
         self.env['stock.quant']._update_available_quantity(self.crudo, stock, 500.0)
         orden_m, orden_kg, wo, rollos = self._bano((40.0,))
-        self._inspeccionar(orden_kg, wo, rollos, 30.5, 320.0, 'DESP', termina=False)
+        self._inspeccionar(orden_kg, wo, rollos, 30.5, 320.0, 'DESP')
         self._inspeccionar(orden_kg, wo, rollos, 9.0, 80.0, 'DESP')
         self._cerrar_bano(orden_kg)
         self.assertEqual(orden_kg.state, 'done')
@@ -663,10 +675,10 @@ class TestInspeccionEstacion(TransactionCase):
         orden_m, orden_kg, wo, rollos = self._bano((40.0,))
         for calidad in ('SEGUNDA', 'FE'):
             with self.assertRaises(UserError) as error:
-                self._inspeccionar(orden_kg, wo, rollos, 13.4, 120.0, calidad, termina=False, defecto_ids=[])
+                self._inspeccionar(orden_kg, wo, rollos, 13.4, 120.0, calidad, defecto_ids=[])
             self.assertIn('defecto', str(error.exception))
         self.assertFalse(orden_kg.rollo_final_kg_ids, "Sin defecto no se registra el rollo")
-        self._inspeccionar(orden_kg, wo, rollos, 13.4, 120.0, 'FE', termina=False)
+        self._inspeccionar(orden_kg, wo, rollos, 13.4, 120.0, 'FE')
         self._inspeccionar(orden_kg, wo, rollos, 26.5, 250.0, 'PQ')
         self.assertEqual(orden_kg.rollo_final_kg_ids.filtered(lambda r: r.clasificacion == 'FE').defecto_ids, self.defecto)
 
@@ -706,19 +718,19 @@ class TestInspeccionEstacion(TransactionCase):
         orden_m, ((kg_a, wo_a, rollos_a), (kg_b, wo_b, rollos_b)) = self._dos_banos()
         Wizard = self.env['rollo.inspeccion.estacion.wizard'].with_user(operador)
         base = {'workcenter_id': self.revisadora.id, 'empleado_numero': '1', 'weighing_mode': 'manual',
-                'motivo_manual': 'Prueba sin báscula', 'confirma_sin_tramo': True}
-        Wizard.create(dict(base, production_id=kg_a.id, workorder_id=wo_a.id, rollo_codigos=rollos_a.name,
-                           kg_bruto=30.6, metros=345.0, clasificacion='PQ', termina_rollo=False)).action_confirmar()
-        Wizard.create(dict(base, production_id=kg_a.id, workorder_id=wo_a.id, rollo_codigos=rollos_a.name,
-                           kg_bruto=9.9, metros=100.0, clasificacion='SEGUNDA', termina_rollo=True,
+                'motivo_manual': 'Prueba sin báscula'}
+        Wizard.create(dict(base, production_id=kg_a.id, workorder_id=wo_a.id,
+                           kg_bruto=30.6, metros=345.0, clasificacion='PQ')).action_confirmar()
+        Wizard.create(dict(base, production_id=kg_a.id, workorder_id=wo_a.id,
+                           kg_bruto=9.9, metros=100.0, clasificacion='SEGUNDA',
                            defecto_ids=[Command.set(self.defecto.ids)])).action_confirmar()
         segunda = kg_a.rollo_final_kg_ids.filtered(lambda r: r.clasificacion == 'SEGUNDA')
         with self.assertRaises(UserError):
             segunda.with_user(operador).action_anular()
         self._cerrar_bano(kg_a, operador)
         self.assertEqual(kg_a.state, 'done')
-        Wizard.create(dict(base, production_id=kg_b.id, workorder_id=wo_b.id, rollo_codigos=rollos_b.name,
-                           kg_bruto=40.5, metros=455.0, clasificacion='PQ', termina_rollo=True)).action_confirmar()
+        Wizard.create(dict(base, production_id=kg_b.id, workorder_id=wo_b.id,
+                           kg_bruto=40.5, metros=455.0, clasificacion='PQ')).action_confirmar()
         self._cerrar_bano(kg_b, operador)
         self.assertEqual(kg_b.state, 'done')
         self.assertFalse(orden_m.production_group_id.production_ids.filtered(lambda p: p.state not in ('done', 'cancel')))
@@ -775,7 +787,7 @@ class TestInspeccionEstacion(TransactionCase):
                                                          'ZZ951 DESARROLLOS')
         orden_m, orden_kg, wo, rollos = self._bano((40.0,))
         orden_m.es_desarrollo = True
-        self._inspeccionar(orden_kg, wo, rollos, 26.5, 250.0, 'PQ', termina=False)
+        self._inspeccionar(orden_kg, wo, rollos, 26.5, 250.0, 'PQ')
         self._inspeccionar(orden_kg, wo, rollos, 13.4, 120.0, 'SEGUNDA')
         self._cerrar_bano(orden_kg)
         self.assertEqual(orden_m.state, 'done')
@@ -803,8 +815,8 @@ class TestInspeccionEstacion(TransactionCase):
         accion = wo_insp.action_inspeccionar_rollo()
         self.assertEqual(accion['res_model'], 'rollo.inspeccion.estacion.wizard')
         self._inspeccionar(orden_kg, wo_insp, rollos, 41.5, 400.0)
-        with self.assertRaisesRegex(UserError, 'no está lista'):
-            wo_insp.action_inspeccionar_rollo()  # sin rollos pendientes, se espera a Rama como siempre
+        # 3.34.0: ya no hay rollos «pendientes» de Rama: mientras Rama pese rollos, Inspección sigue abierta.
+        self.assertEqual(wo_insp.action_inspeccionar_rollo()['res_model'], 'rollo.inspeccion.estacion.wizard')
         with self.assertRaisesRegex(UserError, 'Rama siga abierta'):
             wo_insp.button_finish()
 
@@ -903,8 +915,8 @@ class TestInspeccionEstacion(TransactionCase):
         valores = {
             'production_id': orden_kg.id, 'workorder_id': wo.id, 'workcenter_id': self.revisadora.id,
             'empleado_numero': '1', 'weighing_mode': 'manual', 'motivo_manual': 'Prueba sin báscula',
-            'rollo_codigos': rollos[0].name, 'kg_bruto': 50.6, 'metros': 585.0, 'clasificacion': 'FE',
-            'defecto_ids': [Command.set(self.defecto.ids)], 'termina_rollo': True}
+            'kg_bruto': 50.6, 'metros': 585.0, 'clasificacion': 'FE',
+            'defecto_ids': [Command.set(self.defecto.ids)]}
         Wizard = self.env['rollo.inspeccion.estacion.wizard'].with_context(discard_logo_check=True)  # sin layout en la base de prueba
         accion = Wizard.create(valores).action_confirmar()
         self.assertEqual(accion['report_name'], 'quimibond_rollos_bitacora.report_etiqueta_rollo_preliminar')
@@ -920,7 +932,7 @@ class TestInspeccionEstacion(TransactionCase):
 
         self.env['ir.config_parameter'].sudo().set_param('quimibond_rollos_bitacora.inspeccion_imprime', 'final')
         accion = Wizard.create(
-            dict(valores, rollo_codigos=rollos[1].name, kg_bruto=40.6, metros=470.0, clasificacion='PQ',
+            dict(valores, kg_bruto=40.6, metros=470.0, clasificacion='PQ',
                  defecto_ids=[])).action_confirmar()
         self.assertEqual(accion['report_name'], 'quimibond_rollos_bitacora.report_etiqueta_rollo_final')
 
@@ -1152,7 +1164,7 @@ class TestInspeccionEstacion(TransactionCase):
         """3.22.0 (antes 3.6.2, el Desperdicio sin metros): PQ, FE y Segunda piden siempre los metros del rollo final."""
         orden_m, orden_kg, wo, rollos = self._bano((40.0,))
         with self.assertRaisesRegex(UserError, 'Captura los metros del rollo final'):
-            self._inspeccionar(orden_kg, wo, rollos, 30.5, 0.0, termina=False)
+            self._inspeccionar(orden_kg, wo, rollos, 30.5, 0.0)
         self._inspeccionar(orden_kg, wo, rollos, 30.5, 320.0)
         self._cerrar_bano(orden_kg)
         self.assertEqual(orden_kg.state, 'done')
@@ -1359,6 +1371,7 @@ class TestInspeccionEstacion(TransactionCase):
             orden_m.button_mark_done()
         self._clasificar_en_empaque(orden_m, final)
         orden_m.button_mark_done()
+        self._almacen_auto(orden_m)
         self.assertEqual(orden_m.state, 'done')
         self.assertEqual(final.estado, 'registrado')
         self.assertAlmostEqual(orden_m.qty_produced, 585.0)
@@ -1374,6 +1387,7 @@ class TestInspeccionEstacion(TransactionCase):
         orden_kg.button_mark_done()
         final.write({'clasificacion_final': 'FE', 'metros_final': 580.0, 'estado': 'clasificado'})
         orden_m.button_mark_done()
+        self._almacen_auto(orden_m)
         self.assertEqual((orden_m.state, final.estado), ('done', 'registrado'))
         self.assertAlmostEqual(self._cantidad(self.prod_m, self.ubic['FE'], final.name), 580.0)
         self.assertAlmostEqual(self._cantidad(self.prod_m, self.ubic['PQ']), 0.0)
@@ -1389,13 +1403,14 @@ class TestInspeccionEstacion(TransactionCase):
         self.assertNotEqual(orden_m.state, 'cancel', "Con Empaque activo la orden en metros espera la clasificación")
         final.write({'clasificacion_final': 'PQ', 'metros_final': 200.0, 'estado': 'clasificado'})
         orden_m.button_mark_done()
+        self._almacen_auto(orden_m)
         self.assertEqual(orden_m.state, 'done')
         self.assertAlmostEqual(self._cantidad(self.prod_m, self.ubic['PQ'], final.name), 200.0)
 
     def test_57_empaque_activo_sin_primera_ni_fe_saca_los_saldos_al_cerrar_la_orden_en_metros(self):
         """A3.2: si Empaque confirma que todo es desperdicio, al cerrar la orden en metros se cancela y sale el desperdicio."""
         orden_m, orden_kg, wo, rollos = self._bano((20.0,))
-        self._inspeccionar(orden_kg, wo, rollos, 18.5, 200.0, 'DESP', termina=False)
+        self._inspeccionar(orden_kg, wo, rollos, 18.5, 200.0, 'DESP')
         self._inspeccionar(orden_kg, wo, rollos, 3.0, 20.0, 'DESP')
         orden_kg.button_mark_done()
         self.assertNotEqual(orden_m.state, 'cancel')
@@ -1409,7 +1424,7 @@ class TestInspeccionEstacion(TransactionCase):
     def test_58_empaque_peso_de_empaque_manda_en_segunda(self):
         """A3.2 (3.15.0): la Segunda sale en metros; el peso de Empaque, si pesó, queda como referencia (kg_registro)."""
         orden_m, orden_kg, wo, rollos = self._bano((40.0,))
-        self._inspeccionar(orden_kg, wo, rollos, 26.5, 250.0, 'PQ', termina=False)
+        self._inspeccionar(orden_kg, wo, rollos, 26.5, 250.0, 'PQ')
         self._inspeccionar(orden_kg, wo, rollos, 13.4, 120.0, 'SEGUNDA')
         orden_kg.button_mark_done()
         segunda = orden_kg.rollo_final_kg_ids.filtered(lambda r: r.clasificacion == 'SEGUNDA')
@@ -1417,6 +1432,7 @@ class TestInspeccionEstacion(TransactionCase):
                        'estado': 'clasificado'})
         self._empaque_confirma_todos(orden_m)
         orden_m.button_mark_done()
+        self._almacen_auto(orden_m)
         self.assertAlmostEqual(self._cantidad(self.prod_m, self.ubic['SEGUNDA'], segunda.name), 120.0)
         self.assertAlmostEqual(segunda.kg_registro, 11.5)
 
@@ -1467,6 +1483,7 @@ class TestInspeccionEstacion(TransactionCase):
         self.assertEqual(final.zpl_etiqueta.count('^BCN'), 1)  # 3.25.0: un solo código de barras
         self.assertIn('Indicación de Calidad', ' '.join(orden_m.message_ids.mapped('body')))
         orden_m.button_mark_done()
+        self._almacen_auto(orden_m)
         self.assertAlmostEqual(self._cantidad(self.prod_m, self.ubic['FE'], final.name), 580.0)
 
     def test_62_peso_de_empaque_opcional_con_la_tara_compartida(self):
@@ -1496,6 +1513,26 @@ class TestInspeccionEstacion(TransactionCase):
             self._clasificar_en_empaque(orden_m, final, calidad='SEGUNDA', metros=585.0, motivo='Calidad',
                                         defectos=False)
         self._clasificar_en_empaque(orden_m, final)
+        # 3.32.1: clasificado y con etiqueta final impresa, el operador no vuelve a clasificar el rollo; un responsable
+        # de Manufactura lo corrige con motivo y queda nota en la orden.
+        operario = self.env['res.users'].create({
+            'name': 'Operario Empaque', 'login': 'operario_emp_corr',
+            'group_ids': [Command.set([self.env.ref('mrp.group_mrp_user').id, self.env.ref('base.group_user').id])]})
+        otra_vez = Wizard.with_user(operario).create(dict(base, codigo=final.name))
+        self.assertTrue(otra_vez.es_correccion)
+        self.assertFalse(otra_vez.puede_corregir)
+        with self.assertRaisesRegex(UserError, 'ya está clasificado'):
+            otra_vez.action_confirmar()
+        gerente = self.env['res.users'].create({
+            'name': 'Resp Manufactura', 'login': 'resp_mrp_corr',
+            'group_ids': [Command.set([self.env.ref('base.group_user').id, self.env.ref('mrp.group_mrp_manager').id])]})
+        corr = Wizard.with_user(gerente).create(dict(base, codigo=final.name))
+        self.assertTrue(corr.puede_corregir)
+        with self.assertRaisesRegex(UserError, 'motivo de la corrección'):
+            corr.action_confirmar()
+        corr.motivo_correccion = 'Se capturó mal la calidad'
+        corr.action_confirmar()
+        self.assertTrue(any('CORRECCIÓN' in (m.body or '') for m in orden_m.message_ids))
         orden_m.button_mark_done()
         registrado = Wizard.create(dict(base, codigo=final.name))
         with self.assertRaises(UserError):
@@ -1521,9 +1558,9 @@ class TestInspeccionEstacion(TransactionCase):
         return {'type': 'ir.actions.report'}
 
     def test_65_desperdicio_de_empaque_se_suma_al_de_inspeccion(self):
-        """A3.3b: el peso de Empaque se suma al saldo Desperdicio de los rollos que Inspección clasificó como tal."""
+        """3.33.0: el peso de Empaque de una orden anterior se ignora; solo cuenta el desperdicio de Inspección."""
         orden_m, orden_kg, wo, rollos = self._bano((40.0,))
-        self._inspeccionar(orden_kg, wo, rollos, 30.6, 320.0, 'PQ', termina=False)
+        self._inspeccionar(orden_kg, wo, rollos, 30.6, 320.0, 'PQ')
         self._inspeccionar(orden_kg, wo, rollos, 9.0, 40.0, 'DESP')
         orden_kg.button_mark_done()
         self._pesar_desperdicio_empaque(orden_m, 2.5)
@@ -1533,17 +1570,18 @@ class TestInspeccionEstacion(TransactionCase):
         self.assertEqual(orden_m.state, 'done')
         desp_rollo = orden_kg.rollo_final_kg_ids.filtered(lambda r: r.clasificacion == 'DESP')
         self.assertAlmostEqual(self._cantidad(self.saldo_d, self.ubic['DESP'], desp_rollo.name), 7.5)
-        self.assertAlmostEqual(self._cantidad(self.saldo_d, self.ubic['DESP']), 7.5 + 2.5,
-                               msg="Rollo de Desperdicio más lo pesado en Empaque, en el mismo producto y ubicación")
+        self.assertAlmostEqual(self._cantidad(self.saldo_d, self.ubic['DESP']), 7.5,
+                               msg="3.33.0: lo que traiga una orden vieja de Empaque ya no se suma al desperdicio")
 
     def test_66_desperdicio_de_empaque_sin_rollos_de_desperdicio(self):
-        """A3.3b: aunque Inspección no clasifique Desperdicio, lo que Empaque pesa sale como Saldo Desperdicio."""
+        """3.33.0: lo que traiga una orden vieja de Empaque ya no genera Saldo Desperdicio."""
         orden_m, orden_kg, final = self._bano_en_empaque()
         self._pesar_desperdicio_empaque(orden_m, 3.0)
         self._clasificar_en_empaque(orden_m, final)
         orden_m.button_mark_done()
+        self._almacen_auto(orden_m)
         self.assertEqual(orden_m.state, 'done')
-        self.assertAlmostEqual(self._cantidad(self.saldo_d, self.ubic['DESP']), 3.0)
+        self.assertAlmostEqual(self._cantidad(self.saldo_d, self.ubic['DESP']), 0.0)
         self.assertAlmostEqual(self._cantidad(self.prod_m, self.ubic['PQ'], final.name), 585.0)
 
     def test_67_desperdicio_de_empaque_con_un_bano_de_puros_saldos(self):
@@ -1555,7 +1593,7 @@ class TestInspeccionEstacion(TransactionCase):
         self._empaque_confirma_todos(orden_m)
         orden_m.button_mark_done()
         self.assertEqual(orden_m.state, 'cancel')
-        self.assertAlmostEqual(self._cantidad(self.saldo_d, self.ubic['DESP']), 19.0)
+        self.assertAlmostEqual(self._cantidad(self.saldo_d, self.ubic['DESP']), 17.0)
 
     def test_68_empaque_ya_no_pesa_desperdicio(self):
         """3.29.0 (junta del piloto): se retiró el pesaje de desperdicio de Empaque (botón y ventana)."""
@@ -1608,6 +1646,7 @@ class TestInspeccionEstacion(TransactionCase):
         self._clasificar_en_empaque(orden_m, final)
         self.assertEqual(final.estado, 'clasificado')
         orden_m.button_mark_done()
+        self._almacen_auto(orden_m)
         self.assertEqual(orden_m.state, 'done')
         self.assertEqual(wo_c.state, 'done')
         self.assertEqual(final.estado, 'registrado')
@@ -1631,6 +1670,7 @@ class TestInspeccionEstacion(TransactionCase):
         self.assertEqual(final.estado, 'inspeccionado', "3.16.0: la orden nueva espera a Empaque")
         self._empaque_confirma_todos(nueva)
         nueva.button_mark_done()
+        self._almacen_auto(nueva)
         self.assertEqual(nueva.state, 'done')
         self.assertEqual(final.estado, 'registrado')
         self.assertAlmostEqual(self._cantidad(self.prod_m, self.ubic['PQ'], final.name), 585.0)
@@ -1667,12 +1707,13 @@ class TestInspeccionEstacion(TransactionCase):
         """3.15.0 (diseño §2, §8 paso 13 y §16): un baño sin primera ni FE pero con Segunda ya no se cancela: la orden en
         metros cierra con la Segunda en metros, con su lote, a 16; el desperdicio sale en kg como subproducto a 17."""
         orden_m, orden_kg, wo, rollos = self._bano((40.0,))
-        self._inspeccionar(orden_kg, wo, rollos, 30.5, 320.0, 'SEGUNDA', termina=False)
+        self._inspeccionar(orden_kg, wo, rollos, 30.5, 320.0, 'SEGUNDA')
         self._inspeccionar(orden_kg, wo, rollos, 9.0, 80.0, 'DESP')
         orden_kg.button_mark_done()
         self.assertEqual(orden_kg.state, 'done')
         self._empaque_confirma_todos(orden_m)
         orden_m.button_mark_done()
+        self._almacen_auto(orden_m)
         self.assertEqual(orden_m.state, 'done', "La Segunda es tela en metros: la orden en metros no se cancela")
         segunda = orden_kg.rollo_final_kg_ids.filtered(lambda r: r.clasificacion == 'SEGUNDA')
         self.assertEqual(segunda.product_id, self.prod_m)
@@ -1689,6 +1730,7 @@ class TestInspeccionEstacion(TransactionCase):
         final = orden_kg.rollo_final_kg_ids
         final.write({'clasificacion_final': 'SEGUNDA', 'metros_final': 580.0, 'estado': 'clasificado'})
         orden_m.button_mark_done()
+        self._almacen_auto(orden_m)
         self.assertEqual(orden_m.state, 'done')
         self.assertAlmostEqual(self._cantidad(self.prod_m, self.ubic['SEGUNDA'], final.name), 580.0)
         self.assertFalse(self._cantidad(self.prod_m, self.ubic['PQ']))
@@ -1744,7 +1786,7 @@ class TestInspeccionEstacion(TransactionCase):
         («J…-F001») y los kg de Inspección; la orden en metros consume esos lotes; al cerrarla, la tela y los saldos entran
         a la Ubic. 10 y transferencias internas los pasan a 14 / 17."""
         orden_m, orden_kg, wo, rollos = self._bano((40.0,))
-        self._inspeccionar(orden_kg, wo, rollos, 30.6, 320.0, 'PQ', termina=False)
+        self._inspeccionar(orden_kg, wo, rollos, 30.6, 320.0, 'PQ')
         self._inspeccionar(orden_kg, wo, rollos, 9.0, 40.0, 'DESP')
         salida = orden_kg.location_dest_id
         orden_kg.button_mark_done()
@@ -1759,6 +1801,7 @@ class TestInspeccionEstacion(TransactionCase):
         self._empaque_confirma_todos(orden_m)
         self._pesar_desperdicio_empaque(orden_m, 2.5)
         orden_m.button_mark_done()
+        self._almacen_auto(orden_m)
         self.assertEqual(orden_m.state, 'done')
         consumo = orden_m.move_raw_ids.filtered(lambda m: m.product_id == self.prod_kg).move_line_ids
         self.assertEqual(sorted(consumo.mapped('lot_id.name')), sorted([pq.name, desp.name]))
@@ -1766,11 +1809,12 @@ class TestInspeccionEstacion(TransactionCase):
         # La tela y el desperdicio quedaron en su calidad y la 10 sin saldo de lo producido.
         self.assertAlmostEqual(self._cantidad(self.prod_m, self.ubic['PQ'], pq.name), 320.0)
         self.assertFalse(self._cantidad(self.prod_m, salida))
-        self.assertAlmostEqual(self._cantidad(self.saldo_d, self.ubic['DESP']), desp.kg_neto + 2.5)
+        self.assertAlmostEqual(self._cantidad(self.saldo_d, self.ubic['DESP']), desp.kg_neto)  # 3.33.0: el peso de Empaque se ignora
         self.assertFalse(self._cantidad(self.saldo_d, salida))
         traspasos = self.env['stock.picking'].search([('origin', 'ilike', orden_m.name), ('state', '=', 'done')])
-        self.assertEqual(sorted(traspasos.mapped('location_dest_id').ids), sorted([self.ubic['PQ'].id, self.ubic['DESP'].id]))
-        self.assertEqual(set(traspasos.mapped('location_id').ids), {salida.id})
+        # 3.33.0: el destino va por línea (la cabecera es Stock) y el desperdicio sale del traslado de la orden en kg
+        self.assertEqual(set(traspasos.move_line_ids.location_dest_id.ids), {self.ubic['PQ'].id})
+        self.assertEqual(set(traspasos.move_line_ids.location_id.ids), {salida.id})
         self.assertEqual(set(traspasos.picking_type_id.mapped('code')), {'internal'})
 
     def test_77b_saldos_pasan_por_la_10_y_a_su_ubicacion(self):
@@ -1815,7 +1859,7 @@ class TestInspeccionEstacion(TransactionCase):
         self.assertEqual(traspaso.state, 'assigned', "Sin validar: Almacén la valida al recibir")
         self.assertFalse(self._cantidad(producto, self.ubic['DESP']))
         self.assertAlmostEqual(self._cantidad(producto, salida), 1.2)
-        traspaso.with_context(skip_backorder=True, skip_sanity_check=True, skip_immediate=True).button_validate()
+        self._almacen_valida(orden_kg)  # 3.33.0: Almacén lee las etiquetas y valida
         self.assertEqual(traspaso.state, 'done')
         self.assertAlmostEqual(self._cantidad(producto, self.ubic['DESP']), 1.2)
         self.assertFalse(self._cantidad(producto, salida))
@@ -1867,6 +1911,7 @@ class TestInspeccionEstacion(TransactionCase):
         orden_m, orden_kg, wo, rollos = self._bano((40.0,))
         self._inspeccionar(orden_kg, wo, rollos, 40.6, 460.0)
         final = orden_kg.rollo_final_kg_ids
+        final.bitacora_ids = rollos  # un baño anterior a 3.34.0 sí ligaba el rollo final con sus rollos de Rama
         Produccion = self.env['mrp.production']
         self.assertEqual(Produccion._insp_consumo_lotes(final), [(rollos.lot_id, 40.0)])
         lote = Produccion._insp_lote(self.prod_kg, final.name, self.env.company)
@@ -1982,140 +2027,141 @@ class TestInspeccionEstacion(TransactionCase):
         self.assertEqual(set(traspasos.mapped('state')), {'assigned'}, "Sin validar: las valida Almacén")
         self.assertFalse(self._cantidad(self.prod_m, self.ubic['PQ']))
         self.assertAlmostEqual(self._cantidad(self.prod_m, salida), 460.0)
-        for traspaso in traspasos:
-            traspaso.with_context(skip_backorder=True, skip_sanity_check=True, skip_immediate=True).button_validate()
+        self._almacen_valida(orden_m)
         self.assertEqual(set(traspasos.mapped('state')), {'done'})
         self.assertAlmostEqual(self._cantidad(self.prod_m, self.ubic['PQ']), 460.0)
         self.assertFalse(self._cantidad(self.prod_m, salida))
 
-    # ------------------------------------------------------------------ 3.22.0: tramos y calidades (Junta 2026-11-13)
-    def _estacion(self, orden_kg, wo_insp, rollo, kg_bruto_rollo, **vals):
-        valores = {
-            'production_id': orden_kg.id, 'workorder_id': wo_insp.id, 'workcenter_id': self.revisadora.id,
-            'empleado_numero': '1', 'weighing_mode': 'manual', 'motivo_manual': 'Prueba sin báscula',
-            'rollo_codigos': rollo.name, 'kg_bruto': kg_bruto_rollo}
-        valores.update(vals)
-        return self.env['rollo.inspeccion.estacion.wizard'].create(valores)
-
-    def _tramo(self, estacion, metros, **vals):
-        """Ajuste de tramos (3.22.1/3.24.0): en INSPECCIONAR (rollo ya pesado) se pulsa «QUITAR TRAMO»; el tramo no se pesa:
-        sus kg son los teóricos (Rama − rollo) y los metros salen del rendimiento (o se capturan si la ficha no lo tiene).
-        Se aceptan con sus defectos: regresa a INSPECCIONAR y el tramo NO se guarda hasta registrar el rollo."""
-        accion = estacion.action_quitar_tramo()
-        wiz = self.env[accion['res_model']].browse(accion['res_id'])
-        valores = {'metros': metros, 'defecto_ids': [Command.set(self.defecto.ids)]}
-        valores.update(vals)
-        wiz.write(valores)
-        vuelta = wiz.action_confirmar()
-        self.assertEqual((vuelta['res_model'], vuelta['res_id']), (estacion._name, estacion.id))
-        self.assertFalse(self.env['mrp.rollo.tramo'].search([('bitacora_id', '=', estacion.bitacora_ids.id)]),
-                         "El tramo no se guarda sin registrar el rollo")
-        return wiz
-
-    def _registrar_con_tramo(self, orden_kg, wo_insp, rollo, kg_bruto_rollo, metros, metros_tramo,
-                             calidad='PQ', **vals):
-        estacion = self._estacion(orden_kg, wo_insp, rollo, kg_bruto_rollo, metros=metros, clasificacion=calidad,
-                                  **vals)
-        if calidad in ('SEGUNDA', 'FE'):
-            estacion.defecto_ids = [Command.set(self.defecto.ids)]
-        self._tramo(estacion, metros_tramo)
-        estacion.action_confirmar()
-        return estacion
-
-    def _juntar_tramos(self, orden_kg, wo_insp, kg_bruto, calidad='SEGUNDA', **vals):
+    # ------------------------------------------------------------------ 3.34.0: ETIQUETAR TRAMOS (pruebas en piso, 2026-12-08)
+    def _etiquetar_tramo(self, orden_kg, wo_insp, kg_bruto, calidad='SEGUNDA', **vals):
+        """ETIQUETAR TRAMOS: pesa y etiqueta un tramo de FE, Segunda o Desperdicio al final de la orden."""
         valores = {
             'workcenter_id': self.revisadora.id, 'empleado_numero': '1', 'weighing_mode': 'manual',
-            'motivo_manual': 'Prueba sin báscula', 'kg_bruto': kg_bruto, 'clasificacion': calidad}
+            'motivo_manual': 'Prueba sin báscula', 'kg_bruto': kg_bruto, 'clasificacion': calidad,
+            'metros': 20.0, 'defecto_ids': [Command.set(self.defecto.ids)]}
         valores.update(vals)
-        wiz = self.env['rollo.tramos.juntar.wizard'].with_context(
+        wiz = self.env['rollo.tramos.etiquetar.wizard'].with_context(
             default_production_id=orden_kg.id, default_workorder_id=wo_insp.id).create(valores)
         wiz.action_confirmar()
         return wiz
 
-    def test_83_tramos_se_acumulan_y_se_juntan_en_un_rollo_de_segunda(self):
-        """3.22.0/3.22.1: a cada rollo con defectos se le quita un tramo desde INSPECCIONAR; los tramos se acumulan por
-        baño y se juntan en un rollo nuevo de Segunda (lote, unión de defectos, parte de la orden). El baño no cierra sin
-        juntarlos."""
+    def test_83_tramos_se_etiquetan_al_final_con_su_numero_de_rollo(self):
+        """3.34.0: los tramos de FE y Segunda se pesan y etiquetan al final, tantos como hagan falta; 3.34.2: cada uno lleva su
+        propio consecutivo T001, T002 (no gasta número de rollo final), sin rollo de Rama ni tramos pendientes; el baño cierra normal."""
         orden_m, orden_kg, wo, rollos = self._bano((50.0, 40.0))
-        est = self._estacion(orden_kg, wo, rollos[0], 47.0 + 1.5)
-        t1 = self.env[est.action_quitar_tramo()['res_model']].search([], order='id desc', limit=1)
-        self.assertAlmostEqual(t1.kg_neto, 3.0, msg="Kg teóricos del tramo: Rama − neto de este rollo")
-        self.assertEqual(t1.kg_disponibles, t1.kg_neto)
-        self.assertEqual(orden_kg.tramos_pendientes_count, 0, "Sin registrar el rollo no hay tramo")
-        self._registrar_con_tramo(orden_kg, wo, rollos[0], 47.0 + 1.5, 560.0, 20.0)  # tramo teórico 3.0 kg
-        self.assertEqual(orden_kg.tramos_pendientes_count, 1)
-        self.assertEqual(len(orden_kg.rollo_final_kg_ids), 1, "Solo el rollo sin el tramo; el tramo no tiene etiqueta")
-        with self.assertRaisesRegex(UserError, 'Faltan rollos'):
-            self._juntar_tramos(orden_kg, wo, 5.0 + 1.5)
-        self._registrar_con_tramo(orden_kg, wo, rollos[1], 38.0 + 1.5, 450.0, 15.0)  # tramo teórico 2.0 kg
-        self.assertEqual(orden_kg.tramos_pendientes_count, 2)
-        self.assertAlmostEqual(orden_kg.rollos_merma_kg, 0.0, msg="El tramo quitado no es merma")
-        self.assertFalse(orden_kg.inspeccion_completa_sin_cerrar, "Con tramos sin juntar el baño no se puede cerrar")
-        with self.assertRaisesRegex(UserError, 'sin juntar'):
-            orden_kg._validar_rollos_inspeccionados()
-        self._juntar_tramos(orden_kg, wo, 5.0 + 1.5)
-        tramos = orden_kg.rollo_final_kg_ids.filtered('es_tramos')
-        self.assertEqual(len(tramos), 1)
-        self.assertEqual(tramos.name, '%s-F003' % orden_kg.numero_bano)
-        self.assertEqual(tramos.clasificacion, 'SEGUNDA')
-        self.assertAlmostEqual(tramos.kg_neto, 5.0)
-        self.assertAlmostEqual(tramos.metros, 35.0, msg="Propone la suma de los tramos")
-        self.assertEqual(tramos.defecto_ids, self.defecto)
-        self.assertEqual(len(tramos.tramo_ids), 2)
-        self.assertFalse(tramos.bitacora_ids, "No es de un rollo de Rama: salió de los tramos")
-        self.assertTrue(tramos.zpl_etiqueta)
-        self.assertEqual(orden_kg.tramos_pendientes_count, 0)
-        orden_kg._validar_rollos_inspeccionados()
+        self._inspeccionar(orden_kg, wo, rollos, 47.0 + 1.5, 560.0)
+        self._inspeccionar(orden_kg, wo, rollos, 38.0 + 1.5, 450.0)
+        self._etiquetar_tramo(orden_kg, wo, 5.0 + 1.5, 'SEGUNDA', metros=35.0)
+        self._etiquetar_tramo(orden_kg, wo, 2.0 + 1.5, 'FE', metros=12.0, no_empalmes=1)
+        tramos = orden_kg.rollo_final_kg_ids.filtered('es_tramos').sorted('secuencia')
+        self.assertEqual(tramos.mapped('name'), ['%s-T001' % orden_kg.numero_bano, '%s-T002' % orden_kg.numero_bano])
+        self.assertEqual(sorted(orden_kg.rollo_final_kg_ids.filtered(lambda r: not r.es_tramos).mapped('name')),
+                         ['%s-F001' % orden_kg.numero_bano, '%s-F002' % orden_kg.numero_bano], 'Los finales siguen continuos')
+        self.assertIn('%s-T001' % orden_kg.numero_bano, tramos[0]._zpl_etiqueta(), 'El código de barras lleva T001')
+        self.assertEqual(tramos.mapped('clasificacion'), ['SEGUNDA', 'FE'])
+        self.assertAlmostEqual(tramos[0].kg_neto, 5.0)
+        self.assertAlmostEqual(tramos[0].metros, 35.0, msg='Los metros los captura el operador')
+        self.assertFalse(tramos.bitacora_ids, 'No salen de un rollo de Rama')
+        self.assertTrue(all(tramos.mapped('zpl_etiqueta')))
+        # La merma es del baño completo: Rama 90 kg contra 47 + 38 + 5 + 2 = 92 kg registrados (sobran 2 por las básculas).
+        self.assertAlmostEqual(orden_kg.rollos_final_kg, 92.0)
+        self.assertAlmostEqual(orden_kg.rollos_merma_kg, -2.0)
         self._cerrar_bano(orden_kg)
-        self.assertEqual(orden_kg.state, 'done')
-        self.assertAlmostEqual(self._cantidad(self.prod_m, self.ubic['SEGUNDA'], tramos.name), 35.0)
+        self.assertEqual((orden_kg.state, orden_m.state), ('done', 'done'))
+        self.assertAlmostEqual(self._cantidad(self.prod_m, self.ubic['SEGUNDA'], tramos[0].name), 35.0)
+        self.assertAlmostEqual(self._cantidad(self.prod_m, self.ubic['FE'], tramos[1].name), 12.0)
         self.assertAlmostEqual(self._cantidad(self.prod_m, self.ubic['PQ']), 1010.0)
 
-    def test_83b_tramos_en_rollos_independientes_con_desperdicio_y_sin_tara(self):
-        """3.28.0 (junta del piloto): los tramos no se juntan siempre en un solo rollo. Se eligen los de cada rollo, cada
-        grupo con su calidad (FE, Segunda o Desperdicio) y su número de rollo; la tara es opcional; el Desperdicio se
-        registra como DESPERDICIO TEJIDO."""
-        desp = self.env['product.product'].search([('default_code', '=', 'DESPERDICIO TEJIDO')], limit=1) \
-            or self._producto('DESPERDICIO TEJIDO', self.kg)
-        orden_m, orden_kg, wo, rollos = self._bano((50.0, 40.0, 30.0))
-        for rollo, bruto in zip(rollos, (47.0 + 1.5, 38.0 + 1.5, 28.0 + 1.5)):
-            self._registrar_con_tramo(orden_kg, wo, rollo, bruto, 500.0, 10.0)
-        tramos = orden_kg.tramo_ids.sorted('id')
-        self.assertEqual(len(tramos), 3)
-        Wizard = self.env['rollo.tramos.juntar.wizard'].with_context(
+    def test_83b_desperdicio_de_tramos_es_otra_partida_con_su_propio_lote(self):
+        """3.34.2: el tramo de Desperdicio se etiqueta DESPERDICIO TEJIDO (T001, sin metros) y es su propia línea y lote,
+        aparte de la partida del desperdicio de Rama: dos etiquetas para leer en el traslado a la 17."""
+        self.env['ir.config_parameter'].sudo().set_param('quimibond_rollos_bitacora.validar_traspasos_calidad', False)
+        tejido, _orillas = self._desperdicios_de_rama()
+        orden_m, orden_kg, wo, rollos = self._bano((50.0,))
+        wo_rama = orden_kg.workorder_ids.filtered(lambda w: w.name == 'RAMA')
+        self._subproducto_rama(orden_kg, tejido)
+        orden_kg._rama_registrar_desperdicio(wo_rama, 1.2, 'Operador', False, tipo='tejido')
+        self._inspeccionar(orden_kg, wo, rollos, 47.0 + 1.5, 560.0)
+        self._etiquetar_tramo(orden_kg, wo, 2.0, 'DESP', con_tara=False, metros=0.0)
+        rollo = orden_kg.rollo_final_kg_ids.filtered('es_tramos')
+        movimiento = orden_kg.move_finished_ids.filtered(lambda m: m.product_id == tejido)
+        self.assertEqual((rollo.estado, rollo.product_id, rollo.secuencia), ('registrado', tejido, 1))
+        self.assertTrue(rollo.name.endswith('-T001'), rollo.name)
+        self.assertEqual(rollo.lot_id.name, rollo.name, 'Su propio lote, el de su etiqueta')
+        self.assertNotEqual(rollo.lot_id, orden_kg.desperdicio_lote_id)
+        self.assertEqual(len(movimiento.move_line_ids), 2, 'Dos líneas: la de Rama y la del tramo')
+        self.assertAlmostEqual(sum(movimiento.move_line_ids.mapped('quantity')), 3.2)
+        self.assertAlmostEqual(movimiento.move_line_ids.filtered(lambda l: l.lot_id == orden_kg.desperdicio_lote_id).quantity, 1.2)
+        self.assertAlmostEqual(movimiento.product_uom_qty, 3.2)
+        self.assertAlmostEqual(orden_kg.desperdicio_tramos_kg, 2.0)
+        self.assertEqual(rollo.tara, 0.0)
+        self.assertIn('PRODUCTO: DESPERDICIO TEJIDO', rollo._zpl_etiqueta())
+        siguiente = self.env['mrp.rollo.final']._siguiente_secuencia(orden_m, orden_kg)
+        self.assertEqual(siguiente, 2, 'El tramo no gasta número del consecutivo de rollos finales')
+        # Si Rama pesa su desperdicio después, no pierde lo de los tramos.
+        orden_kg2 = self._bano((50.0,))[1]
+        wo_rama2 = orden_kg2.workorder_ids.filtered(lambda w: w.name == 'RAMA')
+        wo_insp2 = orden_kg2.workorder_ids.filtered(lambda w: w.workcenter_id == self.revisadora)
+        self._subproducto_rama(orden_kg2, tejido)
+        self._etiquetar_tramo(orden_kg2, wo_insp2, 2.0, 'DESP', con_tara=False, metros=0.0)
+        orden_kg2._rama_registrar_desperdicio(wo_rama2, 1.2, 'Operador', False, tipo='tejido')
+        linea = orden_kg2.move_finished_ids.filtered(lambda m: m.product_id == tejido).move_line_ids
+        self.assertEqual((len(linea), round(sum(linea.mapped('quantity')), 3)), (2, 3.2))
+        self.assertAlmostEqual(linea.filtered(lambda l: l.lot_id == orden_kg2.desperdicio_lote_id).quantity, 1.2,
+                               msg='Rama conserva su partida aunque pese después')
+        # Al cerrar, dos partidas a la 17: la del lote del mes (Rama) y la del tramo.
+        self._cerrar_bano(orden_kg)
+        self._almacen_valida(orden_m, orden_kg)
+        self.assertAlmostEqual(self._cantidad(tejido, self.ubic['DESP'], rollo.lot_id.name), 2.0)
+        self.assertAlmostEqual(self._cantidad(tejido, self.ubic['DESP'], orden_kg.desperdicio_lote_id.name), 1.2)
+
+    def test_83e_anular_el_tramo_de_desperdicio_quita_solo_sus_kg(self):
+        tejido, _orillas = self._desperdicios_de_rama()
+        orden_m, orden_kg, wo, rollos = self._bano((50.0,))
+        wo_rama = orden_kg.workorder_ids.filtered(lambda w: w.name == 'RAMA')
+        self._subproducto_rama(orden_kg, tejido)
+        orden_kg._rama_registrar_desperdicio(wo_rama, 1.2, 'Operador', False, tipo='tejido')
+        self._etiquetar_tramo(orden_kg, wo, 2.0, 'DESP', con_tara=False, metros=0.0)
+        rollo = orden_kg.rollo_final_kg_ids.filtered('es_tramos')
+        movimiento = orden_kg.move_finished_ids.filtered(lambda m: m.product_id == tejido)
+        self.assertAlmostEqual(sum(movimiento.move_line_ids.mapped('quantity')), 3.2)
+        rollo.action_anular()
+        self.assertFalse(orden_kg.rollo_final_kg_ids.filtered('es_tramos'))
+        self.assertAlmostEqual(sum(movimiento.move_line_ids.mapped('quantity')), 1.2, msg='Queda lo que pesó Rama')
+        self.assertAlmostEqual(orden_kg.desperdicio_tramos_kg, 0.0)
+
+    def test_84_tramo_validaciones(self):
+        orden_m, orden_kg, wo, rollos = self._bano((10.0,))
+        Wizard = self.env['rollo.tramos.etiquetar.wizard'].with_context(
             default_production_id=orden_kg.id, default_workorder_id=wo.id)
         base = {'workcenter_id': self.revisadora.id, 'empleado_numero': '1', 'weighing_mode': 'manual',
-                'motivo_manual': 'Prueba sin báscula'}
-        self.assertEqual(Wizard.create(base).tramo_ids, tramos, 'Por defecto propone todos los pendientes')
-        # Grupo 1: dos tramos en un rollo de FE (con tara).
-        fe = Wizard.create(dict(base, tramo_ids=[Command.set(tramos[:2].ids)], kg_bruto=6.5, clasificacion='FE',
-                                defecto_ids=[Command.set(self.defecto.ids)], metros=20.0))
-        fe.action_confirmar()
-        self.assertEqual(tramos[:2].mapped('rollo_final_id'), orden_kg.rollo_final_kg_ids.filtered('es_tramos'))
-        self.assertFalse(tramos[2].rollo_final_id, 'El tercero queda pendiente')
-        # Grupo 2: el tercero, como Desperdicio, sin tara ni metros.
-        otro = Wizard.create(base)
-        self.assertEqual(otro.tramo_ids, tramos[2], 'Solo quedan los pendientes')
-        otro.write({'con_tara': False, 'kg_bruto': 2.0, 'clasificacion': 'DESP', 'metros': 0.0,
-                    'defecto_ids': [Command.set(self.defecto.ids)]})
-        self.assertFalse(otro.tara_faltante)
-        self.assertEqual(otro.kg_neto, 2.0, 'Sin tara el neto es el bruto')
-        otro.action_confirmar()
-        finales = orden_kg.rollo_final_kg_ids.filtered('es_tramos').sorted('secuencia')
-        self.assertEqual(finales.mapped('clasificacion'), ['FE', 'DESP'])
-        self.assertEqual(finales[1].tara, 0.0)
-        self.assertEqual(len(set(finales.mapped('name'))), 2, 'Cada grupo con su número de rollo')
-        self.assertFalse(orden_kg.tramos_pendientes_count)
-        with self.assertRaisesRegex(UserError, 'No hay tramos'):
-            Wizard.create(dict(base, kg_bruto=1.0, clasificacion='FE')).action_confirmar()
-        self.assertEqual(self.env['mrp.rollo.final']._producto_saldo('DESP'), desp)
-        # Al cerrar el baño, el desperdicio de tramos entra como DESPERDICIO TEJIDO (kg) a la 17.
-        self.env['ir.config_parameter'].sudo().set_param('quimibond_rollos_bitacora.validar_traspasos_calidad', False)
-        self._cerrar_bano(orden_kg)
-        self.env['stock.picking'].search([('origin', 'ilike', orden_m.name), ('state', '=', 'assigned')]).with_context(
-            skip_backorder=True, skip_sanity_check=True, skip_immediate=True).button_validate()
-        self.assertEqual(orden_kg.state, 'done')
-        self.assertAlmostEqual(self._cantidad(desp, self.ubic['DESP']), 2.0)
+                'motivo_manual': 'Prueba sin báscula', 'metros': 20.0, 'defecto_ids': [Command.set(self.defecto.ids)]}
+        with self.assertRaises(Exception):  # la calidad del tramo es obligatoria: se pregunta al entrar
+            Wizard.create(dict(base, kg_bruto=5.0))
+        with self.assertRaisesRegex(UserError, 'peso bruto'):
+            Wizard.create(dict(base, clasificacion='FE', kg_bruto=0.0)).action_confirmar()
+        with self.assertRaisesRegex(UserError, 'defecto'):
+            Wizard.create(dict(base, clasificacion='FE', kg_bruto=5.0, defecto_ids=[Command.clear()])).action_confirmar()
+        with self.assertRaisesRegex(UserError, 'metros'):
+            Wizard.create(dict(base, clasificacion='SEGUNDA', kg_bruto=5.0, metros=0.0)).action_confirmar()
+        wiz = Wizard.create(dict(base, clasificacion='SEGUNDA', kg_bruto=5.0, metros=50.0))
+        self.assertTrue(wiz.lote_name.endswith('-T001'))
+        self.assertTrue(Wizard.create(dict(base, clasificacion='DESP', kg_bruto=5.0, metros=0.0)).lote_name.endswith('-T001'))
+        orden_kg.action_cancel()
+        with self.assertRaisesRegex(UserError, 'cerrada o cancelada'):
+            wiz.action_confirmar()
+
+    def test_84b_alerta_de_metros_del_tramo_contra_la_ficha(self):
+        orden_m, orden_kg, wo, rollos = self._bano((10.0,))
+        Wizard = type(self.env['rollo.tramos.etiquetar.wizard'])
+        with patch.object(Wizard, '_rendimiento_acabado', return_value=11.8):
+            wiz = self.env['rollo.tramos.etiquetar.wizard'].new({
+                'production_id': orden_kg.id, 'workorder_id': wo.id, 'kg_bruto': 6.5, 'clasificacion': 'FE',
+                'metros': 5.0})
+            self.assertAlmostEqual(wiz.metros_teoricos, 5.0 * 11.8)
+            self.assertIn('teóricos', wiz.alertas)
+            wiz.metros = 59.0
+            self.assertFalse(wiz.alertas)
 
     def test_83c_los_rollos_entran_a_liberacion_con_clasificacion_y_defectos(self):
         """3.30.0 (junta del piloto): todos los rollos entran a Toluca/Stock/Liberación sin transferencias 10 → calidad; el
@@ -2126,9 +2172,9 @@ class TestInspeccionEstacion(TransactionCase):
         stock = self.ubic['PQ'].location_id
         liberacion = self.env['stock.location'].create({'name': 'Liberación', 'location_id': stock.id, 'usage': 'internal'})
         orden_m, orden_kg, wo, rollos = self._bano((50.0, 40.0))
-        self._registrar_con_tramo(orden_kg, wo, rollos[0], 47.0 + 1.5, 560.0, 20.0)  # PQ con tramo de 3 kg
-        self._inspeccionar(orden_kg, wo, rollos[1], 40.6, 450.0, 'SEGUNDA')
-        self._juntar_tramos(orden_kg, wo, 5.0, calidad='FE')
+        self._inspeccionar(orden_kg, wo, rollos, 47.0 + 1.5, 560.0)  # PQ
+        self._inspeccionar(orden_kg, wo, rollos, 40.6, 450.0, 'SEGUNDA')
+        self._etiquetar_tramo(orden_kg, wo, 5.0, 'FE')
         self._cerrar_bano(orden_kg)
         self.assertEqual(orden_kg.state, 'done')
         self.assertEqual(orden_m.state, 'done')
@@ -2166,12 +2212,34 @@ class TestInspeccionEstacion(TransactionCase):
         wiz.action_confirmar()
         self.assertTrue(r1.liberado_lab)
         self.assertFalse(r2.liberado_lab)
+        # 3.32.0: con liberación parcial, Empaque ve el rollo liberado (CLASIFICAR disponible) y el seguimiento cuenta 1 de 2.
+        self.assertTrue(orden_m.clasificacion_disponible)
+        self.assertEqual((orden_m.liberacion_pq_total, orden_m.liberacion_liberados, orden_m.liberacion_por_liberar,
+                          orden_m.liberacion_estado), (2, 1, 1, 'parcial'))
+        self.assertIn(orden_m, self.env['mrp.production']._ordenes_en_liberacion())
+        accion = self.env['mrp.production'].action_lista_ordenes_liberacion()
+        self.assertIn(orden_m.id, accion['domain'][0][2])
+        registro = self.env['mrp.rollo.final'].search([('liberado_lab', '=', True), ('production_m_id', '=', orden_m.id)])
+        self.assertEqual(registro, r1)
         self.assertFalse(orden_m.liberada_lab, 'Falta un rollo: la orden no queda liberada')
         self.assertTrue(orden_m.liberacion_lab_pendiente)
+        # 3.32.3: el asistente de Empaque avisa desde que se escanea el PQ sin liberar; el liberado sí se puede clasificar.
+        Clasif = self.env['rollo.empaque.clasificacion.wizard']
+        base = {'production_id': orden_m.id, 'empleado_numero': '1'}
+        self.assertTrue(Clasif.create(dict(base, codigo=r2.name)).pendiente_lab)
+        self.assertFalse(Clasif.create(dict(base, codigo=r1.name)).pendiente_lab)
+        # 3.32.3: el rollo de Desperdicio ya registrado (Juntar Tramos) no sale en la lista de Empaque ni suma kg/metros.
+        desp = self.env['mrp.rollo.final'].create({
+            'name': 'DESPTEST-0001', 'secuencia': 99, 'production_id': orden_kg.id, 'production_m_id': orden_m.id,
+            'clasificacion': 'DESP', 'estado': 'registrado', 'kg_neto': 1.0, 'metros': 0.0, 'es_tramos': True})
+        self.assertIn(desp, orden_m.rollo_final_m_ids)
+        self.assertNotIn(desp, orden_m.rollo_final_m_empaque_ids)
+        self.assertEqual(orden_m.rollo_final_m_empaque_ids, r1 | r2)
         with self.assertRaisesRegex(UserError, 'pendiente de liberar'):
             self._clasificar_en_empaque_sin_lab(orden_m, r2)
         self._clasificar_en_empaque_sin_lab(orden_m, r1)
         orden_m.button_mark_done()
+        self._almacen_auto(orden_m)
         self.assertEqual(orden_m.state, 'done')
         self.assertEqual((r1.estado, r2.estado), ('registrado', 'inspeccionado'))
         self.assertAlmostEqual(self._cantidad(self.prod_m, self.ubic['PQ'], r1.lot_id.name), 585.0)
@@ -2186,6 +2254,7 @@ class TestInspeccionEstacion(TransactionCase):
         self.assertTrue(parcial.liberada_lab)
         self._clasificar_en_empaque_sin_lab(parcial, r2)
         parcial.button_mark_done()
+        self._almacen_auto(parcial)
         self.assertEqual((parcial.state, r2.estado), ('done', 'registrado'))
         self.assertAlmostEqual(self._cantidad(self.prod_m, self.ubic['PQ'], r2.lot_id.name), 470.0)
 
@@ -2196,128 +2265,6 @@ class TestInspeccionEstacion(TransactionCase):
             'weighing_mode': 'manual', 'motivo_manual': 'Prueba sin báscula'})
         return wiz.action_confirmar()
 
-    def test_84_tramo_validaciones(self):
-        orden_m, orden_kg, wo, rollos = self._bano((10.0, 20.0))
-        sin_pesar = self._estacion(orden_kg, wo, rollos[0], 0.0)
-        with self.assertRaisesRegex(UserError, 'Primero pesa'):
-            sin_pesar.action_quitar_tramo()
-        completo = self._estacion(orden_kg, wo, rollos[0], 11.5)  # neto 10 = Rama: no hay diferencia
-        with self.assertRaisesRegex(UserError, 'no hay diferencia'):
-            completo.action_quitar_tramo()
-        varios = self._estacion(orden_kg, wo, rollos[0], 8.0, rollo_codigos=' '.join(rollos.mapped('name')))
-        with self.assertRaisesRegex(UserError, 'un solo rollo'):
-            varios.action_quitar_tramo()
-        estacion = self._estacion(orden_kg, wo, rollos[0], 5.5)  # rollo 4 kg
-        with self.assertRaisesRegex(UserError, 'defecto'):
-            self._tramo(estacion, 10.0, defecto_ids=[Command.clear()])
-        with self.assertRaisesRegex(UserError, 'metros'):
-            self._tramo(estacion, 0.0)
-        self._inspeccionar(orden_kg, wo, rollos[1], 20.5, 230.0)
-        ya = self._estacion(orden_kg, wo, rollos[1], 8.0)
-        with self.assertRaisesRegex(UserError, 'ya fue inspeccionado'):
-            ya.action_quitar_tramo()
-        # el rollo cambia de peso después de capturar el tramo: se valida al registrar
-        est = self._estacion(orden_kg, wo, rollos[0], 8.0, metros=60.0, clasificacion='PQ')  # rollo 6.5
-        self._tramo(est, 10.0)  # tramo teórico 3.5
-        self.assertAlmostEqual(est.tramo_kg_neto, 3.5)
-        est.kg_bruto = 9.0  # el rollo pesa 7.5: el tramo teórico se recalcula (2.5), no se pesa
-        self.assertAlmostEqual(est.tramo_kg_neto, 2.5)
-        est.kg_bruto = 8.0
-        est.action_confirmar()
-        self.assertTrue(orden_kg.tramo_ids.teorico)
-        self.assertAlmostEqual(orden_kg.tramo_ids.kg_neto, 3.5)
-        self.assertEqual(orden_kg.tramos_pendientes_count, 1)
-        with self.assertRaisesRegex(UserError, 'defecto'):
-            self._juntar_tramos(orden_kg, wo, 5.0, defecto_ids=[Command.clear()])
-        with self.assertRaisesRegex(UserError, 'Elige la calidad'):
-            self._juntar_tramos(orden_kg, wo, 5.0, calidad=False)
-        self.assertEqual(orden_kg.tramos_pendientes_count, 1)
-
-    def test_84b_sin_tramos_no_hay_que_juntar(self):
-        orden_m, orden_kg, wo, rollos = self._bano((40.0,))
-        self._inspeccionar(orden_kg, wo, rollos, 40.5, 400.0)
-        with self.assertRaisesRegex(UserError, 'No hay tramos'):
-            self._juntar_tramos(orden_kg, wo, 5.0)
-
-    def test_87_alerta_sin_tramo_confirmacion_y_variables_iniciales(self):
-        """3.22.1: rollo menor a Rama sin tramo → alerta y confirmación (por defecto NO); suma mayor a Rama → error; al
-        abrir el rollo sin pesarlo la merma y las alertas están en cero."""
-        orden_m, orden_kg, wo, rollos = self._bano((50.0,))
-        base = {
-            'production_id': orden_kg.id, 'workorder_id': wo.id, 'workcenter_id': self.revisadora.id,
-            'empleado_numero': '1', 'weighing_mode': 'manual', 'motivo_manual': 'Prueba sin báscula',
-            'rollo_codigos': rollos.name}
-        sin_pesar = self.env['rollo.inspeccion.estacion.wizard'].create(base)
-        self.assertEqual((sin_pesar.merma_kg, sin_pesar.merma_pct, sin_pesar.metros_teoricos), (0.0, 0.0, 0.0))
-        self.assertFalse(sin_pesar.alertas)
-        self.assertFalse(sin_pesar.sin_tramo_alerta)
-        # 40 kg netos de 50 de Rama, sin tramo
-        wiz = self.env['rollo.inspeccion.estacion.wizard'].create(dict(base, kg_bruto=41.5, metros=400.0,
-                                                                       clasificacion='PQ'))
-        self.assertTrue(wiz.sin_tramo_alerta)
-        self.assertFalse(wiz.confirma_sin_tramo, "Por defecto NO")
-        with self.assertRaisesRegex(UserError, 'no se ha quitado ningún tramo'):
-            wiz.action_confirmar()
-        self.assertFalse(orden_kg.rollo_final_kg_ids)
-        # confirmando, se registra
-        wiz.confirma_sin_tramo = True
-        wiz.action_confirmar()
-        self.assertEqual(len(orden_kg.rollo_final_kg_ids), 1)
-
-    def test_87a_tramo_con_rendimiento_calcula_los_metros(self):
-        """3.24.1: con rendimiento en la ficha, «Quitar tramo» propone los metros teóricos (kg teóricos × rendimiento);
-        antes salían en 0.00 porque el asistente se creaba con metros=0."""
-        orden_m, orden_kg, wo, rollos = self._bano((10.0,))
-        estacion = self._estacion(orden_kg, wo, rollos, 8.0, metros=80.0, clasificacion='PQ')  # neto 6.5 de 10 kg
-        Wizard = type(estacion)
-        with patch.object(Wizard, '_rendimiento_acabado', return_value=11.8):
-            accion = estacion.action_quitar_tramo()
-            wiz = self.env[accion['res_model']].browse(accion['res_id'])
-            self.assertAlmostEqual(wiz.kg_neto, 3.5)
-            self.assertAlmostEqual(wiz.metros, 41.3, msg="3.5 kg × 11.8 m/kg")
-            wiz.write({'defecto_ids': [Command.set(self.defecto.ids)]})
-            wiz.action_confirmar()
-            self.assertAlmostEqual(estacion.tramo_metros, 41.3)
-
-    def test_87b_exceso_sobre_rama_pide_motivo_y_tolerancia(self):
-        """3.24.0: más kg que Rama ya no bloquea: pide confirmar con motivo (chatter); con el parámetro de tolerancia,
-        un exceso chico solo avisa."""
-        orden_m, orden_kg, wo, rollos = self._bano((50.0,))
-        sobra = self._estacion(orden_kg, wo, rollos, 53.0, metros=400.0, clasificacion='PQ')  # neto 51.5 de 50
-        self.assertTrue(sobra.exceso_alerta)
-        with self.assertRaisesRegex(UserError, 'motivo'):
-            sobra.action_confirmar()
-        sobra.write({'confirma_exceso': True, 'motivo_exceso': 'Básculas con tara distinta'})
-        sobra.action_confirmar()
-        self.assertIn('Básculas con tara distinta', ' '.join(orden_kg.message_ids.mapped('body')))
-        self.assertEqual(rollos.estado_inspeccion, 'inspeccionado')
-        final = orden_kg.rollo_final_kg_ids
-        self.assertAlmostEqual(final.exceso_rama_kg, 1.5)
-        self.assertAlmostEqual(final.exceso_rama_pct, 3.0)
-        self.assertEqual(final.exceso_rama_motivo, 'Básculas con tara distinta')
-        # con tolerancia del 5 %: 1.5 kg de 50 es 3 %, solo avisa
-        orden_m2, orden_kg2, wo2, rollos2 = self._bano((50.0,))
-        self.env['ir.config_parameter'].sudo().set_param('quimibond_rollos_bitacora.tolerancia_peso_pct', '5')
-        dentro = self._estacion(orden_kg2, wo2, rollos2, 53.0, metros=400.0, clasificacion='PQ')
-        self.assertFalse(dentro.exceso_alerta)
-        dentro.action_confirmar()
-        self.assertEqual(rollos2.estado_inspeccion, 'inspeccionado')
-        self.assertAlmostEqual(orden_kg2.rollo_final_kg_ids.exceso_rama_kg, 1.5, msg="Dentro de tolerancia también se mide")
-        self.assertFalse(orden_kg2.rollo_final_kg_ids.exceso_rama_motivo)
-
-    def test_88_con_tramo_no_hay_alerta_y_la_merma_lo_cuenta(self):
-        orden_m, orden_kg, wo, rollos = self._bano((50.0,))
-        wiz = self._estacion(orden_kg, wo, rollos, 41.5, metros=400.0, clasificacion='PQ')  # rollo 40 kg
-        self.assertTrue(wiz.sin_tramo_alerta)
-        self._tramo(wiz, 30.0)  # tramo teórico 10 kg: 40 + 10 = 50
-        self.assertAlmostEqual(wiz.tramo_kg_neto, 10.0)
-        self.assertAlmostEqual(wiz.merma_kg, 0.0)
-        self.assertFalse(wiz.sin_tramo_alerta)
-        wiz.action_confirmar()
-        self.assertEqual(rollos.estado_inspeccion, 'inspeccionado')
-        self.assertEqual(len(orden_kg.rollo_final_kg_ids), 1, "Solo el rollo sin el tramo; el tramo no tiene etiqueta")
-        self.assertAlmostEqual(orden_kg.tramo_ids.kg_neto, 10.0, msg="El tramo se guardó junto con el rollo")
-
     def test_85_solo_pq_fe_y_segunda_al_capturar(self):
         """3.22.0: el Desperdicio ya no es una calidad que se elija al inspeccionar un rollo (sí en Juntar Tramos, desde
         3.28.0); los metros son obligatorios en las tres."""
@@ -2327,19 +2274,6 @@ class TestInspeccionEstacion(TransactionCase):
         with self.assertRaisesRegex(UserError, 'metros'):
             self._inspeccionar(orden_kg, wo, rollos, 40.5, 0.0, 'PQ')
         self.assertNotIn('DESP', [c for c, _n in self.env['rollo.inspeccion.estacion.wizard']._fields['clasificacion'].selection])
-
-    def test_86_anular_el_rollo_de_tramos_libera_los_tramos(self):
-        orden_m, orden_kg, wo, rollos = self._bano((40.0,))
-        self._registrar_con_tramo(orden_kg, wo, rollos, 36.0 + 1.5, 400.0, 20.0)
-        self._juntar_tramos(orden_kg, wo, 3.0 + 1.5, calidad='FE')
-        tramos = orden_kg.rollo_final_kg_ids.filtered('es_tramos')
-        self.assertEqual(tramos.clasificacion, 'FE')
-        self.assertFalse(orden_kg.tramos_pendientes_count)
-        with self.assertRaisesRegex(UserError, 'ya se juntó'):
-            tramos.tramo_ids.unlink()
-        tramos.action_anular()
-        self.assertEqual(orden_kg.tramos_pendientes_count, 1, "Anular el rollo de tramos deja el tramo pendiente")
-        self.assertFalse(orden_kg.rollo_final_kg_ids.filtered('es_tramos'))
 
     # ------------------------------------------------------------------ 3.23.0: dos desperdicios de Rama y rollos finales en la orden en metros
     def _subproducto_rama(self, orden_kg, producto):
@@ -2399,7 +2333,7 @@ class TestInspeccionEstacion(TransactionCase):
         traspasos = self.env['stock.picking'].search([
             ('origin', 'ilike', orden_kg.name), ('location_dest_id', '=', self.ubic['DESP'].id)])
         self.assertTrue(traspasos, 'Los dos desperdicios van a la 17 en una transferencia')
-        traspasos.with_context(skip_backorder=True, skip_sanity_check=True, skip_immediate=True).button_validate()
+        self._almacen_valida(orden_kg)
         for producto, kg in ((tejido, 2.25), (orillas, 2.0)):
             self.assertAlmostEqual(self._cantidad(producto, self.ubic['DESP']), kg, msg=producto.default_code)
 
@@ -2450,7 +2384,7 @@ class TestInspeccionEstacion(TransactionCase):
         antes la pestaña Rollos solo traía la lista de la orden en kg y en la orden en metros quedaba vacía."""
         vista = self.env['mrp.production'].get_view(
             self.env.ref('mrp.mrp_production_form_view').id, 'form')['arch']
-        self.assertRegex(vista, r'<field name="rollo_final_m_ids"[^>]*readonly="1"')
+        self.assertRegex(vista, r'<field name="rollo_final_m_empaque_ids"[^>]*readonly="1"')
         for campo in ('clasificacion_final', 'kg_registro', 'metros_registro'):
             self.assertIn(campo, vista)
         orden_m, orden_kg, wo, rollos = self._bano((50.0,))
@@ -2463,3 +2397,347 @@ class TestInspeccionEstacion(TransactionCase):
         self.assertEqual(finales.clasificacion_final, 'PQ')
         self.assertAlmostEqual(finales.kg_registro, finales.kg_neto)
         self.assertAlmostEqual(finales.metros_registro, 585.0)
+
+    # ------------------------------------------------------------------ 3.33.0: traslados abiertos para Almacén
+    def _traslados_de(self, orden, clave):
+        return self.env['stock.picking'].search([
+            ('origin', '=', orden.name), ('picking_type_id.sequence_code', '=', TIPOS_TRASLADO[clave][1])])
+
+    def _leer(self, traslado, codigo):
+        """Almacén lee una etiqueta: el escáner escribe el código en «Escanear código»."""
+        traslado.barcode_scan_batch = codigo
+        return traslado._onchange_barcode_scan_batch()
+
+    def test_91_los_desperdicios_del_bano_salen_en_un_traslado_abierto_que_almacen_lee(self):
+        """3.33.0 (Dirección, 2026-12-03): al cerrar la orden en kg, DESPERDICIO TEJIDO (lote del mes de Rama, con los kg de
+        ETIQUETAR TRAMOS) y DESPERDICIO ORILLAS (una bolsa por lote) salen en UN traslado DESPERDICIOS ACABADO de la
+        Ubic. 10 a la 17, abierto: cada etiqueta se lee y no se valida con etiquetas sin leer. La orden en metros no mueve
+        desperdicio."""
+        self.env['ir.config_parameter'].sudo().set_param('quimibond_rollos_bitacora.validar_traspasos_calidad', False)
+        tejido, orillas = self._desperdicios_de_rama()
+        orden_m, orden_kg, wo, rollos = self._bano((50.0,))
+        wo_rama = orden_kg.workorder_ids.filtered(lambda w: w.name == 'RAMA')
+        self._subproducto_rama(orden_kg, tejido)
+        self._subproducto_rama(orden_kg, orillas)
+        orden_kg._rama_registrar_desperdicio(wo_rama, 1.5, 'Operador', False, tipo='orillas')
+        orden_kg._rama_registrar_desperdicio(wo_rama, 0.5, 'Operador', False, tipo='orillas')
+        orden_kg._rama_registrar_desperdicio(wo_rama, 2.25, 'Operador', False, tipo='tejido')
+        self._inspeccionar(orden_kg, wo, rollos, 47.0 + 1.5, 560.0)
+        self._etiquetar_tramo(orden_kg, wo, 2.0, 'DESP', con_tara=False, metros=0.0)
+        tramo = orden_kg.rollo_final_kg_ids.filtered('es_tramos')
+        self.assertEqual(tramo.lot_id.name, tramo.name, '3.34.2: el tramo es su propio lote (T001), aparte del de Rama')
+        self.assertNotEqual(tramo.lot_id, orden_kg.desperdicio_lote_id)
+        movimiento = orden_kg.move_finished_ids.filtered(lambda m: m.product_id == tejido)
+        self.assertEqual(len(movimiento.move_line_ids), 2, 'Lote del mes de Rama y el rollo de tramos, por separado')
+        self.assertAlmostEqual(sum(movimiento.move_line_ids.mapped('quantity')), 4.25)
+        self.assertAlmostEqual(movimiento.product_uom_qty, 4.25)
+        self.assertIn(tramo.lot_id.name, tramo._zpl_etiqueta(), 'La etiqueta lleva el lote de la línea')
+        self._cerrar_bano(orden_kg)
+        traslado = self._traslados_de(orden_kg, 'DESP')
+        self.assertEqual(len(traslado), 1, 'Un solo traslado con los dos desperdicios')
+        self.assertEqual(traslado.picking_type_id.name, 'DESPERDICIOS ACABADO')
+        self.assertEqual(traslado.state, 'assigned', 'Abierto y reservado: lo valida Almacén')
+        self.assertEqual((traslado.location_id, traslado.location_dest_id), (orden_kg.location_dest_id, self.ubic['DESP']))
+        self.assertTrue(traslado.show_barcode_scan, 'Con escaneo de rollos habilitado')
+        lotes = traslado.move_line_ids.lot_id
+        self.assertEqual(len(lotes), 4, 'Lote del mes, rollo de tramos y dos bolsas de orillas')
+        self.assertIn(tramo.lot_id, lotes)
+        self.assertEqual(traslado.move_line_ids.location_dest_id, self.ubic['DESP'])
+        self.assertFalse(traslado.move_line_ids.filtered('picked'), 'Sin leer')
+        self.assertFalse(self._traslados_de(orden_m, 'DESP'), 'La orden en metros no mueve desperdicio')
+        with self.assertRaisesRegex(UserError, 'Faltan 4 etiqueta'):
+            traslado.button_validate()
+        for lote in lotes[:3]:
+            self._leer(traslado, lote.name)
+        with self.assertRaisesRegex(UserError, 'Faltan 1 etiqueta'):
+            traslado.button_validate()
+        repetida = self._leer(traslado, lotes[0].name)
+        self.assertEqual(repetida['tag'], 'display_notification', 'Una etiqueta ya leída avisa')
+        ajeno = self.env['stock.lot'].create({
+            'name': 'J99999-12-2026', 'product_id': tejido.id, 'company_id': self.env.company.id})
+        with self.assertRaisesRegex(UserError, 'no pertenece'):
+            self._leer(traslado, ajeno.name)
+        with self.assertRaisesRegex(UserError, 'no encontrado'):
+            self._leer(traslado, 'NO-EXISTE')
+        self._leer(traslado, lotes[3].name)
+        traslado.button_validate()
+        self.assertEqual(traslado.state, 'done')
+        self.assertAlmostEqual(self._cantidad(tejido, self.ubic['DESP']), 4.25)
+        self.assertAlmostEqual(self._cantidad(orillas, self.ubic['DESP']), 2.0)
+        self.assertFalse(self._cantidad(tejido, orden_kg.location_dest_id))
+
+    def test_92_la_tela_terminada_sale_en_un_traslado_de_entrada_con_el_destino_de_cada_rollo(self):
+        """3.33.0: al cerrar la orden en metros, todos los rollos (PQ, FE y Segunda) salen en UN traslado ENTRADA PRODUCTO
+        TERMINADO de la Ubic. 10 a su ubicación (14, 15 o 16, el destino va en la línea). Queda abierto; Almacén lee cada
+        rollo (con la etiqueta preliminar, la final o el lote) y valida."""
+        self.env['ir.config_parameter'].sudo().set_param('quimibond_rollos_bitacora.validar_traspasos_calidad', False)
+        orden_m, orden_kg, wo, rollos = self._bano((50.0, 40.0, 30.0))
+        self._inspeccionar(orden_kg, wo, rollos[0], 50.6, 585.0, 'PQ')
+        self._inspeccionar(orden_kg, wo, rollos[1], 40.6, 470.0, 'FE')
+        self._inspeccionar(orden_kg, wo, rollos[2], 30.6, 350.0, 'SEGUNDA')
+        salida = orden_kg.location_dest_id
+        self._cerrar_bano(orden_kg)
+        self.assertEqual(orden_m.state, 'done')
+        traslado = self._traslados_de(orden_m, 'ENT')
+        self.assertEqual(len(traslado), 1)
+        self.assertEqual(traslado.picking_type_id.name, 'ENTRADA PRODUCTO TERMINADO')
+        self.assertEqual(traslado.state, 'assigned')
+        almacen = orden_m.picking_type_id.warehouse_id
+        self.assertEqual((traslado.location_id, traslado.location_dest_id), (salida, almacen.lot_stock_id))
+        self.assertTrue(traslado.show_barcode_scan)
+        finales = orden_m.rollo_final_m_ids.sorted('secuencia')
+        self.assertEqual(len(traslado.move_ids), 1, 'Un movimiento por producto')
+        self.assertAlmostEqual(traslado.move_ids.product_uom_qty, 585.0 + 470.0 + 350.0)
+        destino_por_lote = {ml.lot_id.name: (ml.location_dest_id, ml.quantity) for ml in traslado.move_line_ids}
+        self.assertEqual(destino_por_lote, {
+            finales[0].name: (self.ubic['PQ'], 585.0), finales[1].name: (self.ubic['FE'], 470.0),
+            finales[2].name: (self.ubic['SEGUNDA'], 350.0)})
+        self.assertFalse(traslado.move_line_ids.filtered('picked'))
+        self.assertFalse(self._traslados_de(orden_m, 'DESP'), 'La orden en metros no genera traslado de desperdicio')
+        self.assertFalse(self.env['stock.picking'].search([
+            ('origin', 'ilike', orden_m.name), ('id', '!=', traslado.id), ('picking_type_code', '=', 'internal')]),
+            'Un solo traslado para todos los rollos')
+        self.assertAlmostEqual(self._cantidad(self.prod_m, salida), 585.0 + 470.0 + 350.0)
+        with self.assertRaisesRegex(UserError, 'Faltan 3 etiqueta'):
+            traslado.button_validate()
+        # Las tres formas de leer un rollo: etiqueta preliminar (lote), etiqueta final (metros-kg-baño-rollo) y el lote tal
+        # cual lo teclea el escáner sin guiones.
+        f0, f1, f2 = finales
+        self._leer(traslado, f0.name)
+        self._leer(traslado, '%.2f-%.2f-%s-%03d' % (f1.metros_registro, f1.kg_registro, f1.name.rsplit('-', 1)[0], f1.secuencia))
+        with self.assertRaisesRegex(UserError, 'Faltan 1 etiqueta'):
+            traslado.button_validate()
+        self._leer(traslado, f2.name.replace('-', '').lower())
+        self.assertTrue(all(traslado.move_line_ids.mapped('picked')))
+        traslado.button_validate()
+        self.assertEqual(traslado.state, 'done')
+        self.assertAlmostEqual(self._cantidad(self.prod_m, self.ubic['PQ'], f0.name), 585.0)
+        self.assertAlmostEqual(self._cantidad(self.prod_m, self.ubic['FE'], f1.name), 470.0)
+        self.assertAlmostEqual(self._cantidad(self.prod_m, self.ubic['SEGUNDA'], f2.name), 350.0)
+        self.assertFalse(self._cantidad(self.prod_m, salida))
+
+    def test_93_la_lectura_agrega_el_rollo_con_su_destino_si_las_lineas_se_limpiaron(self):
+        """3.33.0: si Almacén limpia las líneas del traslado de entrada y lee los rollos desde cero, cada lectura agrega la
+        línea con el destino de su clasificación (PQ → 14, FE → 15, Segunda → 16), la que quedó en el lote al confirmar."""
+        self.env['ir.config_parameter'].sudo().set_param('quimibond_rollos_bitacora.validar_traspasos_calidad', False)
+        orden_m, orden_kg, wo, rollos = self._bano((50.0, 40.0, 30.0))
+        self._inspeccionar(orden_kg, wo, rollos[0], 50.6, 585.0, 'PQ')
+        self._inspeccionar(orden_kg, wo, rollos[1], 40.6, 470.0, 'FE')
+        self._inspeccionar(orden_kg, wo, rollos[2], 30.6, 350.0, 'SEGUNDA')
+        self._cerrar_bano(orden_kg)
+        traslado = self._traslados_de(orden_m, 'ENT')
+        finales = orden_m.rollo_final_m_ids.sorted('secuencia')
+        traslado.action_prepare_for_physical_scan()
+        self.assertFalse(traslado.move_line_ids)
+        with self.assertRaisesRegex(UserError, 'no tiene rollos'):
+            traslado.button_validate()
+        for rollo in finales:
+            self._leer(traslado, rollo.name)
+        self.assertEqual({ml.lot_id.name: ml.location_dest_id for ml in traslado.move_line_ids}, {
+            finales[0].name: self.ubic['PQ'], finales[1].name: self.ubic['FE'], finales[2].name: self.ubic['SEGUNDA']})
+        self.assertTrue(all(traslado.move_line_ids.mapped('picked')))
+        traslado.button_validate()
+        self.assertEqual(traslado.state, 'done')
+        self.assertAlmostEqual(self._cantidad(self.prod_m, self.ubic['SEGUNDA'], finales[2].name), 350.0)
+
+    def test_94_los_tipos_de_operacion_se_crean_una_vez_y_liberacion_ya_no_es_el_valor_por_defecto(self):
+        """3.33.0: los dos tipos de operación son del almacén de la orden y se crean una sola vez; sin el parámetro, la tela
+        ya no entra a Liberación."""
+        orden_m, orden_kg, wo, rollos = self._bano((50.0,))
+        for clave, (nombre, codigo) in TIPOS_TRASLADO.items():
+            tipo = orden_kg._tipo_traslado(clave)
+            self.assertEqual((tipo.name, tipo.sequence_code, tipo.code), (nombre, codigo, 'internal'))
+            self.assertEqual(tipo, orden_kg._tipo_traslado(clave), 'No se duplica')
+            self.assertEqual(tipo.warehouse_id, orden_kg.picking_type_id.warehouse_id)
+        self.assertEqual(orden_kg._tipo_traslado('DESP').default_location_dest_id, self.ubic['DESP'])
+        self.assertEqual(orden_kg._tipo_traslado('ENT').default_location_dest_id,
+                         orden_kg.picking_type_id.warehouse_id.lot_stock_id)
+        self.env['ir.config_parameter'].sudo().search([
+            ('key', '=', 'quimibond_rollos_bitacora.ingreso_liberacion')]).unlink()
+        self.env.registry.clear_cache()
+        self.assertFalse(self.env['mrp.rollo.final']._ingreso_liberacion())
+
+    def test_95_solo_se_leen_rollos_de_la_orden_del_traslado(self):
+        """3.33.0: ni la entrada de producto terminado ni los desperdicios aceptan un rollo de otra orden, ni leído ni
+        agregado a mano en las líneas."""
+        self.env['ir.config_parameter'].sudo().set_param('quimibond_rollos_bitacora.validar_traspasos_calidad', False)
+        orden_m, orden_kg, wo, rollos = self._bano((50.0,))
+        self._inspeccionar(orden_kg, wo, rollos[0], 50.6, 585.0, 'PQ')
+        self._cerrar_bano(orden_kg)
+        otra_m, otra_kg, otro_wo, otros = self._bano((30.0,))
+        self._inspeccionar(otra_kg, otro_wo, otros[0], 30.6, 350.0, 'PQ')
+        self._cerrar_bano(otra_kg)
+        ajeno = otra_m.rollo_final_m_ids.lot_id[:1]
+        propio = orden_m.rollo_final_m_ids.lot_id[:1]
+        traslado = self._traslados_de(orden_m, 'ENT')
+        with self.assertRaisesRegex(UserError, 'no pertenece a la orden'):
+            self._leer(traslado, ajeno.name)
+        self.assertNotIn(ajeno, traslado.move_line_ids.lot_id)
+        self._leer(traslado, propio.name)  # el propio sí
+        # Una línea metida a mano con un rollo de otra orden detiene la validación
+        quant = self.env['stock.quant'].search([('lot_id', '=', ajeno.id), ('quantity', '>', 0)], limit=1)
+        self.env['stock.move.line'].create({
+            'picking_id': traslado.id, 'move_id': traslado.move_ids[:1].id, 'product_id': ajeno.product_id.id,
+            'lot_id': ajeno.id, 'quantity': quant.quantity or 1.0, 'picked': True,
+            'location_id': traslado.location_id.id, 'location_dest_id': self.ubic['PQ'].id})
+        with self.assertRaisesRegex(UserError, 'no son de la orden'):
+            traslado.button_validate()
+        # Desperdicios: el lote de otra orden tampoco entra
+        desp = self._traslados_de(orden_kg, 'DESP')
+        desp_ajeno = self._traslados_de(otra_kg, 'DESP').move_line_ids.lot_id[:1]
+        if desp and desp_ajeno and desp_ajeno not in desp.move_line_ids.lot_id:
+            with self.assertRaisesRegex(UserError, 'no pertenece a la orden|Lote no encontrado'):
+                self._leer(desp, desp_ajeno.name)
+
+    def test_96_la_lectura_desde_el_formulario_guarda_en_el_registro_real(self):
+        """3.33.1: el cliente web dispara el onchange sobre una copia virtual del formulario; la lectura debe guardar la
+        línea leída en la base (con ``self`` virtual, ``picked`` solo cambiaba en memoria y se perdía)."""
+        self.env['ir.config_parameter'].sudo().set_param('quimibond_rollos_bitacora.validar_traspasos_calidad', False)
+        orden_m, orden_kg, wo, rollos = self._bano((50.0, 40.0))
+        self._inspeccionar(orden_kg, wo, rollos[0], 50.6, 585.0, 'PQ')
+        self._inspeccionar(orden_kg, wo, rollos[1], 40.6, 470.0, 'FE')
+        self._cerrar_bano(orden_kg)
+        traslado = self._traslados_de(orden_m, 'ENT')
+        finales = orden_m.rollo_final_m_ids.sorted('secuencia')
+        virtual = traslado.new({}, origin=traslado)
+        virtual.barcode_scan_batch = finales[0].name
+        virtual._onchange_barcode_scan_batch()
+        self.env.flush_all()
+        self.env.invalidate_all()
+        leidas = traslado.move_line_ids.filtered('picked').lot_id
+        self.assertEqual(leidas, finales[0].lot_id, 'La lectura desde el formulario quedó en la base')
+        # Limpiar y leer desde cero también guarda la línea con su destino
+        traslado.action_prepare_for_physical_scan()
+        virtual = traslado.new({}, origin=traslado)
+        virtual.barcode_scan_batch = finales[1].name
+        virtual._onchange_barcode_scan_batch()
+        self.env.flush_all()
+        self.env.invalidate_all()
+        self.assertEqual(traslado.move_line_ids.lot_id, finales[1].lot_id)
+        self.assertEqual(traslado.move_line_ids.location_dest_id, self.ubic['FE'])
+
+    # ------------------------------------------------------------------ 3.34.0: metraje por cliente
+    def test_95_parser_de_metros_de_la_tabla(self):
+        from odoo.addons.quimibond_rollos_bitacora.models.mrp_rollo_metraje import parsear_metros
+        self.assertEqual(parsear_metros('500 ± 100'), (500.0, 400.0, 600.0))
+        self.assertEqual(parsear_metros('1000 +/- 150'), (1000.0, 850.0, 1150.0))
+        self.assertEqual(parsear_metros('120 [-10/+0]'), (120.0, 110.0, 120.0))
+        self.assertEqual(parsear_metros('1000'), (1000.0, 0.0, 0.0), 'Sin tolerancia: solo referencia')
+        self.assertEqual(parsear_metros('—')[1:], (0.0, 0.0))
+
+    def _cliente(self, nombre='CLIENTE PRUEBA'):
+        return self.env['res.partner'].create({'name': nombre, 'is_company': True})
+
+    def _renglon(self, texto, max_emp=0, cliente='CLIENTE PRUEBA', partner=None):
+        return self.env['mrp.rollo.metraje'].create({
+            'cliente': cliente, 'codigo': self.prod_kg.default_code.lstrip('Ii'), 'metros_texto': texto,
+            'max_empalmes': max_emp, 'partner_ids': [Command.set(partner.ids)] if partner else []})
+
+    def _base_wiz(self, orden_kg, wo, **vals):
+        base = {
+            'production_id': orden_kg.id, 'workorder_id': wo.id, 'workcenter_id': self.revisadora.id,
+            'empleado_numero': '1', 'weighing_mode': 'manual', 'motivo_manual': 'Prueba sin báscula',
+            'kg_bruto': 50.6, 'clasificacion': 'PQ'}
+        base.update(vals)
+        return self.env['rollo.inspeccion.estacion.wizard'].create(base)
+
+    def test_96_metros_fuera_de_la_tabla_piden_motivo(self):
+        orden_m, orden_kg, wo, rollos = self._bano((50.0,))
+        cliente = self._cliente()
+        renglon = self._renglon('500 ± 50', max_emp=2, partner=cliente)
+        orden_kg.cliente_rollo_id = cliente
+        self.assertEqual(orden_kg.cliente_metraje_id, renglon, 'Elegido el cliente, un solo renglón se toma solo')
+        wiz = self._base_wiz(orden_kg, wo, metros=700.0)
+        self.assertEqual(wiz.cliente_id, cliente)
+        self.assertEqual(wiz.metraje_id, renglon)
+        self.assertTrue(wiz.avisos_tabla)
+        with self.assertRaisesRegex(UserError, 'fuera de la tabla|tabla'):
+            wiz.action_confirmar()
+        wiz.write({'confirma_excepcion': True, 'motivo_excepcion': 'Pedido especial del cliente'})
+        wiz.action_confirmar()
+        final = orden_kg.rollo_final_kg_ids
+        self.assertEqual(final.metraje_id, renglon)
+        self.assertEqual(final.motivo_excepcion, 'Pedido especial del cliente')
+
+    def test_97_empalmes_arriba_del_maximo_piden_motivo_y_dentro_de_rango_pasa(self):
+        orden_m, orden_kg, wo, rollos = self._bano((50.0,))
+        cliente = self._cliente()
+        self._renglon('500 ± 50', max_emp=2, partner=cliente)
+        orden_kg.cliente_rollo_id = cliente
+        wiz = self._base_wiz(orden_kg, wo, metros=510.0, no_empalmes=5)
+        self.assertIn('empalmes', wiz.avisos_tabla)
+        with self.assertRaises(UserError):
+            wiz.action_confirmar()
+        wiz.no_empalmes = 1
+        self.assertFalse(wiz.avisos_tabla)
+        wiz.action_confirmar()
+        self.assertFalse(orden_kg.rollo_final_kg_ids.motivo_excepcion)
+
+    def test_98_con_tabla_hay_que_elegir_cliente_y_se_busca_por_cliente_y_articulo(self):
+        orden_m, orden_kg, wo, rollos = self._bano((50.0,))
+        # Sin renglones del artículo: no valida ni pide cliente.
+        self._inspeccionar(orden_kg, wo, rollos, 10.5, 9999.0)
+        a, b, c = self._cliente('A'), self._cliente('B'), self._cliente('C sin tabla')
+        self._renglon('500 ± 50', cliente='A', partner=a)
+        rb = self._renglon('300 ± 30', cliente='B', partner=b)
+        wiz = self._base_wiz(orden_kg, wo, kg_bruto=10.5, metros=300.0)
+        self.assertTrue(wiz.tabla_existe)
+        self.assertFalse(wiz.cliente_id, 'El cliente nunca se asigna solo')
+        with self.assertRaisesRegex(UserError, 'elige el cliente'):
+            wiz.action_confirmar()
+        wiz.cliente_id = b
+        self.assertEqual(wiz.metraje_id, rb, 'Con el cliente, se busca su renglón del artículo')
+        self.assertFalse(wiz.avisos_tabla)
+        wiz.action_confirmar()
+        self.assertEqual(orden_kg.cliente_rollo_id, b, 'El cliente queda en la orden')
+        self.assertEqual(orden_kg.cliente_metraje_id, rb)
+        # Un cliente sin renglón del artículo: no valida, lo dice.
+        wiz2 = self._base_wiz(orden_kg, wo, kg_bruto=10.5, metros=9999.0, cliente_id=c.id)
+        self.assertFalse(wiz2.metraje_id)
+        self.assertIn('no se valida', wiz2.metraje_info)
+        wiz2.action_confirmar()
+
+    def test_98b_dos_renglones_del_mismo_cliente_se_eligen(self):
+        orden_m, orden_kg, wo, rollos = self._bano((50.0,))
+        cliente = self._cliente()
+        r1 = self._renglon('500 ± 50', partner=cliente)
+        r2 = self._renglon('300 ± 30', partner=cliente)
+        orden_kg.cliente_rollo_id = cliente
+        self.assertFalse(orden_kg.cliente_metraje_id)
+        self.assertEqual(orden_kg.metraje_disponible_ids, r1 | r2)
+        wiz = self._base_wiz(orden_kg, wo, metros=300.0)
+        self.assertTrue(wiz.metraje_requerido)
+        with self.assertRaisesRegex(UserError, 'varios renglones'):
+            wiz.action_confirmar()
+        wiz.metraje_id = r2
+        wiz.action_confirmar()
+        self.assertEqual(orden_kg.cliente_metraje_id, r2)
+
+    def test_98c_ligar_contactos_por_nombre_solo_si_es_unico(self):
+        Metraje = self.env['mrp.rollo.metraje']
+        unico = self.env['res.partner'].create({'name': 'ZZTEXTIL UNICA SA', 'is_company': True})
+        self.env['res.partner'].create({'name': 'ZZDUP SA', 'is_company': True})
+        self.env['res.partner'].create({'name': 'ZZDUP SA de CV', 'is_company': True})
+        codigo = self.prod_kg.default_code.lstrip('Ii')
+        r1 = Metraje.create({'cliente': 'ZZTEXTIL UNICA', 'codigo': codigo, 'metros_texto': '100 ± 10'})
+        r2 = Metraje.create({'cliente': 'ZZDUP', 'codigo': codigo, 'metros_texto': '100 ± 10'})
+        r3 = Metraje.create({'cliente': 'ZZTEXTIL UNICA / NOEXISTE', 'codigo': codigo, 'metros_texto': '100 ± 10'})
+        Metraje._ligar_contactos()
+        self.assertEqual(r1.partner_ids, unico)
+        self.assertFalse(r2.partner_ids, 'Dos contactos coinciden: se liga a mano')
+        self.assertEqual(r3.partner_ids, unico, 'Varias plantas: liga la parte que sí coincide')
+
+    def test_99_referencia_sin_rango_no_valida(self):
+        orden_m, orden_kg, wo, rollos = self._bano((50.0,))
+        cliente = self._cliente()
+        self._renglon('1000', partner=cliente)
+        orden_kg.cliente_rollo_id = cliente
+        self._inspeccionar(orden_kg, wo, rollos, 10.5, 123.0)
+        self.assertFalse(orden_kg.rollo_final_kg_ids.motivo_excepcion)
+
+    def test_99b_merma_alta_avisa_en_el_chatter_y_no_bloquea(self):
+        orden_m, orden_kg, wo, rollos = self._bano((50.0,))
+        self._inspeccionar(orden_kg, wo, rollos, 30.0, 300.0)  # 50 kg de Rama vs ~28.5 netos: merma alta
+        self._cerrar_bano(orden_kg)
+        self.assertEqual(orden_kg.state, 'done')
+        self.assertTrue(any('merma' in (m.body or '').lower() for m in orden_kg.message_ids))

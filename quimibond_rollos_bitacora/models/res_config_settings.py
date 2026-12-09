@@ -19,7 +19,7 @@ class ResConfigSettings(models.TransientModel):
         config_parameter='quimibond_rollos_bitacora.etiqueta_alto', default=608)
     rollos_ingreso_liberacion = fields.Boolean(
         'Los rollos clasificados entran a Liberación',
-        config_parameter='quimibond_rollos_bitacora.ingreso_liberacion', default=True)
+        config_parameter='quimibond_rollos_bitacora.ingreso_liberacion', default=False)
     rollos_inspeccion_imprime = fields.Selection(
         [('preliminar', 'Etiqueta preliminar'), ('final', 'Etiqueta final')],
         'Etiqueta que imprime la revisadora al confirmar',

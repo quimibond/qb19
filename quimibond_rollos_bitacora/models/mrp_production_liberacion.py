@@ -31,6 +31,62 @@ class MrpProduction(models.Model):
             orden.liberacion_lab_pendiente = bool(
                 not orden.liberada_lab and orden._insp_orden_m_en_empaque() and orden._rollos_pq_por_revisar())
 
+    # 3.32.0 (prueba del piloto, 2026-12-01): seguimiento de la liberación orden por orden.
+    liberacion_pq_total = fields.Integer('Rollos PQ', compute='_compute_liberacion_avance',
+                                         help='Rollos que Inspección clasificó como PQ en esta orden en metros.')
+    liberacion_liberados = fields.Integer('Liberados', compute='_compute_liberacion_avance',
+                                          help='Rollos PQ que laboratorio ya liberó para Empaque.')
+    liberacion_por_liberar = fields.Integer('Por liberar', compute='_compute_liberacion_avance',
+                                            help='Rollos PQ que esperan a laboratorio.')
+    liberacion_estado = fields.Selection(
+        [('sin', 'Sin liberar'), ('parcial', 'Parcial'), ('liberada', 'Liberada')], 'Liberación',
+        compute='_compute_liberacion_avance')
+    clasificacion_disponible = fields.Boolean(
+        'Empaque tiene rollos que clasificar', compute='_compute_clasificacion_disponible',
+        help='Hay al menos un rollo que Empaque puede clasificar: de otra calidad que PQ o PQ ya liberado por laboratorio.')
+
+    @api.depends('rollo_final_m_ids.clasificacion', 'rollo_final_m_ids.estado', 'rollo_final_m_ids.liberado_lab')
+    def _compute_liberacion_avance(self):
+        for orden in self:
+            pq = orden.rollo_final_m_ids.filtered(lambda r: r.clasificacion == 'PQ')
+            liberados = pq.filtered('liberado_lab')
+            orden.liberacion_pq_total = len(pq)
+            orden.liberacion_liberados = len(liberados)
+            orden.liberacion_por_liberar = len(pq) - len(liberados)
+            orden.liberacion_estado = ('sin' if not liberados else 'liberada' if len(liberados) == len(pq) else 'parcial')
+
+    @api.depends('state', 'liberada_lab', 'rollo_final_m_ids.clasificacion', 'rollo_final_m_ids.estado',
+                 'rollo_final_m_ids.liberado_lab')
+    def _compute_clasificacion_disponible(self):
+        for orden in self:
+            disponible = False
+            if orden._insp_orden_m_en_empaque():
+                clasificables = orden.rollo_final_m_ids.filtered(lambda r: r.estado == 'inspeccionado') \
+                    - orden._rollos_pq_por_revisar()
+                disponible = bool(clasificables)
+            orden.clasificacion_disponible = disponible
+
+    @api.model
+    def _ordenes_en_liberacion(self):
+        """Órdenes en metros abiertas que tienen rollos PQ (sin liberar, con
+        liberación parcial o ya liberadas y por cerrar)."""
+        ordenes = self.search([('state', 'not in', ('done', 'cancel')), ('rollo_final_m_ids', '!=', False)])
+        return ordenes.filtered('liberacion_pq_total')
+
+    @api.model
+    def action_lista_ordenes_liberacion(self):
+        """Calidad → Órdenes en liberación: avance de la liberación de cada orden en metros abierta."""
+        return {
+            'type': 'ir.actions.act_window',
+            'name': _('Órdenes en liberación'),
+            'res_model': 'mrp.production',
+            'view_mode': 'list',
+            'views': [(self.env.ref('quimibond_rollos_bitacora.mrp_production_liberacion_list').id, 'list')],
+            'domain': [('id', 'in', self.sudo()._ordenes_en_liberacion().ids)],
+            'context': {'create': False, 'edit': False, 'delete': False},
+            'target': 'current',
+        }
+
     @api.model
     def _ordenes_clasificacion(self, solo_liberacion_pendiente=False, solo_no_liberadas=False):
         """Órdenes en metros abiertas con operación de Clasificación final (las que laboratorio revisa y libera).

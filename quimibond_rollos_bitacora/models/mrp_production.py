@@ -34,6 +34,11 @@ DESPERDICIO_RAMA = {
         'lote': 'desperdicio_orillas_lote_id',
     },
 }
+# 3.33.0: tipos de operación de los traslados abiertos para Almacén (nombre, código de secuencia).
+TIPOS_TRASLADO = {
+    'DESP': ('DESPERDICIOS ACABADO', 'DESP-ACA'),
+    'ENT': ('ENTRADA PRODUCTO TERMINADO', 'ENT-PT'),
+}
 # 3.8.0: id de la ubicación «Químicos-Colorantes Piso» (de donde la orden en kg consume engomado, químicos y colorantes).
 PARAM_UBICACION_PISO = 'quimibond_rollos_bitacora.ubicacion_piso'
 
@@ -60,6 +65,10 @@ class MrpProduction(models.Model):
     desperdicio_fecha = fields.Datetime('Desperdicio pesado el', readonly=True, copy=False)
     desperdicio_manual = fields.Boolean('Desperdicio capturado manualmente', readonly=True, copy=False)
     desperdicio_motivo = fields.Char('Motivo de la captura manual del desperdicio', readonly=True, copy=False)
+    desperdicio_tramos_kg = fields.Float(
+        'Desperdicio de Juntar Tramos (kg)', digits=(12, 3), readonly=True, copy=False,
+        help='3.31.4: kg de los rollos de tramos con calidad Desperdicio. Van al mismo subproducto y lote que el '
+             'desperdicio de Rama, sin contarse en «Desperdicio de Rama» (esos kg ya están en el peso de los rollos).')
     desperdicio_lote_id = fields.Many2one('stock.lot', 'Lote del desperdicio de Rama', readonly=True, copy=False)
     # 3.23.0 (Dirección, 2026-11-22): Rama pesa dos subproductos. DESPERDICIO TEJIDO (los lienzos o tela que se elimina
     # durante el proceso; los campos de arriba) y DESPERDICIO ORILLAS (la orilla de la tela que se retira en la Rama).
@@ -275,22 +284,95 @@ class MrpProduction(models.Model):
             t=resumen) + ('' if validar else ' ' + _('Pendientes de validar por Almacén al recibir.')))
         return transferencias
 
+    def _tipo_traslado(self, clave):
+        """3.33.0 (Dirección, 2026-12-03): tipo de operación de los traslados abiertos para Almacén (``TIPOS_TRASLADO``):
+        DESPERDICIOS ACABADO (Ubic. 10 → 17) y ENTRADA PRODUCTO TERMINADO (Ubic. 10 → ``Toluca/Stock``, el destino de cada
+        rollo va en su línea). Es del almacén de la orden; si no existe se crea (también lo hace la migración)."""
+        self.ensure_one()
+        nombre, codigo = TIPOS_TRASLADO[clave]
+        almacen = self.picking_type_id.warehouse_id
+        Tipo = self.env['stock.picking.type'].sudo()
+        dominio = [('sequence_code', '=', codigo), ('code', '=', 'internal'), ('warehouse_id', '=', almacen.id)]
+        tipo = Tipo.with_context(active_test=False).search(dominio, limit=1)
+        if tipo:
+            return tipo
+        origen = self.location_dest_id
+        if clave == 'DESP':
+            destino = self.env['mrp.rollo.final']._ubicacion_almacen('DESP')
+        else:
+            destino = almacen.lot_stock_id
+        return Tipo.create({
+            'name': nombre, 'sequence_code': codigo, 'code': 'internal', 'warehouse_id': almacen.id,
+            'company_id': self.company_id.id, 'default_location_src_id': origen.id,
+            'default_location_dest_id': destino.id, 'use_existing_lots': True, 'use_create_lots': False,
+            'show_operations': True, 'reservation_method': 'at_confirm'})
+
+    def _traslado_abierto(self, clave, origen, partidas, referencia):
+        """3.33.0: un solo traslado abierto de ``origen`` con una línea por lote: ``partidas`` es una lista de
+        ``(producto, lote, cantidad, destino)`` y cada línea lleva su propio destino (el traslado queda reservado, sin leer
+        ni validar: Almacén lee cada etiqueta y valida). Se liga a la orden por su origen. Los destinos de las líneas
+        cuelgan del destino del tipo de operación."""
+        self.ensure_one()
+        partidas = [p for p in partidas if p[2]]
+        if not partidas:
+            return self.env['stock.picking']
+        tipo = self._tipo_traslado(clave)
+        destino_cabecera = tipo.default_location_dest_id
+        por_producto = defaultdict(list)
+        for partida in partidas:
+            por_producto[partida[0]].append(partida)
+        movimientos = [Command.create({
+            'product_id': producto.id, 'product_uom': producto.uom_id.id,
+            'product_uom_qty': producto.uom_id.round(sum(p[2] for p in lineas)),
+            'location_id': origen.id, 'location_dest_id': destino_cabecera.id, 'company_id': self.company_id.id})
+            for producto, lineas in por_producto.items()]
+        traslado = self.env['stock.picking'].create({
+            'picking_type_id': tipo.id, 'location_id': origen.id, 'location_dest_id': destino_cabecera.id,
+            'origin': self.name, 'company_id': self.company_id.id, 'move_ids': movimientos})
+        # Las líneas se crean ya con el movimiento (el create del traslado no conserva las anidadas): quedan reservadas.
+        valores = []
+        for movimiento in traslado.move_ids:
+            for _p, lote, cantidad, destino in por_producto[movimiento.product_id]:
+                valores.append({
+                    'picking_id': traslado.id, 'move_id': movimiento.id, 'product_id': movimiento.product_id.id,
+                    'product_uom_id': movimiento.product_uom.id, 'quantity': cantidad,
+                    'lot_id': lote.id if lote else False, 'location_id': origen.id, 'location_dest_id': destino.id,
+                    'company_id': self.company_id.id, 'picked': False})
+        self.env['stock.move.line'].create(valores)
+        traslado.action_confirm()
+        traslado.action_assign()
+        self.message_post(body=_(
+            '%(r)s: traslado %(t)s de %(o)s con %(n)s lote(s). Pendiente de validar por Almacén al leer las etiquetas.',
+            r=referencia, t=traslado.name, o=origen.display_name, n=len(partidas)))
+        return traslado
+
     def _traspasar_desperdicio_rama(self):
         """3.18.0 (Dirección, 2026-11-10): al cerrar la orden en kg, el desperdicio de Rama (que entra a la Ubic. 10 con el
         terminado) pasa a la 17 con una transferencia interna. Si ya entró a la 17 (orden pesada antes de 3.18.0) no hace
-        nada."""
+        nada.
+
+        3.33.0 (Dirección, 2026-12-03): un solo traslado DESPERDICIOS ACABADO (Ubic. 10 → 17), abierto, con DESPERDICIO
+        TEJIDO (lote del mes de Rama y un lote por rollo de Juntar Tramos) y DESPERDICIO ORILLAS (una bolsa por lote).
+        Almacén lee cada etiqueta y valida."""
         Final = self.env['mrp.rollo.final']
-        for orden in self.filtered(lambda o: o.state == 'done' and o.desperdicio_rama_total_kg):
+        for orden in self.filtered(lambda o: o.state == 'done' and (o.desperdicio_rama_total_kg or o.desperdicio_tramos_kg)):
+            codigos = {c['codigo'] for c in DESPERDICIO_RAMA.values()}
+            try:  # el artículo de desperdicio configurado (parámetro ``producto_desperdicio``), si es otro
+                codigos.add(Final._producto_saldo('DESP').default_code)
+            except UserError:
+                pass
             hecho = orden.move_finished_ids.filtered(
-                lambda m: m.state == 'done' and m.product_id != orden.product_id and m.quantity > 0)
+                lambda m: m.state == 'done' and m.product_id != orden.product_id and m.quantity > 0
+                and m.product_id.default_code in codigos)
             if not hecho:
                 continue
             destino = Final._ubicacion_almacen('DESP')  # el desperdicio de Rama no es un rollo: sigue a la 17
-            partidas = []
-            for linea in hecho.move_line_ids.filtered(lambda ml: ml.quantity > 0 and ml.location_dest_id != destino):
-                partidas.append((linea.product_id, linea.lot_id, linea.quantity, destino, linea.location_dest_id))
-            for origen in {p[4] for p in partidas}:
-                orden._traspasar_interno(origen, [p[:4] for p in partidas if p[4] == origen], _('Desperdicio de Rama'))
+            lineas = hecho.move_line_ids.filtered(lambda ml: ml.quantity > 0 and ml.location_dest_id != destino)
+            for origen in lineas.location_dest_id:
+                orden._traslado_abierto(
+                    'DESP', origen, [(ml.product_id, ml.lot_id, ml.quantity, destino)
+                                     for ml in lineas.filtered(lambda ml: ml.location_dest_id == origen)],
+                    _('Desperdicio de Rama y Juntar Tramos'))
 
     def _numero_bano_del_nombre(self):
         """3.7.0: el último tramo del nombre de la orden («TL/OP-KG/J00001» → «J00001»). Si otra orden ya lo tiene (una
@@ -448,21 +530,16 @@ class MrpProduction(models.Model):
                     'Rama o cerrar el baño; si el baño no llegó a Rama, cancele la orden.', orden.name))
 
     def _validar_rollos_inspeccionados(self):
-        """Inspección no libera parcialmente: todos los rollos de Rama deben estar inspeccionados."""
+        """3.34.0 (pruebas en piso, 2026-12-08): los rollos de Rama son solo registro; el rollo de Inspección es el
+        definitivo y se registra directo. Ya no se exige inspeccionar cada rollo de Rama ni juntar tramos: el baño con
+        rollos pesados en Rama necesita al menos un rollo registrado en Inspección. La merma se compara por total y solo
+        avisa."""
         for orden in self:
-            pendientes = orden.rollo_bitacora_ids.filtered(lambda r: r.estado_inspeccion != 'inspeccionado')
-            if pendientes:
+            if orden.rollo_bitacora_ids and not orden.rollo_final_kg_ids:
                 raise UserError(_(
-                    'La orden %(orden)s tiene %(n)s rollo(s) sin inspeccionar: %(rollos)s.',
-                    orden=orden.name, n=len(pendientes),
-                    rollos=', '.join(pendientes.sorted('secuencia').mapped('name'))))
-            # 3.22.0: los tramos quitados a los rollos se juntan en un rollo de FE o Segunda antes de cerrar el baño.
-            sin_juntar = orden.tramo_ids.filtered(lambda t: not t.rollo_final_id)
-            if sin_juntar:
-                raise UserError(_(
-                    'La orden %(orden)s tiene %(n)s tramo(s) sin juntar (%(kg).2f kg). Júntalos en un rollo de FE o '
-                    'Segunda con «JUNTAR TRAMOS» antes de cerrar el baño.', orden=orden.name, n=len(sin_juntar),
-                    kg=sum(sin_juntar.mapped('kg_neto'))))
+                    'La orden %(orden)s tiene %(n)s rollo(s) pesados en Rama y ninguno registrado en Inspección. '
+                    'Registra los rollos con «INSPECCIONAR» antes de cerrar.',
+                    orden=orden.name, n=len(orden.rollo_bitacora_ids)))
 
     def _moves_crudo(self):
         """3.3.2: consumo de la tela cruda de la orden en kg: el componente en peso con más kg planeados (el crudo va a
@@ -653,8 +730,14 @@ class MrpProduction(models.Model):
         # 3.18.0 (Dirección, 2026-11-10): el subproducto entra a la Ubic. 10 como el terminado y al cerrar la orden una
         # transferencia lo pasa a la 17 (`_traspasar_desperdicio_rama`); antes se forzaba su destino a la 17.
         total = kg + (self[campos['kg']] if tipo == 'orillas' else 0.0)
-        movimiento.with_context(do_not_unreserve=True).write({'product_uom_qty': total})
+        # 3.34.2: el desperdicio de ETIQUETAR TRAMOS ya registrado va en sus propias líneas (un lote por rollo de tramos,
+        # ``<baño>-T001``); solo cuenta en la demanda del movimiento.
+        extra = self.desperdicio_tramos_kg if tipo == 'tejido' else 0.0
+        movimiento.with_context(do_not_unreserve=True).write({'product_uom_qty': total + extra})
         lineas = movimiento.move_line_ids
+        if tipo == 'tejido':
+            # Solo la línea del lote del mes es de Rama; las de los rollos de tramos (otro lote) no se tocan.
+            lineas = lineas.filtered(lambda ml: ml.lot_id == lote or not ml.lot_id)
         valores = {'quantity': kg, 'lot_id': lote.id or False}
         if tipo == 'orillas':
             # Una línea por bolsa. Sin lote ni línea previa (orden anterior a 3.27.0) la línea vacía se aprovecha.
@@ -690,6 +773,55 @@ class MrpProduction(models.Model):
             campos['lote']: lote.id or False,
         })
         return bolsa
+
+    def _tramos_registrar_desperdicio(self, kg, nombre_lote):
+        """Un rollo de Desperdicio de ETIQUETAR TRAMOS se registra como desperdicio de Tejido: sus kg entran al movimiento del
+        subproducto DESPERDICIO TEJIDO de la orden en kg.
+
+        3.34.2 (pruebas en piso, 2026-12-09): cada rollo de tramos es su propio lote (``<baño>-T001``, el de su etiqueta) y su
+        propia línea; no se suma al lote del mes de Rama. Así Almacén lee la etiqueta de cada desperdicio en el traslado
+        DESPERDICIOS ACABADO (la partida de Rama y la de cada tramo, por separado). Devuelve ``(producto, lote)``."""
+        self.ensure_one()
+        terminado = self.move_finished_ids.filtered(
+            lambda m: m.product_id == self.product_id and m.state not in ('done', 'cancel'))[:1]
+        if not terminado:
+            raise UserError(_('La orden %s no tiene movimiento del acabado en kg pendiente.', self.name))
+        movimiento = self._insp_movimiento_saldo('DESP', terminado)
+        producto = movimiento.product_id
+        if producto.tracking == 'serial':
+            raise UserError(_('El subproducto %s no puede tener seguimiento por número de serie.',
+                              producto.display_name))
+        lote = self._insp_lote(producto, nombre_lote, self.company_id) if producto.tracking == 'lot' \
+            else self.env['stock.lot']
+        movimiento.with_context(do_not_unreserve=True).write({
+            'product_uom_qty': producto.uom_id.round(movimiento.product_uom_qty + kg)})
+        self.env['stock.move.line'].create({
+            'move_id': movimiento.id, 'product_id': producto.id, 'lot_id': lote.id or False, 'quantity': kg,
+            'location_id': movimiento.location_id.id, 'location_dest_id': movimiento.location_dest_id.id,
+            'production_id': self.id})
+        movimiento.picked = True
+        self.desperdicio_tramos_kg += kg
+        return producto, lote
+
+    def _tramos_revertir_desperdicio(self, rollo):
+        """3.31.4: anular un rollo de Desperdicio de JUNTAR TRAMOS quita sus kg del subproducto (mientras la orden no cierre).
+        3.33.0: quita la línea de su lote."""
+        self.ensure_one()
+        kg = rollo.kg_neto
+        movimiento = self.move_finished_ids.filtered(
+            lambda m: m.product_id == rollo.product_id and m.state not in ('done', 'cancel'))[:1]
+        if movimiento:
+            linea = movimiento.move_line_ids.filtered(lambda ml: ml.lot_id == rollo.lot_id)[:1]
+            if linea and rollo.lot_id.name == rollo.name:
+                linea.unlink()
+            elif linea:  # rollo de antes de 3.33.0: sus kg estaban sumados en la línea del lote del mes
+                if linea.quantity - kg > 0.0005:
+                    linea.quantity = linea.quantity - kg
+                else:
+                    linea.unlink()
+            movimiento.with_context(do_not_unreserve=True).write({
+                'product_uom_qty': max(movimiento.product_uom_qty - kg, 0.0)})
+        self.desperdicio_tramos_kg = max(self.desperdicio_tramos_kg - kg, 0.0)
 
     # ------------------------------------------------------------ planeación
     def _ordenes_previas(self):
