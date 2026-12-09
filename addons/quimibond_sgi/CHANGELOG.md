@@ -31,6 +31,15 @@ Revisión del SGI por persona (Jose, 9-dic): la firma electrónica es donde la g
 
 - `migrations/19.0.57.206.0/post-migrate.py` corre `_sgi_conectar()` otra vez y luego `_sgi_auto_close()`. Idempotente.
 
+## 19.0.57.205.1 — 2026-12-09
+
+### Corregido
+- PPAP, elemento 5 (diagrama de flujo): recorre la misma ruta que el AMEF, de la materia prima en proceso
+  al terminado (`sgi.fmea._sgi_bom_route`), en lugar de mirar solo la lista de materiales del terminado.
+  Queda «Listo» solo si todas las listas de la ruta tienen operaciones; si alguna no tiene, queda
+  Pendiente y la nota dice cuáles. Lo detectó la prueba en `main` con COPO 362121 (NN040Q66JNT163): el
+  AMEF veía el tejido en la Circular 7 y el elemento 5 decía que no había ruta.
+
 
 ## 19.0.57.205.0 — 2026-12-09
 
