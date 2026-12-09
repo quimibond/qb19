@@ -29,8 +29,8 @@
                 <page string="Rollos" name="rollos_bitacora"
                       invisible="not es_pesaje_rollos and not rollo_bitacora_ids and not rollo_final_kg_ids and not rollo_final_m_ids">
                     <div class="text-muted mb-2">
-                        Rama pesa y etiqueta cada rollo. Inspección lo convierte en uno o varios rollos finales con su
-                        calidad. Nada entra a inventario hasta cerrar la orden.
+                        Los rollos de Rama son solo registro. Inspección registra los rollos finales con su calidad (y,
+                        con ETIQUETAR TRAMOS, los tramos al final). Nada entra a inventario hasta cerrar la orden.
                     </div>
                     <field name="rollo_final_m_ids" invisible="1"/>
                     <group string="Resumen del baño">
@@ -47,8 +47,11 @@
                             <field name="rollos_rama_pct"/>
                             <field name="desperdicio_kg" string="Desperdicio Tejido (kg)"/>
                             <field name="desperdicio_orillas_kg" string="Desperdicio Orillas (kg)"/>
-                            <field name="rollos_pendientes_count"
-                                   decoration-warning="rollos_pendientes_count &gt; 0"/>
+                            <field name="cliente_rollo_id" options="{'no_create': True}"
+                                   readonly="state in ('done', 'cancel')"/>
+                            <field name="cliente_metraje_id" options="{'no_create': True}"
+                                   readonly="state in ('done', 'cancel')" invisible="not cliente_rollo_id"/>
+                            <field name="metraje_disponible_ids" invisible="1"/>
                         </group>
                         <group>
                             <field name="rollos_final_count"/>
@@ -60,11 +63,11 @@
                             <field name="es_desarrollo" readonly="state in ('done', 'cancel')"/>
                         </group>
                     </group>
-                    <separator string="1. Rama: rollos pesados"
+                    <separator string="1. Rama: rollos pesados (solo registro)"
                                invisible="not rollo_bitacora_ids and not rollo_final_kg_ids and rollo_final_m_ids"/>
                     <field name="rollo_bitacora_ids" readonly="1"
                            invisible="not rollo_bitacora_ids and not rollo_final_kg_ids and rollo_final_m_ids">
-                        <list decoration-muted="estado_inspeccion == 'inspeccionado'">
+                        <list>
                             <field name="secuencia" string="No."/>
                             <field name="lot_id" string="Lote"/>
                             <field name="workcenter_rama_id"/>
@@ -77,9 +80,6 @@
                             <field name="motivo_sin_metros_rama" string="Sin metros" optional="hide"/>
                             <field name="captura_manual_rama" string="Manual" optional="show"/>
                             <field name="motivo_manual_rama" string="Motivo" optional="hide"/>
-                            <field name="estado_inspeccion" widget="badge"
-                                   decoration-success="estado_inspeccion == 'inspeccionado'"
-                                   decoration-warning="estado_inspeccion == 'pendiente'"/>
                             <button name="action_imprimir_etiqueta_rama" type="object" icon="fa-tag"
                                     title="Etiqueta de Rama (68 x 38 mm)"/>
                         </list>
@@ -139,8 +139,8 @@
                                    decoration-info="clasificacion == 'FE'"
                                    decoration-warning="clasificacion == 'SEGUNDA'"
                                    decoration-danger="clasificacion == 'DESP'"/>
-                            <field name="bitacora_ids" widget="many2many_tags" string="De los rollos de Rama"/>
-                            <field name="es_tramos" string="De tramos" optional="show"/>
+                            <field name="es_tramos" string="Tramo" optional="show"/>
+                            <field name="no_empalmes" string="Empalmes" optional="show"/>
                             <field name="kg_bruto" string="Bruto (kg)"/>
                             <field name="tara" string="Tara (kg)"/>
                             <field name="kg_neto" string="Neto (kg)" sum="Total kg"/>
@@ -193,20 +193,6 @@
                                    decoration-info="estado == 'inspeccionado'"/>
                             <button name="action_imprimir_etiqueta" type="object" icon="fa-print"
                                     title="Etiqueta final (76 x 102 mm)"/>
-                        </list>
-                    </field>
-                    <separator string="Tramos quitados a los rollos" invisible="not tramo_ids"/>
-                    <field name="tramos_pendientes_count" invisible="1"/>
-                    <field name="tramo_ids" readonly="1" invisible="not tramo_ids">
-                        <list decoration-warning="not rollo_final_id">
-                            <field name="bitacora_id" string="Rollo de Rama"/>
-                            <field name="kg_bruto" string="Bruto (kg)" optional="hide"/>
-                            <field name="kg_neto" string="Neto (kg)" sum="Total kg"/>
-                            <field name="metros" sum="Total m"/>
-                            <field name="siglas_defectos" string="Defectos"/>
-                            <field name="operador" string="Operador"/>
-                            <field name="fecha" string="Fecha"/>
-                            <field name="rollo_final_id" string="Rollo de tramos"/>
                         </list>
                     </field>
                 </page>

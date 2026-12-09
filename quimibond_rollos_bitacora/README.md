@@ -27,6 +27,47 @@ Diseño técnico v5.4 (§3.2, §8, §9, §10, §12, §13, §16). Entregas: **Ram
 - En las órdenes con Rama se oculta el lote único de la orden (los lotes son los de cada rollo).
 - Ajustes de Manufactura: alertas de metros y tamaño de las etiquetas de Rama y preliminar.
 
+## Ajustes de la prueba en piso con operadores (3.34.0, 2026-12-08)
+
+- **El rollo de Rama es solo registro.** Ya no se lee su etiqueta en Inspección, no se corta ni se junta, y la bitácora ya no
+  lleva «pendiente/inspeccionado»: el rollo de Inspección (`mrp.rollo.final`, lote `<baño>-F001`) es el definitivo y se
+  registra directo contra la orden. El baño ya no se bloquea por rollos de Rama sin inspeccionar ni por tramos; solo exige
+  al menos un rollo registrado en Inspección. Los campos viejos (`estado_inspeccion`, `rollo_final_insp_ids`, `mrp.rollo.tramo`)
+  se quedan para ver lo registrado antes.
+- **Metraje y empalmes por cliente** (`mrp.rollo.metraje`, Manufactura → Configuración → «Metraje por cliente»; 103 renglones de
+  las tablas P-I01-07 y P-I01-08 cargados con `noupdate`). El cliente se pone en la orden (`cliente_metraje_id`, pestaña Rollos): se
+  llena solo si el artículo tiene un solo cliente; con varios, la estación lo pregunta y lo deja en la orden. El artículo se busca
+  por su código sin la «I» de kg. Los metros del rollo se validan contra el rango de la tabla (`500 ± 100`, `120 [-10/+0]`) y los
+  empalmes contra el máximo; fuera de la tabla avisa y pide «Sí, registrar fuera de la tabla» con motivo (queda en el rollo y en
+  el chatter). Renglones sin rango (`1000`, `1500` sin tolerancia) solo muestran la referencia; sin renglón no se valida.
+- **Merma del baño**: ya no se compara rollo contra rollo con Rama. Se compara el total de kg pesados en Rama contra el total
+  registrado en Inspección (rollos, tramos y desperdicio). La estación lo muestra y, al cerrar, si pasa del límite de Ajustes
+  (3 %) deja una nota en el chatter; nunca bloquea. El baño cierra al terminar INSPECCION.
+- **QUITAR TRAMO se retira** y **JUNTAR TRAMOS pasa a ETIQUETAR TRAMOS** (`rollo.tramos.etiquetar.wizard`, misma clave de acceso
+  `juntar_tramos`): el botón siempre está junto a INSPECCIONAR, pregunta si el tramo es de FE, Segunda o Desperdicio, y se usa las
+  veces que haga falta. Cada tramo de FE o Segunda toma el siguiente número de rollo final y sus metros los captura el operador
+  (alerta contra los teóricos de la ficha). El Desperdicio se etiqueta DESPERDICIO TEJIDO y sus kg se suman al mismo lote mensual
+  del desperdicio de Rama (`<baño>-<mm-aaaa>`), no a un lote por tramo (revierte esa parte de 3.33.0).
+
+## Tramos con su propio consecutivo y desperdicio aparte (3.34.2, 2026-12-09)
+
+- Los rollos de tramos (FE, Segunda y Desperdicio) se numeran **`<baño>-T001`, `T002`, …**, por baño, y **no gastan número de
+  rollo final**: los rollos de Inspección siguen `F001`, `F002`, … continuos. La etiqueta y su código de barras llevan `T001`.
+- El **Desperdicio de un tramo es otra partida**: su propio lote (`<baño>-T001`) y su propia etiqueta, aparte del desperdicio
+  de Tejido que pesa Rama (lote del mes). En el traslado DESPERDICIOS ACABADO Almacén lee una etiqueta por cada una. Revierte la
+  parte de 3.34.0 que los sumaba en el lote mensual (vuelve a lo de 3.33.0, con el código `T`).
+- Los tramos viejos con nombre `F…` o `D…` se respetan tal cual.
+
+## Cliente de la orden desde Contactos (3.34.1, 2026-12-08)
+
+- La orden en kg lleva el **Cliente** (`cliente_rollo_id`, contacto de Odoo, pestaña Rollos). Ya **no se asigna solo**: se
+  elige a mano, en la orden o en la estación de Inspección (que lo pide cuando el artículo tiene tabla de metraje, y lo deja en la
+  orden). Con el cliente y el artículo se busca el renglón de las tablas P-I01-07 y P-I01-08; si el cliente tiene varios renglones
+  del artículo se elige uno, y si no tiene ninguno no se valida (la estación lo dice).
+- El catálogo «Metraje por cliente» trae ahora **Contactos del cliente** (`partner_ids`, varios por renglón: hay renglones de
+  varias plantas). El botón **Ligar a Contactos** (y la migración 19.0.3.34.1) liga por nombre solo cuando el nombre da un único
+  contacto; el resto se liga a mano (filtro «Sin contacto de Odoo»). Un renglón sin contacto no se usa para validar.
+
 ## 3.24.2 (2026-11-25)
 
 - La casilla del exceso de peso se llama «Sí, registrar con el exceso»: tenía la misma etiqueta que la de «sin tramo» y Odoo.sh marcaba el aviso de etiquetas duplicadas.

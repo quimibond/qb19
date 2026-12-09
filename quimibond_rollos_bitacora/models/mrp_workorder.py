@@ -3,7 +3,7 @@ from odoo import api, fields, models, _
 from odoo.exceptions import UserError
 
 # 3.22.0: asistentes de Inspección que se abren aunque la operación siga «bloqueada» con Rama pesando rollos.
-MODELOS_INSPECCION = ('rollo.inspeccion.estacion.wizard', 'rollo.tramo.wizard', 'rollo.tramos.juntar.wizard')
+MODELOS_INSPECCION = ('rollo.inspeccion.estacion.wizard', 'rollo.tramos.etiquetar.wizard')
 
 
 class MrpWorkorder(models.Model):
@@ -11,7 +11,6 @@ class MrpWorkorder(models.Model):
 
     es_rama = fields.Boolean('Es operación de Rama', compute='_compute_es_rama')
     es_inspeccion = fields.Boolean('Es operación de Inspección', compute='_compute_es_inspeccion')
-    tramos_pendientes = fields.Integer('Tramos sin juntar', related='production_id.tramos_pendientes_count')
     es_clasificacion = fields.Boolean('Es operación de Clasificación final', compute='_compute_es_clasificacion')
     empaque_pendiente = fields.Boolean(
         'Orden en metros en Clasificación final', related='production_id.clasificacion_empaque_pendiente',
@@ -87,12 +86,12 @@ class MrpWorkorder(models.Model):
     def _insp_en_paralelo(self, es_tipo, modelo):
         """3.3.5: Inspección empieza mientras Rama sigue. En Odoo 19 la operación pasa sola de «bloqueada» a «por hacer»
         en cuanto Rama produce (cada pesaje sube ``qty_produced`` de Rama; prueba en main, 2026-11-05); esto cubre el
-        caso de una operación que siguiera bloqueada con rollos pendientes. La operación de Inspección no termina ni la
-        orden cierra hasta que Rama terminó y todos sus rollos están inspeccionados (``button_finish``)."""
+        caso de una operación que siguiera bloqueada con rollos pesados. La operación de Inspección no termina mientras Rama
+        siga abierta ni sin rollos registrados (``button_finish``)."""
         self.ensure_one()
         return (modelo in MODELOS_INSPECCION and es_tipo and self.state == 'blocked'
                 and self.production_id.state in ('confirmed', 'progress', 'to_close')
-                and any(r.estado_inspeccion != 'inspeccionado' for r in self.production_id.rollo_bitacora_ids))
+                and bool(self.production_id.rollo_bitacora_ids))
 
     def button_start(self, *args, **kwargs):
         # 3.5.0: el baño recibe su número al empezar su primera operación (Tintorería lo usa al cargar el jet).
@@ -112,10 +111,10 @@ class MrpWorkorder(models.Model):
         return self._abrir_ventana_operacion(
             self.es_inspeccion, 'rollo.inspeccion.estacion.wizard', _('Inspeccionar rollo'), 'Inspección')
 
-    def action_juntar_tramos(self):
-        # 3.22.0: junta los tramos del baño en un rollo nuevo de FE o Segunda.
+    def action_etiquetar_tramos(self):
+        # 3.34.0: pesa y etiqueta los tramos del baño (FE, Segunda o Desperdicio Tejido), al final de la orden.
         return self._abrir_ventana_operacion(
-            self.es_inspeccion, 'rollo.tramos.juntar.wizard', _('Juntar tramos'), 'Inspección')
+            self.es_inspeccion, 'rollo.tramos.etiquetar.wizard', _('Etiquetar tramos'), 'Inspección')
 
     def _validar_clasificacion_empaque(self):
         """3.14.0 (A3.4b): la operación CLASIFICACION de la orden en metros no termina con rollos por clasificar en
