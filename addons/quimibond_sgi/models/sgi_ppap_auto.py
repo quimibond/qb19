@@ -190,6 +190,10 @@ class SgiPpapAuto(models.Model):
             header = reader._sgi_header_vals(project)
             header['sgi_filled_at'] = now
             ppap.write(header)
+            # 57.205.0: sin AMEF de proceso, se arma uno en borrador desde Odoo (ruta, plan, NC).
+            has_pfmea = ppap.element_ids.filtered(lambda e: e.template_id.sequence == 6 and e.fmea_id)
+            if not has_pfmea and not reader._sgi_find_fmea('proceso'):
+                self.env['sgi.fmea'].sudo()._sgi_create_from_odoo(reader.product_tmpl_id)
             sources = reader._sgi_ppap_sources(project)
             done = []
             for element in ppap.element_ids.filtered('template_id'):
@@ -285,7 +289,10 @@ class SgiPpapAuto(models.Model):
             return (None, False, "No hay %s del producto en el SGI." % label)
         if fmea.state == 'vigente':
             return (fmea, 'listo', "%s %s vigente, NPR máximo %d." % (label, fmea.display_name, fmea.max_npr))
-        return (fmea, False, "%s %s en borrador: márquelo vigente." % (label, fmea.display_name))
+        unrated = fmea.sgi_unrated_count
+        return (fmea, False, "%s %s en borrador%s: márquelo vigente." % (
+            label, fmea.display_name,
+            ", %d modo(s) de falla sin calificar S/O/D" % unrated if unrated else ""))
 
     # 4. AMEF de diseño
     def _sgi_source_04(self, project):

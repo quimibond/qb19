@@ -14,6 +14,16 @@ Secciones posibles dentro de una entrada: Agregado, Cambiado, Corregido,
 Retirado, Seguridad, Migración, Datos de producción.
 
 
+## 19.0.57.205.0 — 2026-12-09
+
+Jose (9-dic): «haz lo del AMEF también». En producción no hay ningún AMEF, así que el elemento 6 del PPAP no tenía de dónde salir.
+
+### Agregado
+
+- **AMEF de proceso armado desde Odoo** («Actualizar desde Odoo» en el AMEF en borrador): pasos = la ruta del producto de la materia prima en proceso al terminado (operaciones del desarrollo o de las listas de materiales, bajando a los componentes fabricados); cada punto de control de la operación con característica da «<característica> fuera de especificación» con el punto como control actual; una operación sin punto queda con el renglón vacío para el equipo; las NC del producto de los últimos 12 meses se agrupan por desviación, en su operación si traen centro de trabajo, con «Datos de ocurrencia» (NC contra órdenes terminadas). Columnas nuevas «De dónde sale», «Datos de ocurrencia» y «NC del modo de falla».
+- **Severidad, ocurrencia, detección, efecto y causa no se llenan**: no hay dato en Odoo que las sustente; el AMEF muestra cuántos modos de falla faltan por calificar. Actualizar no duplica renglones ni toca lo escrito por el equipo.
+- El PPAP crea el AMEF de proceso en borrador si el producto no tiene uno, y su elemento 6 dice cuántos renglones faltan por calificar. Los PPAP que genera un ECO se llenan después de ligar su AMEF (no crean otro).
+
 ## 19.0.57.204.0 — 2026-12-09
 
 Jose (9-dic): «quiero que se empiece a hacer automático» el PPAP. Había 18 elementos AIAG por expediente, pero se llenaban a mano y no había PSW ni paquete impreso.

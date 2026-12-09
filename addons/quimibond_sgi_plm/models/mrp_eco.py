@@ -154,7 +154,8 @@ class MrpEco(models.Model):
                 done = self.sgi_ppap_ids | self.sgi_ppap_id
                 if done.filtered(lambda p: p.partner_id == customer):
                     continue
-                ppap = self.env['sgi.ppap'].create({
+                # 3.3.0: se llena después de ligar el ECO, su AMEF y su plan de control.
+                ppap = self.env['sgi.ppap'].with_context(sgi_ppap_no_fill=True).create({
                     'partner_id': customer.id,
                     'product_tmpl_id': self.product_tmpl_id.id,
                     'reason': 'cambio_ingenieria',
