@@ -59,6 +59,8 @@ SGI_CONECTORES = (
      "[('asset_id', '!=', False), ('state', '=', 'posted')]", 'date', False, True),
     # E1: la foto semanal del flujo a 13 semanas (qb_flujo_efectivo, cron).
     ('E1.06', 'E1-FLUJO13', 'qb.flujo.foto', "[]", 'create_date', False, True),
+    # S3: el IVA del mes SAT contra contabilidad lo calcula quimibond_sat (cron).
+    ('S3.14', 'S3-CALC-IMP', 'sat.iva.month', "[]", 'calculado', False, True),
     # S4: incidencias, vacaciones y permisos validados en Ausencias.
     ('S4.10', 'S4-INCIDENCIAS', 'hr.leave',
      "[('state', '=', 'validate')]", 'create_date', 'create_uid', False),
@@ -109,6 +111,8 @@ SGI_REVISIONES = (
     ('S5.13', ('MT-01', 'MT-02', 'S5-01')),  # paros, preventivo y refacciones
     ('S6.05', ('S6-02', 'S6-03')),          # usuarios y accesos contra la plantilla
     ('S6.12', ('S6-01', 'S6-04')),          # tickets y cambios
+    ('S5.17', ('TR-03',)),                  # consumo de energía
+    ('E2.28', ('SST-01',)),                 # estadística de accidentes
 )
 
 
