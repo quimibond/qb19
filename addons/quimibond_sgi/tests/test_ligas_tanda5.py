@@ -53,7 +53,7 @@ class TestLigasTanda5(TransactionCase):
             vals, process_id=process.id, number=code + '.01', name='Actividad %s' % code))
 
     def test_03_liga_que_ya_no_sirve(self):
-        """57.207.0: una liga que no lleva de la salida a la entrada (campo que no existe, que no es
+        """57.208.0: una liga que no lleva de la salida a la entrada (campo que no existe, que no es
         relación o que apunta a otro modelo) no truena la medición semanal y sale como faltante."""
         from datetime import date
         for match in ('campo_que_no_existe', 'name', 'partner_id'):
@@ -69,7 +69,7 @@ class TestLigasTanda5(TransactionCase):
         self.assertNotIn('bad_match', [code for code, _msg in good._sgi_spec_problems()])
 
     def test_04_semana_sin_modelo_de_salida(self):
-        """57.207.0: una actividad con entrada medible y sin salida con modelo se mide (antes:
+        """57.208.0: una actividad con entrada medible y sin salida con modelo se mide (antes:
         «'NoneType' object has no attribute 'browse'» cada noche)."""
         from datetime import date
         activity = self._actividad('ZL7', 'project.task')

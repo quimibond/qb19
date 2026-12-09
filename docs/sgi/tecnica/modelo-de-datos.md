@@ -2,7 +2,7 @@
 
 # Modelo de datos del SGI
 
-Modelos que definen el núcleo y sus satélites (180) y modelos de otras apps que extienden (57). El detalle de cada uno está en `diccionario/`.
+Modelos que definen el núcleo y sus satélites (182) y modelos de otras apps que extienden (57). El detalle de cada uno está en `diccionario/`.
 
 ## Modelos propios
 
@@ -166,9 +166,11 @@ Modelos que definen el núcleo y sus satélites (180) y modelos de otras apps qu
 | [`sgi.pin`](diccionario/sgi.pin.md) | Validación del PIN del empleado (checklist y SGI en planta) | Validación del PIN del empleado (checklist y SGI en planta). No guarda registros. | AbstractModel | 0 | `addons/quimibond_sgi/models/sgi_pin.py` |
 | [`sgi.pin.signature.mixin`](diccionario/sgi.pin.signature.mixin.md) | Firma con PIN en una tableta de planta | Firma con PIN en una tableta de planta: la tableta y la hora. Cada modelo dice quién firmó con ``_sgi_pin_employee``. | AbstractModel | 3 | `addons/quimibond_sgi/models/sgi_pin.py` |
 | [`sgi.policy`](diccionario/sgi.policy.md) | Política integral del SGI | Política integral del SGI con sus objetivos. Solo una vigente; «Generar acuses» la difunde con firma a los puestos del documento controlado donde se publica. | Model | 8 | `addons/quimibond_sgi/models/sgi_policy.py` |
-| [`sgi.ppap`](diccionario/sgi.ppap.md) | PPAP - Proceso de Aprobación de Partes de Producción (P-C15) | Expediente PPAP (P-C15) de un producto para un cliente, con sus elementos y la decisión del cliente. | Model | 31 | `addons/quimibond_sgi/models/sgi_ppap.py` |
+| [`sgi.ppap`](diccionario/sgi.ppap.md) | PPAP - Proceso de Aprobación de Partes de Producción (P-C15) | Expediente PPAP (P-C15) de un producto para un cliente, con sus elementos y la decisión del cliente. | Model | 35 | `addons/quimibond_sgi/models/sgi_ppap.py` |
 | [`sgi.ppap.element`](diccionario/sgi.ppap.element.md) | Elemento de un PPAP | Elemento de un PPAP con su documento, AMEF o plan de control y su estado. | Model | 13 | `addons/quimibond_sgi/models/sgi_ppap.py` |
 | [`sgi.ppap.element.template`](diccionario/sgi.ppap.element.template.md) | Elemento PPAP (catálogo AIAG) | Catálogo de elementos PPAP (AIAG); ``is_psw`` marca la carta de garantía. | Model | 4 | `addons/quimibond_sgi/models/sgi_ppap.py` |
+| [`sgi.ppap.import`](diccionario/sgi.ppap.import.md) | Importar el listado de PPAP de Calidad (F-P-C14-01) | — | TransientModel | 5 | `addons/quimibond_sgi/models/sgi_ppap_import.py` |
+| [`sgi.ppap.import.line`](diccionario/sgi.ppap.import.line.md) | Renglón del listado de PPAP | — | TransientModel | 15 | `addons/quimibond_sgi/models/sgi_ppap_import.py` |
 | [`sgi.process`](diccionario/sgi.process.md) | Proceso SGI | Proceso del SGI: dueño, etapas, actividades, entradas y salidas, documentos, indicadores, riesgos y semáforo. Es dato: se captura o se carga, no viene en el módulo. | Model | 81 | `addons/quimibond_sgi/models/sgi_process.py` |
 | [`sgi.process.activity`](diccionario/sgi.process.activity.md) | Actividad del procedimiento | Actividad (numeral) del Desarrollo del procedimiento (sección 4). | Model | 96 | `addons/quimibond_sgi/models/sgi_process_procedure.py` |
 | [`sgi.process.flow`](diccionario/sgi.process.flow.md) | Flujo entre procesos SGI | Flujo entre dos procesos: qué pasa de uno a otro y, si es un documento de Odoo, de qué modelo. | Model | 8 | `addons/quimibond_sgi/models/sgi_process.py` |
@@ -238,7 +240,7 @@ Modelos que definen el núcleo y sus satélites (180) y modelos de otras apps qu
 | [`quality.point`](diccionario/quality.point.md) | 9 | `addons/quimibond_sgi/models/sgi_control_plan.py` |
 | [`res.company`](diccionario/res.company.md) | 0 | `addons/quimibond_sgi/models/sgi_kpi_account.py` |
 | [`res.config.settings`](diccionario/res.config.settings.md) | 61 | `addons/quimibond_sgi/models/sgi_dev_escalation.py`, `addons/quimibond_sgi/models/sgi_dev_process.py`, `addons/quimibond_sgi/models/sgi_epp_sign.py`, `addons/quimibond_sgi/models/sgi_my_procedure_sign.py`, `addons/quimibond_sgi/models/sgi_settings.py` |
-| [`res.partner`](diccionario/res.partner.md) | 22 | `addons/quimibond_sgi/models/sgi_coa.py`, `addons/quimibond_sgi/models/sgi_integration.py`, `addons/quimibond_sgi/models/sgi_ppap.py`, `addons/quimibond_sgi/models/sgi_ppap_auto.py`, `addons/quimibond_sgi/models/sgi_supplier_eval.py`, `addons/quimibond_sgi/models/sgi_work_permit.py` |
+| [`res.partner`](diccionario/res.partner.md) | 23 | `addons/quimibond_sgi/models/sgi_coa.py`, `addons/quimibond_sgi/models/sgi_integration.py`, `addons/quimibond_sgi/models/sgi_ppap.py`, `addons/quimibond_sgi/models/sgi_ppap_auto.py`, `addons/quimibond_sgi/models/sgi_supplier_eval.py`, `addons/quimibond_sgi/models/sgi_work_permit.py` |
 | [`res.users`](diccionario/res.users.md) | 3 | `addons/quimibond_sgi/models/sgi_daily_pending.py`, `addons/quimibond_sgi/models/sgi_kpi_hr.py`, `addons/quimibond_sgi/models/sgi_weekly_overdue.py` |
 | [`sale.order`](diccionario/sale.order.md) | 5 | `addons/quimibond_sgi/models/sgi_coa.py`, `addons/quimibond_sgi/models/sgi_dev_product.py`, `addons/quimibond_sgi/models/sgi_format_map.py`, `addons/quimibond_sgi/models/sgi_kpi_sales.py`, `addons/quimibond_sgi/models/sgi_sale_commitment.py` |
 | [`sign.request`](diccionario/sign.request.md) | 0 | `addons/quimibond_sgi/models/sgi_doc_change_sign.py`, `addons/quimibond_sgi/models/sgi_my_procedure_sign.py` |
@@ -251,4 +253,4 @@ Modelos que definen el núcleo y sus satélites (180) y modelos de otras apps qu
 | [`survey.survey`](diccionario/survey.survey.md) | 3 | `addons/quimibond_sgi/models/sgi_competence_grant.py` |
 | [`survey.user_input`](diccionario/survey.user_input.md) | 0 | `addons/quimibond_sgi/models/sgi_competence_grant.py` |
 
-Modelos propios sin docstring de clase: 26 de 180.
+Modelos propios sin docstring de clase: 28 de 182.

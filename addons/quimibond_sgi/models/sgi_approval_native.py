@@ -545,7 +545,7 @@ class SgiActivityRoleApproval(models.Model):
                     role._sgi_sync_approval_rule()
             except Exception:  # noqa: BLE001 — un rol mal configurado no detiene a los demás
                 _logger.exception("SGI: no se pudo sincronizar la aprobación del rol %s", role.id)
-                # 57.207.0: sobre la actividad, que es lo que la persona reconoce.
+                # 57.208.0: sobre la actividad, que es lo que la persona reconoce.
                 self.env['sgi.cron']._sgi_record_failure("sincronización de aprobaciones", role.activity_id)
         return len(roles)
 

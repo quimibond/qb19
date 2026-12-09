@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""57.207.0 — las fallas de los procesos automáticos quedan en
+"""57.208.0 — las fallas de los procesos automáticos quedan en
 ``sgi.cron.failure``: una fila por proceso, registro y tipo de error; se
 archivan solas cuando ya no se repiten y avisan al Administrador del SGI."""
 

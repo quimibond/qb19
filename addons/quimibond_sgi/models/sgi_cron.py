@@ -640,7 +640,7 @@ class SgiCron(models.AbstractModel):
                 func()
         except Exception:
             _logger.exception("SGI cron: falló el paso «%s»; continúo.", label)
-            self._sgi_record_failure(label)  # 57.207.0: además del log, queda a la vista
+            self._sgi_record_failure(label)  # 57.208.0: además del log, queda a la vista
             return False
         return True
 
@@ -659,7 +659,7 @@ class SgiCron(models.AbstractModel):
                 _logger.exception(
                     "SGI cron (%s): falló el registro %s (id %s); continúo.",
                     label, record.display_name, record.id)
-                self._sgi_record_failure(label, record)  # 57.207.0
+                self._sgi_record_failure(label, record)  # 57.208.0
         return failures
 
     # ------------------------------------------------------------------

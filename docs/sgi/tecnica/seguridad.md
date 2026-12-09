@@ -20,7 +20,7 @@
 | `quimibond_sgi.group_sgi_csh` | Comisión de Seguridad e Higiene (SGI) | `+quimibond_sgi.group_sgi_user` | `addons/quimibond_sgi/security/sgi_security.xml` |
 | `quimibond_sgi.group_sgi_floor_tablet` | Tableta de planta (SGI) | `+base.group_user` | `addons/quimibond_sgi/security/sgi_security.xml` |
 
-## Permisos por modelo (405 renglones del CSV)
+## Permisos por modelo (409 renglones del CSV)
 
 l = leer, e = escribir, c = crear, b = borrar. Es el CSV tal cual; el permiso efectivo suma lo que implican los grupos y lo que quitan las reglas.
 
@@ -372,6 +372,10 @@ l = leer, e = escribir, c = crear, b = borrar. Es el CSV tal cual; el permiso ef
 | `sgi.ppap.element.template` | `group_sgi_manager` | lecb | quimibond_sgi |
 | `sgi.ppap.element.template` | `group_sgi_user` | l | quimibond_sgi |
 | `sgi.ppap.element.template` | `quality.group_quality_user` | l | quimibond_sgi |
+| `sgi.ppap.import` | `group_sgi_user` | lecb | quimibond_sgi |
+| `sgi.ppap.import` | `quality.group_quality_user` | lecb | quimibond_sgi |
+| `sgi.ppap.import.line` | `group_sgi_user` | lecb | quimibond_sgi |
+| `sgi.ppap.import.line` | `quality.group_quality_user` | lecb | quimibond_sgi |
 | `sgi.process` | `group_sgi_auditor` | l | quimibond_sgi |
 | `sgi.process` | `group_sgi_manager` | lecb | quimibond_sgi |
 | `sgi.process` | `group_sgi_user` | l | quimibond_sgi |
