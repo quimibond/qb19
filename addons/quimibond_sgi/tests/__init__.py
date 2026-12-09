@@ -201,3 +201,5 @@ from . import test_ui_entrega5  # 57.174.0
 from . import test_autovalidacion  # 57.176.0
 from . import test_dev_buttons
 from . import test_conectores
+from . import test_ppap_auto  # 57.204.0
+from . import test_fmea_auto  # 57.205.0

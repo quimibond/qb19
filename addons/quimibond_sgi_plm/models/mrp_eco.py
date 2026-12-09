@@ -154,7 +154,8 @@ class MrpEco(models.Model):
                 done = self.sgi_ppap_ids | self.sgi_ppap_id
                 if done.filtered(lambda p: p.partner_id == customer):
                     continue
-                ppap = self.env['sgi.ppap'].create({
+                # 3.3.0: se llena después de ligar el ECO, su AMEF y su plan de control.
+                ppap = self.env['sgi.ppap'].with_context(sgi_ppap_no_fill=True).create({
                     'partner_id': customer.id,
                     'product_tmpl_id': self.product_tmpl_id.id,
                     'reason': 'cambio_ingenieria',
@@ -167,6 +168,8 @@ class MrpEco(models.Model):
                     self._sgi_link_ppap_element(
                         ppap, 'control_plan_id', self.sgi_control_plan_ids[:1].id)
                 self.sgi_ppap_ids = [(4, ppap.id)]
+                # 3.3.0 (SGI 57.204.0): con el ECO ya ligado, el PPAP jala su evidencia.
+                ppap._sgi_fill_from_odoo()
                 # K-07: el folio va en negritas con Markup (antes se veía «<b>»).
                 self.message_post(body=Markup(
                     "Se generó el PPAP <b>%s</b> para %s por el cambio de ingeniería.") % (
@@ -203,3 +206,19 @@ class MrpEco(models.Model):
         if group and group.all_user_ids:
             return group.all_user_ids[:1].id
         return self.env['sgi.cron']._sgi_manager_user_id()
+
+
+class SgiPpapEco(models.Model):
+    """3.3.0 (SGI 57.204.0): el elemento 2 (documentos de cambio de ingeniería) del PPAP se llena
+    con el ECO que lo generó."""
+    _inherit = 'sgi.ppap'
+
+    def _sgi_source_02(self, project):
+        ecos = self.env['mrp.eco'].search(
+            ['|', ('sgi_ppap_ids', 'in', self.ids), ('sgi_ppap_id', 'in', self.ids)], order='id desc')
+        if not ecos:
+            return super()._sgi_source_02(project)
+        eco = ecos[:1]
+        if eco.state == 'done':
+            return (eco, 'listo', "Cambio de ingeniería %s aplicado." % (eco.name or ''))
+        return (eco, False, "Cambio de ingeniería %s sin aplicar." % (eco.name or ''))

@@ -15,7 +15,7 @@ Se instala automáticamente cuando conviven quimibond_sgi y mrp_plm.
     'author': "Quimibond",
     'website': "https://www.quimibond.com",
     'category': 'Services/SGI',
-    'version': '19.0.3.2.0',
+    'version': '19.0.3.3.0',
     'license': 'OPL-1',
     'depends': [
         'quimibond_sgi',

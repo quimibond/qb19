@@ -6,8 +6,15 @@
         <field name="arch" type="xml">
             <form string="PPAP">
                 <header>
+                    <!-- 57.204.0: el PPAP se llena desde Odoo, emite el PSW y arma el paquete. -->
+                    <button name="action_sgi_fill" type="object" string="Actualizar desde Odoo"
+                            invisible="state != 'preparacion'"/>
+                    <button name="action_sgi_issue_psw" type="object" string="Emitir PSW"
+                            class="btn-primary" invisible="state != 'preparacion' or sgi_pending_submit_count &gt; 0"/>
+                    <button name="action_sgi_build_package" type="object" string="Generar paquete"
+                            invisible="not psw_attachment_id"/>
                     <button name="action_mark_enviado" type="object" string="Marcar enviado"
-                            class="btn-primary" invisible="state != 'preparacion'"/>
+                            invisible="state != 'preparacion'"/>
                     <!-- D-009 (57.41.0): aprobar, interino, rechazar y regresar desde
                          una decisión son del Jefe MAST y del dueño del proceso de sus
                          AMEF (el write() lo exige también por RPC). -->
@@ -42,12 +49,15 @@
                         <group>
                             <field name="partner_id" readonly="sgi_is_locked"/>
                             <field name="level" readonly="sgi_is_locked"/>
+                            <field name="project_id" readonly="sgi_is_locked"/>
                         </group>
                         <group>
                             <field name="reason" readonly="sgi_is_locked"/>
                             <field name="date_submitted" readonly="sgi_is_locked"/>
                             <field name="date_decision" readonly="sgi_is_locked"/>
                             <field name="sgi_dyd_task_id" readonly="sgi_is_locked"/>
+                            <field name="sgi_filled_at"/>
+                            <field name="sgi_pending_submit_count" invisible="1"/>
                         </group>
                     </group>
                     <notebook>
@@ -59,14 +69,40 @@
                                     <field name="submission" widget="badge"
                                            decoration-info="submission == 'submit'"
                                            decoration-muted="submission == 'retain'"/>
-                                    <field name="state"/>
-                                    <field name="fmea_id"/>
-                                    <field name="control_plan_id"/>
-                                    <field name="document_id"/>
-                                    <field name="notes"/>
+                                    <field name="state" widget="badge"
+                                           decoration-success="state in ('listo', 'aprobado')"
+                                           decoration-warning="state == 'pendiente'"
+                                           decoration-muted="state == 'na'"/>
+                                    <field name="source_ref" string="Evidencia en Odoo"/>
+                                    <field name="source_note"/>
+                                    <field name="fmea_id" optional="hide"/>
+                                    <field name="control_plan_id" optional="hide"/>
+                                    <field name="document_id" optional="show"/>
+                                    <field name="notes" optional="hide"/>
                                     <field name="template_id" column_invisible="1"/>
                                 </list>
                             </field>
+                        </page>
+                        <page string="PSW" name="psw">
+                            <group>
+                                <group string="Parte">
+                                    <field name="customer_part_number" readonly="sgi_is_locked"/>
+                                    <field name="customer_po" readonly="sgi_is_locked"/>
+                                    <field name="design_revision" readonly="sgi_is_locked"/>
+                                    <field name="part_weight" readonly="sgi_is_locked"/>
+                                    <field name="safety_regulatory" readonly="sgi_is_locked"/>
+                                </group>
+                                <group string="Materiales y firma">
+                                    <field name="imds" readonly="sgi_is_locked"/>
+                                    <field name="imds_number" readonly="sgi_is_locked" invisible="imds != 'si'"/>
+                                    <field name="psw_signed_by_id"/>
+                                    <field name="psw_signed_title"/>
+                                    <field name="psw_date"/>
+                                    <field name="psw_attachment_id"/>
+                                </group>
+                            </group>
+                            <field name="psw_explanation" readonly="sgi_is_locked"
+                                   placeholder="Explicación si algún resultado no cumple el registro de diseño"/>
                         </page>
                         <page string="Notas" name="notes">
                             <field name="notes" readonly="sgi_is_locked"/>
@@ -91,6 +127,7 @@
                 <field name="product_tmpl_id"/>
                 <field name="level"/>
                 <field name="reason"/>
+                <field name="project_id" optional="hide"/>
                 <field name="date_submitted"/>
                 <!-- V-M05 (57.80.0): estado como pastilla. -->
                 <field name="state" widget="badge"
