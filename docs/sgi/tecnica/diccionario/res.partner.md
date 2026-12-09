@@ -8,7 +8,7 @@ Modelo de otra app que el SGI extiende.
 
 Archivos: `addons/quimibond_sgi/models/sgi_coa.py`, `addons/quimibond_sgi/models/sgi_integration.py`, `addons/quimibond_sgi/models/sgi_ppap.py`, `addons/quimibond_sgi/models/sgi_ppap_auto.py`, `addons/quimibond_sgi/models/sgi_supplier_eval.py`, `addons/quimibond_sgi/models/sgi_work_permit.py`.
 
-## Campos (22)
+## Campos (23)
 
 | Campo | Tipo | Etiqueta | Ayuda | Req. | Relación | Cálculo | Grupos | Dónde |
 |---|---|---|---|---|---|---|---|---|
@@ -21,6 +21,7 @@ Archivos: `addons/quimibond_sgi/models/sgi_coa.py`, `addons/quimibond_sgi/models
 | `sgi_ppap_count` | Integer | PPAP |  |  |  | compute `_compute_sgi_ppap_count`, sin guardar |  | `addons/quimibond_sgi/models/sgi_ppap.py:198` |
 | `sgi_ppap_csr` | Text | Qué pide en el PPAP además del AIAG | Requisitos específicos del cliente para el PPAP, con la fuente (correo o manual del cliente). Ej.: hoja de empaque F-P-C14-02, MSDS, certificado del sistema de calidad. |  |  |  |  | `addons/quimibond_sgi/models/sgi_ppap_auto.py:756` |
 | `sgi_ppap_level` | Selection | Nivel de PPAP que pide | Nivel AIAG con el que se crean solos los PPAP de este cliente. Vacío: nivel 3. |  |  |  |  | `addons/quimibond_sgi/models/sgi_ppap_auto.py:748` |
+| `sgi_ppap_level_to_confirm` | Boolean | Nivel por confirmar | El nivel se tomó del PPAP más reciente del listado F-P-C14-01, pero el listado trae niveles distintos para este cliente: confírmelo con el cliente y desmarque. |  |  |  |  | `addons/quimibond_sgi/models/sgi_ppap_auto.py:762` |
 | `sgi_requires_coa` | Boolean | Requiere CoA en cada embarque | Cada salida a este cliente (o a sus direcciones de entrega) debe llevar el certificado de análisis adjunto. |  |  |  |  | `addons/quimibond_sgi/models/sgi_coa.py:64` |
 | `sgi_requires_contingency` | Boolean | Exige plan de contingencia | El cliente pide un plan de contingencia de suministro. |  |  |  |  | `addons/quimibond_sgi/models/sgi_ppap.py:206` |
 | `sgi_requires_ppap` | Boolean | Exige PPAP ante cambios | Todo cambio de ingeniería de un producto que se le vende pide PPAP: el SGI marca «Requiere PPAP» en el ECO y genera un PPAP por cliente al aplicarlo. |  |  |  |  | `addons/quimibond_sgi/models/sgi_ppap.py:202` |

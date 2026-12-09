@@ -758,8 +758,14 @@ class ResPartnerPpapLevel(models.Model):
         help="Requisitos específicos del cliente para el PPAP, con la fuente (correo o manual del cliente). "
              "Ej.: hoja de empaque F-P-C14-02, MSDS, certificado del sistema de calidad.")
 
+    # 57.207.0: el nivel salió del listado de Calidad y el cliente tiene niveles distintos ahí.
+    sgi_ppap_level_to_confirm = fields.Boolean(
+        string="Nivel por confirmar", company_dependent=True,
+        help="El nivel se tomó del PPAP más reciente del listado F-P-C14-01, pero el listado trae niveles "
+             "distintos para este cliente: confírmelo con el cliente y desmarque.")
+
     _SGI_AUTOMOTIVE_FIELDS = ('sgi_requires_ppap', 'sgi_requires_contingency', 'sgi_ppap_level',
-                              'sgi_supplier_code', 'sgi_ppap_csr')
+                              'sgi_supplier_code', 'sgi_ppap_csr', 'sgi_ppap_level_to_confirm')
 
 
 class ProjectProjectPpap(models.Model):

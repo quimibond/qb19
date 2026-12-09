@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <!-- 57.207.0: revalidación anual del PPAP. Crea el PPAP de revalidación de cada parte de un cliente con
+         «Exige PPAP» antes del aniversario del último aprobado (parámetros quimibond_sgi.ppap_revalidacion_meses
+         = 12 y quimibond_sgi.ppap_revalidacion_aviso_dias = 30). -->
+    <record id="sgi_cron_ppap_revalidation" model="ir.cron">
+        <field name="name">SGI: Revalidación anual de PPAP</field>
+        <field name="model_id" ref="model_sgi_ppap"/>
+        <field name="state">code</field>
+        <field name="code">model.cron_sgi_ppap_revalidation()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">days</field>
+        <field name="active" eval="True"/>
+    </record>
+</odoo>

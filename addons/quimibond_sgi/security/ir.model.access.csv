@@ -398,3 +398,7 @@ access_sgi_doc_review_user,sgi.doc.review.user,model_sgi_doc_review,group_sgi_us
 access_sgi_system_rule_user,sgi.system.rule.user,model_sgi_system_rule,group_sgi_user,1,0,0,0
 access_sgi_system_rule_auditor,sgi.system.rule.auditor,model_sgi_system_rule,group_sgi_auditor,1,0,0,0
 access_sgi_system_rule_manager,sgi.system.rule.manager,model_sgi_system_rule,group_sgi_manager,1,1,1,1
+access_sgi_ppap_import_sgi,sgi.ppap.import.sgi,model_sgi_ppap_import,group_sgi_user,1,1,1,1
+access_sgi_ppap_import_quality,sgi.ppap.import.quality,model_sgi_ppap_import,quality.group_quality_user,1,1,1,1
+access_sgi_ppap_import_line_sgi,sgi.ppap.import.line.sgi,model_sgi_ppap_import_line,group_sgi_user,1,1,1,1
+access_sgi_ppap_import_line_quality,sgi.ppap.import.line.quality,model_sgi_ppap_import_line,quality.group_quality_user,1,1,1,1
