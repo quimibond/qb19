@@ -211,6 +211,11 @@ class SgiActivityRoleStudio(models.Model):
                 rule.active = False
                 rule = Rule
             if rule:
+                if rule.entry_ids:
+                    # 1.0.9: Studio no deja escribir modelo ni botón en una
+                    # regla con aprobaciones, aunque no cambien. Aquí ya son
+                    # los mismos (si no, la regla se archivó arriba).
+                    vals = {k: v for k, v in vals.items() if k not in ('model_id', 'method', 'action_id')}
                 rule.write(vals)
             else:
                 role.approval_rule_id = Rule.create(vals)
