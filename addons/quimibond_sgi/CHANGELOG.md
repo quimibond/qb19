@@ -14,7 +14,7 @@ Secciones posibles dentro de una entrada: Agregado, Cambiado, Corregido,
 Retirado, Seguridad, Migración, Datos de producción.
 
 
-## 19.0.57.207.0 — 2026-12-09
+## 19.0.57.208.0 — 2026-12-09
 
 Revisión del SGI por persona (Jose, 9-dic): la firma electrónica es donde la gente deja la evidencia que el SGI buscaba en módulos que no se usan.
 
@@ -29,7 +29,24 @@ Revisión del SGI por persona (Jose, 9-dic): la firma electrónica es donde la g
 
 ### Migración
 
-- `migrations/19.0.57.207.0/post-migrate.py` corre `_sgi_conectar()` otra vez y luego `_sgi_auto_close()`. Idempotente.
+- `migrations/19.0.57.208.0/post-migrate.py` corre `_sgi_conectar()` otra vez y luego `_sgi_auto_close()`. Idempotente.
+
+## 19.0.57.207.0 — 2026-12-09
+
+Jose subió el listado de Calidad **F-P-C14-01** («Listado de emisión de PPAP», 55 PPAP de 2023 a sep-2025) para
+que el PPAP automático parta de lo que ya se emitió.
+
+### Agregado
+- **Importar listado de PPAP** (Calidad → Calidad preventiva): «Probar» dice renglón por renglón qué se carga y
+  qué no (cliente o artículo que no está en Odoo, nivel no válido, ya cargado); «Cargar» crea cada PPAP como
+  **antecedente** (aprobado o enviado, con sus fechas), sin llenarlo desde Odoo ni crear AMEF, y marca «Exige
+  PPAP» y el nivel del PPAP más reciente en el cliente. Con niveles distintos en el listado, el cliente queda
+  con «Nivel por confirmar». El artículo se busca por clave y, si cambió, por el número de parte del cliente.
+- **Revalidación anual**: cron diario «SGI: Revalidación anual de PPAP» que crea el PPAP de revalidación de cada
+  parte de un cliente con «Exige PPAP» 30 días antes del aniversario del último aprobado (parámetros
+  `quimibond_sgi.ppap_revalidacion_meses` = 12 y `quimibond_sgi.ppap_revalidacion_aviso_dias` = 30), si no hay
+  otro abierto. Campos «Revalidar antes del» y «Revalida a» en el PPAP.
+
 
 ## 19.0.57.206.0 — 2026-12-09
 

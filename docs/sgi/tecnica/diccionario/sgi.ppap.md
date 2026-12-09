@@ -8,9 +8,9 @@ Expediente PPAP (P-C15) de un producto para un cliente, con sus elementos y la d
 
 Orden: `folio desc`.
 
-Archivos: `addons/quimibond_sgi/models/sgi_ppap.py`, `addons/quimibond_sgi/models/sgi_links.py`, `addons/quimibond_sgi/models/sgi_ppap_auto.py`, `addons/quimibond_sgi_plm/models/mrp_eco.py`.
+Archivos: `addons/quimibond_sgi/models/sgi_ppap.py`, `addons/quimibond_sgi/models/sgi_links.py`, `addons/quimibond_sgi/models/sgi_ppap_auto.py`, `addons/quimibond_sgi/models/sgi_ppap_import.py`, `addons/quimibond_sgi_plm/models/mrp_eco.py`.
 
-## Campos (31)
+## Campos (35)
 
 | Campo | Tipo | Etiqueta | Ayuda | Req. | Relación | Cálculo | Grupos | Dónde |
 |---|---|---|---|---|---|---|---|---|
@@ -42,11 +42,15 @@ Archivos: `addons/quimibond_sgi/models/sgi_ppap.py`, `addons/quimibond_sgi/model
 | `reason` | Selection | Motivo | Por qué se hace el PPAP. | sí |  |  |  | `addons/quimibond_sgi/models/sgi_ppap.py:65` |
 | `safety_regulatory` | Boolean | Requisito de seguridad o regulatorio | La parte tiene requisitos de seguridad o regulatorios del cliente. |  |  |  |  | `addons/quimibond_sgi/models/sgi_ppap_auto.py:95` |
 | `sgi_filled_at` | Datetime | Actualizado desde Odoo el |  |  |  |  |  | `addons/quimibond_sgi/models/sgi_ppap_auto.py:124` |
+| `sgi_import_ref` | Char | Referencia del listado |  |  |  |  |  | `addons/quimibond_sgi/models/sgi_ppap_import.py:262` |
+| `sgi_is_history` | Boolean | Antecedente | PPAP emitido antes de Odoo, cargado del listado de Calidad F-P-C14-01. No se llena desde Odoo. |  |  |  |  | `addons/quimibond_sgi/models/sgi_ppap_import.py:259` |
 | `sgi_pending_submit_count` | Integer | Por presentar pendientes | Elementos a presentar (S) que siguen pendientes. |  |  | compute `_compute_sgi_pending_submit_count`, sin guardar |  | `addons/quimibond_sgi/models/sgi_ppap_auto.py:125` |
 | `sgi_process_confidential` | Boolean | Proceso confidencial | Como en los PPAP que hoy manda Calidad: el diagrama de flujo, el AMEF de proceso y el plan de control no se mandan completos; el paquete trae su resumen y la nota de confidencialidad. |  |  |  |  | `addons/quimibond_sgi/models/sgi_ppap_auto.py:120` |
+| `sgi_revalidation_due` | Date | Revalidar antes del | Aprobación + meses de revalidación (parámetro quimibond_sgi.ppap_revalidacion_meses, 12). |  |  | compute `_compute_sgi_revalidation_due`, guardado |  | `addons/quimibond_sgi/models/sgi_ppap_import.py:265` |
+| `sgi_revalidation_of_id` | Many2one | Revalida a | El PPAP aprobado cuyo aniversario originó esta revalidación. |  | `sgi.ppap` |  |  | `addons/quimibond_sgi/models/sgi_ppap_import.py:263` |
 | `state` | Selection | Estado | Preparación, enviado, aprobado, interino o rechazado. | sí |  |  |  | `addons/quimibond_sgi/models/sgi_ppap.py:73` |
 
-## Métodos públicos (10)
+## Métodos públicos (11)
 
 | Método | Qué hace (docstring) |
 |---|---|
@@ -59,4 +63,5 @@ Archivos: `addons/quimibond_sgi/models/sgi_ppap.py`, `addons/quimibond_sgi/model
 | `action_sgi_fill` | — |
 | `action_sgi_issue_psw` | — |
 | `create` | — |
+| `cron_sgi_ppap_revalidation` | Crea el PPAP de revalidación de cada parte de un cliente que exige PPAP, `aviso` días antes del aniversario del último aprobado, si no hay ya uno abierto (preparación o enviado) más reciente. |
 | `write` | — |

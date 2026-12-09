@@ -8,7 +8,7 @@
                 <header>
                     <!-- 57.204.0: el PPAP se llena desde Odoo, emite el PSW y arma el paquete. -->
                     <button name="action_sgi_fill" type="object" string="Actualizar desde Odoo"
-                            invisible="state != 'preparacion'"/>
+                            invisible="state != 'preparacion' or sgi_is_history"/>
                     <button name="action_sgi_issue_psw" type="object" string="Emitir PSW"
                             class="btn-primary" invisible="state != 'preparacion' or sgi_pending_submit_count &gt; 0"/>
                     <button name="action_sgi_build_package" type="object" string="Generar paquete"
@@ -57,6 +57,10 @@
                             <field name="date_decision" readonly="sgi_is_locked"/>
                             <field name="sgi_dyd_task_id" readonly="sgi_is_locked"/>
                             <field name="sgi_filled_at"/>
+                            <field name="sgi_revalidation_due" invisible="not sgi_revalidation_due"/>
+                            <field name="sgi_revalidation_of_id" invisible="not sgi_revalidation_of_id"/>
+                            <field name="sgi_is_history" invisible="not sgi_is_history"/>
+                            <field name="sgi_import_ref" invisible="not sgi_import_ref"/>
                             <field name="sgi_pending_submit_count" invisible="1"/>
                         </group>
                     </group>
@@ -138,6 +142,8 @@
                 <field name="level"/>
                 <field name="reason"/>
                 <field name="project_id" optional="hide"/>
+                <field name="sgi_revalidation_due" optional="show"/>
+                <field name="sgi_is_history" optional="hide"/>
                 <field name="date_submitted"/>
                 <!-- V-M05 (57.80.0): estado como pastilla. -->
                 <field name="state" widget="badge"

@@ -570,6 +570,9 @@
               action="sgi_fmea_action" sequence="20"/>
     <menuitem id="menu_sgi_ppap" name="PPAP" parent="menu_sgi_automotive"
               action="sgi_ppap_action" sequence="30"/>
+    <!-- 57.207.0: el listado de emisión de PPAP de Calidad (F-P-C14-01) → antecedentes. -->
+    <menuitem id="menu_sgi_ppap_import" name="Importar listado de PPAP" parent="menu_sgi_automotive"
+              action="sgi_ppap_import_action" sequence="31"/>
     <menuitem id="menu_sgi_metrology" name="Metrología" parent="menu_sgi_automotive" sequence="40"/>
     <menuitem id="menu_sgi_measuring_equipment" name="Equipos de medición"
               parent="menu_sgi_metrology" action="sgi_equipment_action_measuring" sequence="10"/>

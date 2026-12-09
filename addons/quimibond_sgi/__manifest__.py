@@ -18,7 +18,7 @@ mano. Documentación: docs/sgi/ del repositorio; cambios: CHANGELOG.md.
     'author': "Quimibond",
     'website': "https://www.quimibond.com",
     'category': 'Services/SGI',
-    'version': '19.0.57.207.0',
+    'version': '19.0.57.208.0',
     'license': 'OPL-1',
     'application': True,
     # 57.9.0 (A-011, A-012, A-015, A-014, A-010): solo las dependencias
@@ -92,6 +92,7 @@ mano. Documentación: docs/sgi/ del repositorio; cambios: CHANGELOG.md.
         'data/sgi_emergency_satisfaction_data.xml',
         'data/sgi_operational_signals_data.xml',
         'data/sgi_measure_cron.xml',
+        'data/sgi_ppap_cron.xml',  # 57.208.0: revalidación anual de PPAP
         'data/sgi_approval_cron.xml',
         'data/sgi_cumplimiento_data.xml',
         'data/sgi_mail_templates.xml',
@@ -154,6 +155,7 @@ mano. Documentación: docs/sgi/ del repositorio; cambios: CHANGELOG.md.
         'views/sgi_msa_views.xml',
         'views/sgi_fmea_views.xml',
         'views/sgi_ppap_views.xml',
+        'views/sgi_ppap_import_views.xml',  # 57.208.0: listado de Calidad F-P-C14-01
         'views/sgi_incident_views.xml',
         'views/sgi_competence_views.xml',
         'views/sgi_dashboard_views.xml',
