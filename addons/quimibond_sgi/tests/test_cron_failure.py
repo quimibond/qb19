@@ -4,9 +4,10 @@
 archivan solas cuando ya no se repiten y avisan al Administrador del SGI."""
 
 from datetime import timedelta
+from unittest.mock import patch
 
 from odoo import fields
-from odoo.tests import TransactionCase, tagged
+from odoo.tests import TransactionCase, new_test_user, tagged
 from odoo.tools import mute_logger
 
 CRON_LOGGER = 'odoo.addons.quimibond_sgi.models.sgi_cron'
@@ -70,12 +71,16 @@ class TestCronFailure(TransactionCase):
     @mute_logger(CRON_LOGGER)
     def test_04_aviso_al_administrador_y_cierre(self):
         self.Failure.search([]).write({'active': False})
+        admin = new_test_user(self.env, login='zcf_admin', groups='quimibond_sgi.group_sgi_admin')
         Activity = self.env['mail.activity'].with_context(active_test=False)
         domain = [('res_model', '=', 'sgi.cron.failure'), ('sgi_cron_kind', '=', 'fallas_automaticas')]
         self.Cron._sgi_step("paso con aviso ZCF", self._boom)
         self.assertEqual(self.Failure._sgi_notice(), 1)
         notice = Activity.search(domain + [('sgi_episode_closed', '=', False)])
         self.assertEqual(len(notice), 1)
+        admins = self.env.ref('quimibond_sgi.group_sgi_admin').user_ids.filtered('active').sorted('id')
+        self.assertIn(admin, admins)
+        self.assertEqual(notice.user_id, admins[:1], "Le llega al Administrador del SGI.")
         self.assertIn("1", notice.summary)
         self.assertIn("paso con aviso ZCF", notice.note)
         # Correrlo otra vez el mismo día no duplica el aviso.
@@ -85,6 +90,24 @@ class TestCronFailure(TransactionCase):
         self.Failure.search([]).write({'active': False})
         self.assertEqual(self.Failure._sgi_notice(), 0)
         self.assertFalse(Activity.search(domain + [('sgi_episode_closed', '=', False)]))
+
+    @mute_logger(CRON_LOGGER)
+    def test_06_sin_administrador_del_sgi_el_aviso_no_se_pierde(self):
+        """En una base sin Administrador del SGI ni Jefe MAST (el build de la rama, 9-dic-2026) el
+        aviso no tenía a quién llegarle y no se creaba."""
+        self.Failure.search([]).write({'active': False})
+        system = self.env.ref('base.group_system')
+        SgiCron = type(self.env['sgi.cron'])
+        real = SgiCron._sgi_first_user_id
+        self.Cron._sgi_step("paso sin destinatario ZCF", self._boom)
+        with patch.object(SgiCron, '_sgi_first_user_id',
+                          lambda cron, group: real(cron, group) if group == system else False), \
+                patch.object(SgiCron, '_sgi_manager_user_id', lambda cron: False):
+            self.Failure._sgi_notice()
+        notice = self.env['mail.activity'].search([
+            ('res_model', '=', 'sgi.cron.failure'), ('sgi_cron_kind', '=', 'fallas_automaticas')])
+        self.assertEqual(len(notice), 1)
+        self.assertTrue(notice.user_id.has_group('base.group_system'))
 
     @mute_logger(CRON_LOGGER)
     def test_05_formula_que_ya_no_se_puede_calcular(self):
