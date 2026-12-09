@@ -131,3 +131,84 @@ class TestEnergiaPorMetros(CosteoCase):
         with self.assertRaises(ValidationError):
             Clase.create({'account_id': self.acc_admin.id,
                           'bucket': 'operacion', 'reparto': 'metros'})
+
+
+@tagged('post_install', '-at_install')
+class TestEnergiaPorKilos(TestEnergiaPorMetros):
+    """1.23.0 (Jose, 2026-12-09: «¿no le estamos cargando demasiado a las
+    ligeras?»): gas y agua por kilos de tela, no por metros."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        metro = cls.env.ref('uom.product_uom_meter')
+        cls.pesada = cls.env['product.product'].create({
+            'name': 'Tela pesada energía', 'type': 'consu',
+            'is_storable': True, 'uom_id': metro.id})
+        cls.boms[cls.pesada.id] = cls.env['mrp.bom'].create({
+            'product_tmpl_id': cls.pesada.product_tmpl_id.id,
+            'product_qty': 1, 'product_uom_id': metro.id,
+            'picking_type_id': cls.tipo_aca.id})
+        Peso = cls.env['qb.producto.kg']
+        for prod, kg in ((cls.tela, 0.05), (cls.pesada, 0.15)):
+            Peso.create({'product_id': prod.id, 'kg_por_unidad': kg,
+                         'kg_manual': kg, 'manual_motivo': 'prueba',
+                         'fuente': 'manual'})
+        cls.env['qb.cuenta.clase'].search(
+            [('account_id', '=', cls.acc_gas.id)]).write({'reparto': 'kg'})
+        cls.env['qb.parametro'].set_float('energia_metros_meses', 1)
+
+    def test_gas_por_kilo(self):
+        """1,000 m de la ligera (50 kg) y 1,000 m de la pesada (150 kg):
+        gas 4,000 ÷ 200 kg = 20 $/kg. La ligera paga 1.00 $/m y la pesada
+        3.00; el gas no entra a la tarifa por metro de Acabado."""
+        self.producir(self.tela, self.tipo_aca, 1000, '2026-09-12 10:00:00')
+        self.producir(self.pesada, self.tipo_aca, 1000, '2026-09-13 10:00:00')
+        self.gasto(self.acc_gas, 4000)
+        self.gasto(self.acc_luz, 1000)
+        self.periodo.action_calcular()
+        aca = self._tarifa(self.c_aca)
+        self.assertAlmostEqual(aca.pool_variable, 1000.0, 2, 'Solo la luz')
+        self.assertAlmostEqual(aca.tarifa_variable, 0.5, 4)
+        gas = self.periodo.energia_ids.filtered(
+            lambda e: e.account_id == self.acc_gas)
+        self.assertEqual(gas.base, 'kg')
+        self.assertAlmostEqual(gas.metros_ventana, 200.0, 2)
+        self.assertAlmostEqual(gas.factor, 20.0, 4)
+        self.assertAlmostEqual(gas.cargado, 4000.0, 2)
+        self.assertEqual(self.periodo.factores_kg(), {self.c_aca.id: 20.0})
+
+        prods = self.tela | self.pesada
+        self.env['qb.producto.horas'].recalcular(prods)
+        Costo = self.env['qb.costo.unitario']
+        Costo.calcular_periodo(self.periodo, prods)
+        costos = {c.product_id: c for c in Costo.search(
+            [('periodo_id', '=', self.periodo.id),
+             ('product_id', 'in', prods.ids)])}
+        lig, pes = costos[self.tela], costos[self.pesada]
+        self.assertAlmostEqual(lig.linea_ids.energia_kg_unit, 1.0, 4)
+        self.assertAlmostEqual(pes.linea_ids.energia_kg_unit, 3.0, 4)
+        self.assertAlmostEqual(lig.energia_unit, 0.5 + 1.0, 4)
+        self.assertAlmostEqual(pes.energia_unit, 0.5 + 3.0, 4)
+        self.assertAlmostEqual(pes.fabricacion_unit - lig.fabricacion_unit,
+                               2.0, 4, 'Solo cambia el gas')
+        # Lo cargado cierra con el gasto: 1,000 m × 1 + 1,000 m × 3.
+        self.assertAlmostEqual(
+            1000 * lig.linea_ids.energia_kg_unit
+            + 1000 * pes.linea_ids.energia_kg_unit, 4000.0, 2)
+
+    def test_centro_por_horas_estandar_admite_metros_y_kilos(self):
+        """Acabado por tiempo de rama (horas estándar de lo producido)
+        conserva la luz por metro y el gas por kilo."""
+        self.c_aca.absorcion = 'estandar'
+        filas = self.env['qb.cuenta.clase'].search(
+            [('centro_id', '=', self.c_aca.id), ('bucket', '=', 'energia')])
+        filas._check_pct()
+        self.c_tin.absorcion = 'horas'
+        with self.assertRaises(ValidationError):
+            self.env['qb.cuenta.clase'].create({
+                'account_id': self.env['account.account'].create({
+                    'code': 'QB504A', 'name': 'Agua prueba',
+                    'account_type': 'expense_direct_cost'}).id,
+                'bucket': 'energia', 'centro_id': self.c_tin.id,
+                'reparto': 'kg'})

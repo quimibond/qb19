@@ -102,8 +102,15 @@
         <field name="key">suavizado_operacion_anio</field>
         <field name="name">Operación y ventas: solo meses del año en curso (1 = sí)</field>
         <field name="tipo">float</field>
-        <field name="value_float">1</field>
-        <field name="help">Con 1, el % de operación de un período promedia desde enero de su año (hasta los meses de suavizado), no los meses del año anterior. Con 0, la ventana completa hacia atrás.</field>
+        <field name="value_float">0</field>
+        <field name="help">Con 1, el % de operación de un período promedia desde enero de su año (hasta los meses de suavizado), no los meses del año anterior; en enero queda un solo mes. Con 0 (desde 1.19.0), los últimos meses completos hacia atrás, crucen o no el año: la póliza de cierre anual ya no entra (refs_fuera_de_costeo).</field>
+    </record>
+    <record id="param_operacion_base" model="qb.parametro">
+        <field name="key">operacion_base</field>
+        <field name="name">Base del gasto de operación (precio o costo)</field>
+        <field name="tipo">text</field>
+        <field name="value_text">costo</field>
+        <field name="help">Sobre qué paga cada unidad el gasto de administración y ventas. «costo» (desde 1.19.0): gasto de operación ÷ costo vendible de lo vendido en los mismos meses, y cada unidad paga ese % de su costo; no depende del precio. «precio»: gasto de operación ÷ ventas, y cada unidad paga ese % de su precio (con eso, el mismo producto cuesta más mientras más caro se venda). Lo toman los períodos nuevos y, al actualizar, los abiertos.</field>
     </record>
     <record id="param_tipos_reetiquetado" model="qb.parametro">
         <field name="key">tipos_reetiquetado</field>

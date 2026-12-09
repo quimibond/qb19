@@ -25,7 +25,7 @@ tarifa_fija   = pool_fijo ÷ horas normales        (calendario × eficiencia, o 
 tarifa_var    = pool_variable ÷ horas reales      (por orden: sus órdenes de trabajo; sin ellas, estándar de la receta × producido)
 tarifa        = tarifa_fija + tarifa_var
 ociosidad     = pool_fijo − tarifa_fija × horas reales       → al resultado del mes (IAS 2)
-op_pct        = administración y ventas ÷ ventas (suavizados)
+op_pct        = administración y ventas ÷ costo vendible de lo vendido (12 meses; 1.19.0)
 ```
 
 Al **cerrar** el período, la tarifa se escribe en «Costo por hora» de los
@@ -262,6 +262,111 @@ Costos → Energía por metro (y en la pestaña del período), con botones a los
 apuntes y a las órdenes. Tejido y Tintorería ya no cargan energía: va dentro
 del metro acabado. Cambiar quién paga una cuenta es editar sus filas, sin
 código.
+
+## Energía por kilo y Acabado por tiempo de rama (1.23.0)
+
+El metro parejo le carga de más a la tela ligera: seca menos agua y corre más
+rápido en la rama que una pesada, y pagaba lo mismo por metro. Dos palancas,
+las dos de configuración:
+
+- **Reparto: Por kilos producidos** en una cuenta de energía. Factor = gasto
+  de la ventana ÷ kilos producidos por el centro (metros de sus órdenes × peso
+  de cada producto). El producto carga factor × sus kg por unidad, directo
+  (columna «Energía por kilo» del desglose), sin pasar por el pool variable.
+  Sin peso no carga y el costo queda en calidad baja.
+- **Acabado «Por horas estándar de lo producido»**: el gasto fijo se reparte
+  por horas de rama. Las horas de cada artículo salen de su operación en la
+  receta o, si no la tiene, de la velocidad de la ficha técnica en las ramas
+  del centro; sin ninguna, de un hermano o de la velocidad del centro. La luz
+  por metro del centro entra a la tarifa variable por hora.
+
+| Cuenta | Centro | Reparto |
+|---|---|---|
+| 504.01.0002 Luz | Acabado y Entretelas | por metros |
+| 504.01.0003 Gas | Acabado | por kilos |
+| 504.01.0004 Agua | Acabado | por kilos |
+
+## Meses fuera de los promedios (1.22.0)
+
+La capacidad normal promedia 12 meses. Un mes que no es normal (cierre de año
+con ajustes, planta parada) sube o baja la tarifa de todo el año. Dirección lo
+saca en Configuración de costos → **Meses fuera de los promedios**, con su
+motivo. Ese mes no entra al gasto fijo, a la producción normal, a la energía
+por metro ni a la operación de ningún período; el promedio se hace con los
+meses que quedan de la ventana. Cada período muestra qué meses dejó fuera.
+Después de cambiar la lista hay que recalcular los períodos abiertos (uno
+cerrado se reabre con motivo). Diciembre de 2025 queda fuera desde la
+migración (decisión de Jose del 2026-12-08).
+
+## Avance de operaciones por producto (1.21.0)
+
+Fabricación → Costos → **Avance de operaciones** es la lista de trabajo de
+Ingeniería para poner las operaciones a todas las recetas. Una fila por
+producto con receta vigente (la misma que usa el costeo):
+
+- **Estado**: receta sin operaciones, operaciones incompletas, completa, o no
+  lleva ruta (recetas de cambio de artículo, conversión de unidades y
+  reproceso: parámetro `tipos_reetiquetado`).
+- **Qué falta**: operación sin tiempo (calculado como lo calcula el costeo:
+  en Tintorería, minutos por baño entre kg por baño), centro de trabajo que
+  no pertenece a ningún centro de costo, o centro por el que el producto pasa
+  según su código y que no tiene operación.
+- **Qué le carga hoy el costeo** y la **peor fuente** de sus horas. La meta es
+  «Estándar de la receta».
+- **Producido, órdenes y venta de 12 meses**, para empezar por lo que más
+  pesa. La lista abre en los pendientes con producción, de mayor a menor.
+
+Se rehace cada noche (cron «Costeo: avance de operaciones por producto») y a
+mano en Configuración de costos → «Revisar avance de operaciones ahora». Solo
+lee recetas y horas: no cambia nada. Vista de tabla dinámica por tipo de
+operación y estado para ver el avance por departamento.
+
+## Hora máquina con horas estándar y variación de eficiencia (1.20.0)
+
+Decisión de Jose (2026-12-08) para enero de 2027, cuando casi todos los
+centros de trabajo estén en uso: cada proceso con máquina cobra por hora
+máquina, y el producto absorbe las **horas estándar** de su ficha, no el
+tiempo de reloj. Un centro se pasa así, sin código:
+
+1. «Cómo absorbe el gasto» = «Por horas estándar de lo producido».
+2. «Tipos de operación que produce» = los de sus órdenes de fabricación.
+3. Horas por unidad de cada artículo en el centro (Costeo → Horas por
+   producto; salen de la operación de la receta o de la ficha).
+4. «Publicar tarifa a Odoo»: al cerrar el período, la tarifa $/h queda en
+   «Costo por hora» de sus centros de trabajo.
+
+El tiempo capturado en las órdenes de trabajo se compara contra el estándar
+en la tarifa del período: **horas capturadas**, **eficiencia %** (estándar ÷
+capturadas) y **variación de eficiencia** ((capturadas − estándar) × tarifa).
+«Cerradas con tiempo teórico» cuenta las órdenes con duración igual a la
+esperada: no traen tiempo medido.
+
+## Capacidad normal y variaciones del mes (1.19.0)
+
+Costeo por absorción a **capacidad normal** (IAS 2 ¶13): el producto lleva
+la tarifa de un año normal y lo que el mes se aparta de lo normal va al
+resultado del mes como variación, no al producto.
+
+```
+ventana        = los 12 meses completos que terminan en el período
+                 (o en el mes anterior, si el período no ha terminado)
+tarifa_fija    = gasto fijo de la ventana ÷ producción de la ventana
+absorbido      = tarifa_fija × producción real del mes
+var. volumen   = gasto fijo promedio − absorbido   (+ ociosidad, − produjo de más)
+var. gasto     = gasto fijo real del mes − promedio (+ gastó más que su promedio)
+volumen + gasto = gasto real del mes − absorbido    → el mes cuadra con el mayor
+```
+
+- Un mes recién abierto no promedia sus primeros días como si fueran el
+  mes entero (`ventana_hasta` en el período).
+- Un mes arriba del promedio no baja la tarifa: absorbe de más (variación de
+  volumen negativa). Solo los centros con capacidad de calendario o
+  capturada siguen usando la real cuando la rebasan.
+- **Gasto de operación** (`operacion_base`): «costo» (por omisión) cobra a
+  cada unidad administración y ventas ÷ costo vendible de lo vendido, en
+  los mismos 12 meses, sobre su costo (piso lleno = vendible × (1 + op)).
+  «precio» lo cobra como % del precio, como antes de 1.19.0.
+- El cotizador solo usa períodos cerrados (qb_cotizador 1.9.0).
 
 ## Configuración mínima
 

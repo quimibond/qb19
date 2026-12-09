@@ -49,7 +49,7 @@ class TestNegociacion(AccountTestInvoicingCommon):
             'compute_price': 'fixed', 'fixed_price': 1.08, 'date_start': fields.Datetime.to_datetime('2026-01-01')})
         cls.cliente.with_company(cls.company).property_product_pricelist = cls.tarifa
         periodo = cls.env['qb.periodo'].create({'period': date(2026, 9, 1), 'company_id': cls.company.id})
-        periodo.write({'state': 'cerrado', 'op_pct': 0.10})
+        periodo.write({'state': 'cerrado', 'op_pct': 0.10, 'op_base': 'precio'})
         Costo = cls.env['qb.costo.unitario']
         for prod, ocioso, lleno in ((cls.poly, 1.10, 1.45), (cls.crep, 0.70, 0.95)):
             Costo.create({'periodo_id': periodo.id, 'product_id': prod.id, 'company_id': cls.company.id,

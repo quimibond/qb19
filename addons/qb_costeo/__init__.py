@@ -31,3 +31,12 @@ def _habilitar_mcp(env):
             'allow_create': True, 'allow_write': True,
             'allow_unlink': False, 'allow_method_calls': True,
             'notes': 'qb_costeo: habilitado al instalar.'})
+    # 1.21.0: el avance de operaciones, solo lectura.
+    ir_model = env['ir.model']._get('qb.producto.operaciones')
+    if ir_model and not Enabled.with_context(active_test=False).search(
+            [('model_id', '=', ir_model.id)], limit=1):
+        Enabled.create({
+            'model_id': ir_model.id, 'active': True, 'allow_read': True,
+            'allow_create': False, 'allow_write': False,
+            'allow_unlink': False, 'allow_method_calls': False,
+            'notes': 'qb_costeo: avance de operaciones, solo lectura.'})
