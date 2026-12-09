@@ -78,6 +78,7 @@ SGI_SPEC_GAPS = [
     ('paper_channel', "En papel"),
     ('mixed_channel', "Junta trabajo físico y captura"),
     ('no_match', "Entrada que no se liga con la salida"),
+    ('bad_match', "Liga con la salida que ya no sirve"),
     ('menu_model_mismatch', "Pantalla que no va con su medición"),
     ('measure_never', "Evidencia que no aparece"),
     ('weak_attribution', "Atribución débil"),
@@ -94,6 +95,7 @@ SGI_GAP_SEVERITY = {
     'no_output': 'warning', 'no_escalation': 'warning',
     'measure_no_complete': 'warning', 'odoo_measured_manual': 'warning',
     'paper_channel': 'warning', 'mixed_channel': 'warning', 'no_match': 'warning',
+    'bad_match': 'warning',
     'menu_no_visible': 'warning', 'menu_model_mismatch': 'warning',
     'measure_never': 'warning', 'weak_attribution': 'warning', 'review_rejected': 'warning',
     'approval_missing': 'warning',
@@ -420,6 +422,14 @@ class SgiActivitySpec(models.Model):
                     add('no_match', "«%s» (%s) no se liga con la salida (%s): falta "
                                     "«match»." % (line.deliverable_id.name, model.model,
                                                  output.odoo_model_id.model))
+                elif model and model != output.odoo_model_id and model.model in self.env \
+                        and output.odoo_model_id.model in self.env and not line._sgi_match_ok(
+                            self.env[output.odoo_model_id.model], self.env[model.model]):
+                    # 57.205.0: la liga existe pero ya no sirve.
+                    add('bad_match', "«%s» (%s) se liga con la salida (%s) por «%s», que no "
+                                     "lleva de la salida a esa entrada: corrija «match»." % (
+                                         line.deliverable_id.name, model.model,
+                                         output.odoo_model_id.model, line.match_path))
         return out
 
     def _sgi_measures_itself(self):
@@ -778,6 +788,24 @@ class SgiActivityInputSpec(models.Model):
     def _sgi_has_deadline(self):
         self.ensure_one()
         return bool(self.max_days or self.due_field)
+
+    def _sgi_match_ok(self, Out, In):
+        """57.205.0: «Se liga con la salida por» lleva de verdad del modelo de
+        la salida al de esta entrada: cada tramo es un campo relacional que se
+        puede buscar y el último apunta al modelo de la entrada. Nadie lo
+        validaba y, al cambiar de modelo un entregable, la medición semanal
+        tronaba cada noche («Invalid field …», ``KeyError``)."""
+        self.ensure_one()
+        path = (self.match_path or '').strip()
+        if not path:
+            return False
+        model = Out
+        for name in path.split('.'):
+            field = model._fields.get(name)
+            if field is None or not field.relational or not (field.store or field.search):
+                return False
+            model = self.env[field.comodel_name]
+        return model._name == In._name
 
     def _sgi_due(self, record, in_date, workdays=None):
         """Fecha (date) en que vence la actividad para ``record`` (un registro
@@ -1195,6 +1223,7 @@ class SgiActivityWeekStat(models.Model):
             except Exception:  # noqa: BLE001 - un dominio malo no tumba a las demás
                 failures += 1
                 _logger.exception("SGI: no se pudo medir la semana de %s", act.display_name)
+                self.env['sgi.cron']._sgi_record_failure("medición semanal de cumplimiento", act)  # 57.205.0
         return failures
 
     def _sgi_compute_one(self, act, periods, workdays=None):
@@ -1236,7 +1265,9 @@ class SgiActivityWeekCounts(models.Model):
             # 57.16.0 (H-006): solo la empresa del SGI.
             out_domain = out_domain + Activity._sgi_measure_company_domain(Out)
         # Hechas y completas.
-        done = Out.browse()
+        # 57.205.0: sin modelo de salida no hay «hechas» (antes ``Out.browse()``
+        # tronaba con None y la actividad se quedaba sin medición semanal).
+        done = ()
         if Out is not None:
             done = Out.search(out_domain + [(out_date, '>=', week_start), (out_date, '<', week_end)])
             counts['done_count'] = len(done)
@@ -1260,7 +1291,11 @@ class SgiActivityWeekCounts(models.Model):
             if not line._sgi_has_deadline() or Out is None:
                 continue
             same = In._name == Out._name
-            if not same and not line.match_path:
+            # 57.205.0: una liga que ya no lleva de la salida a la entrada (el
+            # entregable cambió de modelo) no se usa: queda como faltante.
+            if not same and not line._sgi_match_ok(Out, In):
+                continue
+            if line.due_field and line.due_field.strip() not in In._fields:
                 continue
             # Vencidas abiertas: aplicables de los últimos 90 días sin salida
             # y con el plazo vencido al cierre de la semana.
