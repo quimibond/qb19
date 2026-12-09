@@ -3,6 +3,101 @@
 Una sección por versión del manifest, la más nueva arriba. El PR que sube
 `version` en `__manifest__.py` agrega aquí su entrada.
 
+## 19.0.1.22.0 — 2026-12-09
+
+**Nuevo** (Jose, 2026-12-08: «no puedes tomar 12 meses porque diciembre está
+sucio»; la base es enero a noviembre de 2026 y se vuelve a 12 meses con
+diciembre de 2026 cerrado)
+- **Meses fuera de los promedios** (Configuración de costos). Un mes de esa
+  lista, con su motivo, no entra al promedio del gasto fijo, de la
+  producción normal (centros por unidad y por horas estándar), de la energía
+  por metro ni de la operación; el promedio se divide entre los meses que
+  quedan de la ventana, sin ir más atrás. El período guarda qué meses quedaron
+  fuera y por qué («Meses fuera de los promedios» en su ficha).
+- La migración deja fuera **diciembre de 2025** (ajustes de cierre de año:
+  33 % más gasto fijo que el promedio de enero a noviembre de 2026 y 48 % de
+  las horas de tejido). Con la ventana de 12 meses el período de noviembre de
+  2026 promedia enero a noviembre; el de diciembre de 2026, el año completo.
+
+## 19.0.1.21.0 — 2026-12-08
+
+**Nuevo** (Jose: lista de trabajo para que Ingeniería ponga las operaciones a
+todos los productos antes de enero)
+- **Avance de operaciones** (Fabricación → Costos → Avance de operaciones).
+  Una fila por producto con receta vigente: tipo de operación de la receta,
+  cuántas operaciones tiene y en qué centros de trabajo, **qué falta**
+  (operación sin tiempo, centro de trabajo que no pertenece a ningún centro
+  de costo, centro por el que pasa según su código y no tiene operación),
+  qué le carga hoy el costeo y con qué fuente, y lo producido y vendido en 12
+  meses para ordenar el trabajo. Estados: receta sin operaciones,
+  operaciones incompletas, completa, no lleva ruta (cambio de artículo,
+  conversión, reproceso). Abre en los pendientes con producción; botón
+  «Abrir receta». Se rehace cada noche y con «Revisar avance de operaciones
+  ahora» en Configuración de costos. Solo lee: no cambia recetas ni costos.
+
+## 19.0.1.20.0 — 2026-12-08
+
+**Nuevo** (Jose: desde enero, hora máquina con horas estándar en casi todos
+los centros de trabajo)
+- **Variación de eficiencia por centro.** En los centros «Por horas estándar
+  de lo producido», la tarifa del período guarda las horas capturadas en las
+  órdenes de trabajo terminadas de sus máquinas, la eficiencia (horas
+  estándar ÷ capturadas) y la variación de eficiencia ((capturadas −
+  estándar) × tarifa). El producto sigue cargando el estándar: una mala
+  semana de una máquina o un error de captura no cambian su costo, quedan a
+  la vista por centro. El total va en el período.
+- **Órdenes cerradas con el tiempo teórico.** Por centro, cuántas órdenes de
+  trabajo del mes tienen la duración igual a la esperada (se cerraron sin
+  tiempo medido). Mientras sean la mayoría, la eficiencia no dice nada.
+
+Para pasar un centro a hora máquina no hace falta código: «Cómo absorbe el
+gasto» = «Por horas estándar de lo producido», sus tipos de operación, las
+horas por unidad de cada artículo y «Publicar tarifa a Odoo».
+
+## 19.0.1.19.0 — 2026-12-08
+
+**Cambiado** (Jose: «con las mejores prácticas», revisando la COT-2026-0049)
+- **Tarifa a capacidad normal.** Gasto fijo de los últimos 12 meses completos
+  ÷ producción de esos mismos 12 meses (costeo por absorción con capacidad
+  normal, IAS 2 ¶13). Antes los parámetros de suavizado estaban en 1 mes
+  desde el 18-nov-2026: la tarifa era el gasto del mes ÷ la capacidad normal,
+  y diciembre con 8 días de gasto daba Tejido 44 $/h contra 170 en noviembre.
+- **Un mes que no ha terminado no entra a su propia tarifa.** La ventana de
+  todos los promedios (gasto fijo, producción normal, energía por metro y
+  operación) termina en el último mes completo (`ventana_hasta`).
+- **Un mes arriba del promedio ya no baja la tarifa** en los centros con
+  capacidad normal por promedio de producción (Tintorería, Acabado,
+  Entretelas, Inspección, Tejido por horas estándar): absorbe de más y queda
+  como variación de volumen favorable. Con capacidad de calendario o
+  capturada se sigue usando la real si la rebasa (la teórica está vieja).
+- **Gasto de operación sobre el costo** (parámetro `operacion_base`,
+  «costo» por omisión; «precio» deja el cálculo anterior). Tasa =
+  administración y ventas de los últimos 12 meses completos ÷ costo
+  vendible de lo vendido en esos meses (el de cada mes según su costeo);
+  cada unidad paga ese % de su costo y el piso lleno es vendible × (1 + op).
+  Con «% del precio» el mismo producto costaba más mientras más caro se
+  vendía. `suavizado_operacion_anio` pasa a 0 (12 meses crucen o no el año;
+  con 1, enero promediaba un solo mes).
+
+**Agregado**
+- Por centro y período: **gasto fijo real del mes**, **absorbido** (tarifa
+  fija × producción real), **variación de volumen** (promedio − absorbido:
+  ociosidad si es positiva) y **variación de gasto** (real − promedio).
+  Volumen + gasto = gasto real − absorbido: el mes cuadra con el mayor.
+  Totales en el período; columnas en «Tarifas por centro».
+- En el período: base y % de operación, % de ventas de referencia, meses,
+  gasto y costo de lo vendido de la ventana.
+- Bloqueo de cierre si la operación va sobre el costo y no hay costo de lo
+  vendido en la ventana.
+
+**Migración**
+- Parámetros de suavizado a 12 y `suavizado_operacion_anio` a 0; los
+  períodos abiertos toman 12 meses y la base del parámetro; los cerrados se
+  quedan con «% del precio», como se cerraron. Para cotizar con las tarifas
+  nuevas hay que reabrir noviembre (con motivo), calcular tarifas y costos,
+  y volver a cerrar: eso también republica la tarifa de Tejido a sus centros
+  de trabajo.
+
 ## 19.0.1.18.0 — 2026-12-03
 
 **Cambiado**

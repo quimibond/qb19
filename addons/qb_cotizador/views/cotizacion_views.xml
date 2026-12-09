@@ -133,6 +133,7 @@
                                     <field name="energia_unit" readonly="costo_fuente != 'manual' or state != 'borrador'"/>
                                     <field name="fabricacion_unit" readonly="costo_fuente != 'manual' or state != 'borrador'"/>
                                     <field name="rendimiento" readonly="costo_fuente != 'manual' or state != 'borrador'"/>
+                                    <field name="op_base" readonly="costo_fuente != 'manual' or state != 'borrador'"/>
                                     <field name="op_pct" readonly="costo_fuente != 'manual' or state != 'borrador'"/>
                                     <field name="costo_variable" readonly="1"/>
                                     <field name="costo_produccion" readonly="1"/>

@@ -46,7 +46,7 @@ class CotizadorCase(TransactionCase):
             'name': 'Tela hermana', 'default_code': 'WJ090Q21JNT165', 'type': 'consu',
             'uom_id': m.id, 'list_price': 16.0})
         cls.periodo = cls.env['qb.periodo'].create({'period': date(2026, 8, 1), 'company_id': cls.company.id})
-        cls.periodo.write({'state': 'cerrado', 'op_pct': 0.10})
+        cls.periodo.write({'state': 'cerrado', 'op_pct': 0.10, 'op_base': 'precio'})
         cls.costo = cls._costo(cls.tela, mp=6.0, energia=1.0, fab=3.0, rend=0.9, precio=14.0)
         cls._costo(cls.hermana, mp=7.0, energia=1.0, fab=3.0, rend=1.0, precio=0.0)
 

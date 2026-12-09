@@ -31,17 +31,15 @@ class TestCosto(CotizadorCase):
         cot = self._cot(product_id=sin.id)
         with self.assertRaises(UserError):
             cot.action_calcular()
-        # 1.3.0: sin período cerrado se cotiza con el último que tenga costos, marcado provisional.
+        # 1.9.0: un período en borrador nunca se usa para cotizar, aunque tenga costos (antes, 1.3.0,
+        # se tomaba como provisional y un mes recién abierto salía casi sin fabricación).
         self.periodo.write({'state': 'borrador'})
-        prov = self._cot()
-        prov.action_calcular()
-        self.assertEqual(prov.periodo_id, self.periodo)
-        self.assertEqual(prov.calidad, 'baja')
-        self.assertIn('sin cerrar', prov.calidad_detalle)
-        self.assertGreater(prov.piso_lleno, 0)
-        self.env['qb.costo.unitario'].sudo().search([('periodo_id', '=', self.periodo.id)]).unlink()
-        with self.assertRaises(UserError, msg='Sin ningún período con costos no se cotiza'):
+        with self.assertRaises(UserError, msg='Sin período cerrado no se cotiza con el del período'):
             self._cot().action_calcular()
+        manual = self._cot(product_id=False, spec_descripcion='Sin receta', costo_fuente='manual',
+                           mp_unit=5.0, fabricacion_unit=2.0, op_pct=0.1)
+        manual.action_calcular()
+        self.assertFalse(manual.periodo_id, 'El costo a mano no se liga a un período abierto')
 
     def test_02b_sin_costo_no_hay_semaforo(self):
         # 1.3.0: antes de calcular el costo el piso es 0 y el semáforo salía verde («cubre todo»).
@@ -208,3 +206,15 @@ class TestCosto(CotizadorCase):
                         hermano_product_id=pieza.id)
         with self.assertRaises(UserError):
             cot.action_calcular()
+
+    def test_09_operacion_sobre_el_costo(self):
+        """1.9.0: con el costo de un período con operación sobre el costo, el piso lleno es vendible × (1 + op)
+        y el margen neto descuenta op × vendible, no op × precio."""
+        self.costo.write({'op_base': 'costo', 'op_pct': 0.20})
+        cot = self._cot(precio_objetivo=14.0)
+        cot.action_calcular()
+        self.assertEqual(cot.op_base, 'costo')
+        vendible = 9.0 / 0.9
+        self.assertAlmostEqual(cot.piso_lleno, vendible * 1.2, places=4)
+        self.assertAlmostEqual(cot.margen_neto_pct, 100.0 * (14.0 - vendible * 1.2) / 14.0, places=2)
+        self.assertIn('sobre el costo', cot.supuestos)

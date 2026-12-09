@@ -8,10 +8,17 @@
     produccion_u   = mp_u + fabricacion_u
     vendible_u     = produccion_u ÷ rendimiento   (solo la merma de la clasificación
                                                   final; 1 en la tela en proceso en kg)
-    op_u           = op_pct × precio
+    op_u           = op_pct × precio                (base «precio»)
+                   = op_pct × vendible_u            (base «costo», 1.19.0)
     total_u        = vendible_u + op_u
     piso_ocioso    = variable_u ÷ rendimiento       (nunca vender abajo)
-    piso_lleno     = vendible_u ÷ (1 − op_pct)      (precio de equilibrio)
+    piso_lleno     = vendible_u ÷ (1 − op_pct)      (base «precio»)
+                   = vendible_u × (1 + op_pct)      (base «costo»; precio de equilibrio)
+
+1.19.0, base «costo»: op_pct = gasto de administración y ventas de los
+meses de la ventana ÷ costo vendible de lo vendido en esos meses (el de
+cada mes según su costeo; el del período, el que se calcula aquí). No
+depende del precio: un producto caro ya no «cuesta» más por venderse caro.
 
 Las horas salen de `qb.producto.horas` (con su fuente), las tarifas de
 `qb.tarifa` del período, la MP de `qb.producto.mp` al corte, el rendimiento
@@ -92,6 +99,11 @@ class QbCostoProducto(models.Model):
     rendimiento_fuente = fields.Char()
     costo_vendible = fields.Float(digits=(16, 4), string='Vendible $/u')
     op_pct = fields.Float(digits=(16, 6))
+    op_base = fields.Selection(
+        [('precio', '% del precio'), ('costo', '% sobre el costo')],
+        string='Base de la operación', default='precio',
+        help='1.19.0: sobre qué se cobra el gasto de operación: el precio '
+             'promedio (antes) o el costo vendible.')
     op_unit = fields.Float(digits=(16, 4), string='Operación $/u')
     costo_total = fields.Float(digits=(16, 4), string='Total $/u')
     piso_ocioso = fields.Float(digits=(16, 4))
@@ -222,6 +234,7 @@ class QbCostoProducto(models.Model):
         centros_directos = self.env['qb.centro'].search(
             [('company_id', '=', company.id), ('nature', '=', 'directo')])
         filas = self.browse()
+        pendientes = []
         for p in products:
             mp, hojas = Mp.explotar(p, cutoff, mp_ctx)
             hs = horas.get(p.id, {})
@@ -266,11 +279,7 @@ class QbCostoProducto(models.Model):
             variable = mp + energia
             produccion = mp + fab
             vendible = produccion / rend
-            op_pct = periodo.op_pct or 0.0
-            op = op_pct * precio
-            total = vendible + op
             piso_ocioso = variable / rend
-            piso_lleno = vendible / (1 - op_pct) if op_pct < 1 else vendible
             dud = p.id in dudosos or any(lid in dudosos for lid in hojas)
             # Centros por los que pasa el producto según su código y que no
             # tienen horas: el costo está incompleto, aunque lo que sí hay
@@ -296,14 +305,6 @@ class QbCostoProducto(models.Model):
             det.append('peso: %s' % peso_fuente)
             if dud:
                 det.append('validaciones abiertas')
-            if not precio:
-                semaforo = 'sin_precio'
-            elif precio < piso_ocioso:
-                semaforo = 'rojo'
-            elif precio < piso_lleno:
-                semaforo = 'ambar'
-            else:
-                semaforo = 'verde'
             rev_div = venta.get('revenue_divisa', 0.0)
             qty_div = venta.get('qty_divisa', 0.0)
             vals = {
@@ -318,18 +319,12 @@ class QbCostoProducto(models.Model):
                 'mp_unit': mp, 'energia_unit': energia, 'fabricacion_unit': fab,
                 'costo_variable': variable, 'costo_produccion': produccion,
                 'rendimiento': rend, 'rendimiento_fuente': rend_fuente,
-                'costo_vendible': vendible, 'op_pct': op_pct, 'op_unit': op,
-                'costo_total': total, 'piso_ocioso': piso_ocioso,
-                'piso_lleno': piso_lleno,
+                'costo_vendible': vendible, 'piso_ocioso': piso_ocioso,
                 'margen_contribucion_pct': 100 * (precio - variable) / precio if precio else 0.0,
                 'margen_bruto_pct': 100 * (precio - produccion) / precio if precio else 0.0,
-                'margen_neto_pct': 100 * (precio - total) / precio if precio else 0.0,
                 'calidad': calidad, 'calidad_detalle': ' · '.join(det),
-                'semaforo': semaforo,
                 'mp_total': mp * qty_ef, 'energia_total': energia * qty_ef,
-                'fabricacion_total': fab * qty_ef, 'op_total': op * qty_ef,
-                'costo_total_periodo': total * qty_ef,
-                'margen_neto_total': revenue - total * qty_ef if precio else 0.0,
+                'fabricacion_total': fab * qty_ef,
                 'linea_ids': [(5, 0, 0)] + [
                     (0, 0, dict(
                         ln[2],
@@ -337,6 +332,18 @@ class QbCostoProducto(models.Model):
                         cargado_ventas=ln[2]['costo_unit'] * qty_ef / rend))
                     for ln in lineas],
             }
+            pendientes.append((p, vals, precio, qty_ef, revenue))
+        # 1.19.0: con base «costo», la tasa sale del costo vendible de lo
+        # vendido, que incluye el de este período: se calcula después del
+        # recorrido y se aplica a todas las filas.
+        if periodo.op_base == 'costo':
+            este = sum(v['costo_vendible'] * q for _p, v, _pr, q, _r in pendientes)
+            periodo._fijar_operacion_costo(este)
+        op_pct = periodo.op_pct or 0.0
+        for p, vals, precio, qty_ef, revenue in pendientes:
+            vals.update(self._valores_operacion(
+                vals['costo_vendible'], vals['piso_ocioso'], precio, qty_ef,
+                revenue, op_pct, periodo.op_base))
             rec = existentes.pop(p.id, None)
             if rec:
                 rec.write(vals)
@@ -348,6 +355,35 @@ class QbCostoProducto(models.Model):
             rec.unlink()
         _ = Linea
         return filas
+
+    @api.model
+    def _valores_operacion(self, vendible, piso_ocioso, precio, qty_ef,
+                           revenue, op_pct, base):
+        """1.19.0: las columnas que dependen del gasto de operación."""
+        if base == 'costo':
+            op = op_pct * vendible
+            piso_lleno = vendible * (1 + op_pct)
+        else:
+            op = op_pct * precio
+            piso_lleno = vendible / (1 - op_pct) if op_pct < 1 else vendible
+        total = vendible + op
+        if not precio:
+            semaforo = 'sin_precio'
+        elif precio < piso_ocioso:
+            semaforo = 'rojo'
+        elif precio < piso_lleno:
+            semaforo = 'ambar'
+        else:
+            semaforo = 'verde'
+        return {
+            'semaforo': semaforo,
+            'op_pct': op_pct, 'op_base': base, 'op_unit': op,
+            'costo_total': total, 'piso_lleno': piso_lleno,
+            'margen_neto_pct': 100 * (precio - total) / precio if precio else 0.0,
+            'op_total': op * qty_ef,
+            'costo_total_periodo': total * qty_ef,
+            'margen_neto_total': revenue - total * qty_ef if precio else 0.0,
+        }
 
 
 class QbCostoProductoCentro(models.Model):

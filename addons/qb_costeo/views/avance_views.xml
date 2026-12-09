@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_qb_producto_operaciones_list" model="ir.ui.view">
+        <field name="name">qb.producto.operaciones.list</field>
+        <field name="model">qb.producto.operaciones</field>
+        <field name="arch" type="xml">
+            <list create="false" delete="false" decoration-danger="estado == 'sin_operaciones'" decoration-warning="estado == 'incompleta'" decoration-muted="estado == 'no_aplica'">
+                <field name="default_code"/>
+                <field name="product_id" optional="hide"/>
+                <field name="picking_type_id"/>
+                <field name="estado" widget="badge" decoration-danger="estado == 'sin_operaciones'" decoration-warning="estado == 'incompleta'" decoration-success="estado == 'completa'"/>
+                <field name="n_operaciones"/>
+                <field name="centros_trabajo"/>
+                <field name="falta"/>
+                <field name="cobra_hoy"/>
+                <field name="peor_fuente"/>
+                <field name="producido_12m" sum="Total"/>
+                <field name="uom_id"/>
+                <field name="ordenes_12m" optional="show"/>
+                <field name="company_currency_id" column_invisible="1"/>
+                <field name="venta_12m" sum="Total"/>
+                <field name="categ_id" optional="hide"/>
+                <field name="bom_id" optional="hide"/>
+                <field name="revisado_el" optional="hide"/>
+                <button name="action_abrir_receta" type="object" string="Abrir receta" icon="fa-external-link"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_qb_producto_operaciones_form" model="ir.ui.view">
+        <field name="name">qb.producto.operaciones.form</field>
+        <field name="model">qb.producto.operaciones</field>
+        <field name="arch" type="xml">
+            <form create="false" edit="false" delete="false">
+                <header>
+                    <button name="action_abrir_receta" type="object" string="Abrir receta" class="btn-primary"/>
+                    <field name="estado" widget="statusbar" statusbar_visible="sin_operaciones,incompleta,completa"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group string="Producto y receta">
+                            <field name="product_id"/>
+                            <field name="categ_id"/>
+                            <field name="bom_id"/>
+                            <field name="picking_type_id"/>
+                        </group>
+                        <group string="Prioridad (12 meses)">
+                            <label for="producido_12m"/>
+                            <div class="o_row">
+                                <field name="producido_12m"/>
+                                <field name="uom_id"/>
+                            </div>
+                            <field name="ordenes_12m"/>
+                            <field name="company_currency_id" invisible="1"/>
+                            <field name="venta_12m"/>
+                        </group>
+                    </group>
+                    <group string="Operaciones de la receta">
+                        <field name="n_operaciones"/>
+                        <field name="centros_trabajo"/>
+                        <field name="falta"/>
+                    </group>
+                    <group string="Mientras tanto">
+                        <field name="cobra_hoy"/>
+                        <field name="peor_fuente"/>
+                        <field name="revisado_el"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_qb_producto_operaciones_search" model="ir.ui.view">
+        <field name="name">qb.producto.operaciones.search</field>
+        <field name="model">qb.producto.operaciones</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="default_code"/>
+                <field name="product_id"/>
+                <field name="picking_type_id"/>
+                <field name="centros_trabajo"/>
+                <filter name="pendientes" string="Pendientes" domain="[('estado', 'in', ('sin_operaciones', 'incompleta'))]"/>
+                <filter name="sin_operaciones" string="Receta sin operaciones" domain="[('estado', '=', 'sin_operaciones')]"/>
+                <filter name="incompletas" string="Operaciones incompletas" domain="[('estado', '=', 'incompleta')]"/>
+                <filter name="completas" string="Completas" domain="[('estado', '=', 'completa')]"/>
+                <separator/>
+                <filter name="con_produccion" string="Con producción en 12 meses" domain="[('ordenes_12m', '>', 0)]"/>
+                <filter name="con_venta" string="Con venta en 12 meses" domain="[('venta_12m', '>', 0)]"/>
+                <group>
+                    <filter name="por_tipo" string="Tipo de operación" context="{'group_by': 'picking_type_id'}"/>
+                    <filter name="por_estado" string="Estado" context="{'group_by': 'estado'}"/>
+                    <filter name="por_fuente" string="Peor fuente" context="{'group_by': 'peor_fuente'}"/>
+                    <filter name="por_categoria" string="Categoría" context="{'group_by': 'categ_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="view_qb_producto_operaciones_pivot" model="ir.ui.view">
+        <field name="name">qb.producto.operaciones.pivot</field>
+        <field name="model">qb.producto.operaciones</field>
+        <field name="arch" type="xml">
+            <pivot string="Avance de operaciones">
+                <field name="picking_type_id" type="row"/>
+                <field name="estado" type="col"/>
+                <field name="venta_12m" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="action_qb_producto_operaciones" model="ir.actions.act_window">
+        <field name="name">Avance de operaciones</field>
+        <field name="res_model">qb.producto.operaciones</field>
+        <field name="view_mode">list,pivot,form</field>
+        <field name="context">{'search_default_pendientes': 1, 'search_default_con_produccion': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Sin pendientes</p>
+            <p>Cada producto con receta activa aparece aquí con el estado de sus operaciones. La lista se rehace cada noche y con «Revisar avance de operaciones ahora» en Configuración de costos.</p>
+        </field>
+    </record>
+
+    <record id="action_qb_avance_revisar" model="ir.actions.server">
+        <field name="name">Revisar avance de operaciones ahora</field>
+        <field name="model_id" ref="model_qb_producto_operaciones"/>
+        <field name="state">code</field>
+        <field name="code">action = model.action_revisar_todo()</field>
+    </record>
+</odoo>

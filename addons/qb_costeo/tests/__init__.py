@@ -9,3 +9,5 @@ from . import test_flujo_kg
 from . import test_capa
 from . import test_unidad
 from . import test_energia
+from . import test_capacidad_normal  # 1.19.0
+from . import test_avance  # 1.21.0

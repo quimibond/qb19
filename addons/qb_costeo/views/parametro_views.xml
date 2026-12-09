@@ -20,4 +20,27 @@
         <field name="res_model">qb.parametro</field>
         <field name="view_mode">list</field>
     </record>
+    <record id="view_qb_mes_excluido_list" model="ir.ui.view">
+        <field name="name">qb.mes.excluido.list</field>
+        <field name="model">qb.mes.excluido</field>
+        <field name="arch" type="xml">
+            <list editable="bottom">
+                <field name="period"/>
+                <field name="motivo"/>
+                <field name="create_uid" string="Capturado por" optional="show"/>
+                <field name="create_date" string="Capturado el" optional="show"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="action_qb_mes_excluido" model="ir.actions.act_window">
+        <field name="name">Meses fuera de los promedios</field>
+        <field name="res_model">qb.mes.excluido</field>
+        <field name="view_mode">list</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Ningún mes excluido</p>
+            <p>Un mes de esta lista no entra al promedio de gasto fijo, de producción normal, de energía por metro ni de operación. Recalcule los períodos abiertos después de cambiarla.</p>
+        </field>
+    </record>
 </odoo>
