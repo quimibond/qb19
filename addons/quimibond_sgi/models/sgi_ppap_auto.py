@@ -22,6 +22,7 @@ con lo que ya está en Odoo y emite su PSW y su paquete.
 """
 import base64
 
+from dateutil.relativedelta import relativedelta
 from markupsafe import Markup
 
 from odoo import api, fields, models
@@ -42,9 +43,30 @@ MANUAL_NOTES = {
         "si no, márquelo N/A.",
     15: "Se retiene en planta: anote dónde está la muestra maestra y quién la aprobó.",
     16: "Solo si el cliente usa ayudas de verificación propias; si no, márquelo N/A.",
-    17: "Adjunte los requisitos específicos (CSR) vigentes del cliente.",
+    17: "Adjunte en «Anexos» lo que el cliente pide además del AIAG (hoja de empaque F-P-C14-02, MSDS, "
+        "certificado del sistema de calidad, según el cliente).",
     18: "Se emite con «Emitir PSW» cuando los elementos a presentar estén listos.",
 }
+
+
+# Motivo del expediente → casilla de «Reason for submission» del PSW (AIAG 4a ed.).
+PROD_MONTHS = 6       # ventana de mediciones de producción para una revalidación
+SPC_MIN_N = 25        # mínimo de mediciones para reportar Cpk de producción
+SPC_MIN_CPK = 1.33    # Cpk mínimo de los estudios iniciales (AIAG PPAP 4a ed.)
+
+AIAG_REASON = {
+    'nuevo_producto': "Initial submission",
+    'cambio_ingenieria': "Engineering Change(s)",
+    'cambio_proceso': "Change in Part Processing",
+    'recertificacion': "Other - annual revalidation",
+    'solicitud_cliente': "Other - customer request",
+}
+AIAG_REASONS = [
+    "Initial submission", "Change to Optional Construction or Material", "Engineering Change(s)",
+    "Sub-Supplier or Material Source Change", "Tooling: Transfer, Replacement, Refurbishment, or additional",
+    "Change in Part Processing", "Correction of Discrepancy", "Parts produced at Additional Location",
+    "Tooling Inactive > than 1 year", "Other",
+]
 
 
 def _fmt_date(value):
@@ -82,6 +104,23 @@ class SgiPpapAuto(models.Model):
     psw_signed_title = fields.Char(string="Puesto de quien firma", readonly=True, copy=False)
     psw_date = fields.Date(string="Fecha del PSW", readonly=True, copy=False)
     psw_attachment_id = fields.Many2one('ir.attachment', string="PSW emitido", readonly=True, copy=False)
+    # 57.206.0: campos del formato de PSW de Calidad (F-P-C14-06, AIAG 4a ed. con encabezado Quimibond).
+    psw_supplier_code = fields.Char(
+        string="Código de proveedor", help="El código que el cliente le dio a Quimibond. Sale del cliente si "
+                                           "está vacío.")
+    psw_drawing_number = fields.Char(string="Número de dibujo / ficha",
+                                     help="«Shown on Drawing Number» del PSW: la ficha técnica o el dibujo del "
+                                          "cliente (p. ej. FT 232/2019).")
+    psw_customer_contact = fields.Char(string="Contacto de compras del cliente")
+    psw_application = fields.Char(string="Aplicación", help="Vehículo o uso de la parte, si el cliente lo da.")
+    psw_production_rate = fields.Char(
+        string="Tasa de producción", help="«Production rate» de la declaración del PSW, calculada con el proceso "
+                                          "cuello de botella (la escribe Calidad).")
+    psw_process = fields.Char(string="Proceso (Mold / Cavity / Production Process)", default="Production process")
+    sgi_process_confidential = fields.Boolean(
+        string="Proceso confidencial", default=True,
+        help="Como en los PPAP que hoy manda Calidad: el diagrama de flujo, el AMEF de proceso y el plan de control "
+             "no se mandan completos; el paquete trae su resumen y la nota de confidencialidad.")
     sgi_filled_at = fields.Datetime(string="Actualizado desde Odoo el", readonly=True, copy=False)
     sgi_pending_submit_count = fields.Integer(
         string="Por presentar pendientes", compute='_compute_sgi_pending_submit_count',
@@ -178,6 +217,9 @@ class SgiPpapAuto(models.Model):
             variant = self._sgi_variants()[:1]
             if variant and variant.weight:
                 vals['part_weight'] = variant.weight
+        partner = self.partner_id.commercial_partner_id
+        if not self.psw_supplier_code and (partner.sgi_supplier_code or self.partner_id.sgi_supplier_code):
+            vals['psw_supplier_code'] = self.partner_id.sgi_supplier_code or partner.sgi_supplier_code
         return vals
 
     def _sgi_fill_from_odoo(self, post=False):
@@ -256,6 +298,9 @@ class SgiPpapAuto(models.Model):
     def _sgi_source_02(self, project):
         if self.reason == 'nuevo_producto':
             return (None, 'na', "Producto nuevo: los cambios del desarrollo ya están en el registro de diseño.")
+        if self.reason == 'recertificacion':
+            return (None, False, "Revalidación: si no hubo cambios desde el último PPAP, márquelo N/A; si hubo, "
+                                 "ligue el cambio de ingeniería (ECO).")
         return (None, False, "Ligue el cambio de ingeniería (ECO) que origina el PPAP.")
 
     # 3. Aprobación de ingeniería del cliente
@@ -272,15 +317,20 @@ class SgiPpapAuto(models.Model):
         if project:
             return (project, False, "El desarrollo %s no tiene registrada la aprobación del cliente." % (
                 project.sgi_ft_folio or project.name))
-        return None
+        if self.reason == 'recertificacion':
+            return (None, False, "Revalidación sin desarrollo ligado: la aprobación de ingeniería del cliente "
+                                 "aplica a partes nuevas o con cambio de diseño; si no aplica, márquelo N/A.")
+        return (None, False, "Sin desarrollo ligado: registre la aprobación de ingeniería del cliente.")
 
     def _sgi_find_fmea(self, fmea_type):
         Fmea = self.env['sgi.fmea']
         fmeas = Fmea.search([('product_tmpl_id', '=', self.product_tmpl_id.id), ('fmea_type', '=', fmea_type),
                              ('state', '!=', 'obsoleto')], order='id desc')
-        if not fmeas and fmea_type == 'proceso':
+        if not fmeas:
+            # 57.206.0: el AMEF de familia (p. ej. «tela 100 % poliéster») llega por el plan de control del
+            # producto, como el de diseño DFMEA-HW-01 y el de proceso AMEFP-01 que hoy usa Calidad.
             plan = self.product_tmpl_id.sgi_control_plan_id
-            fmeas = plan.fmea_ids.filtered(lambda f: f.fmea_type == 'proceso' and f.state != 'obsoleto')
+            fmeas = plan.fmea_ids.filtered(lambda f: f.fmea_type == fmea_type and f.state != 'obsoleto')
         return fmeas.sorted(lambda f: (f.state == 'vigente', f.id), reverse=True)[:1]
 
     def _sgi_fmea_found(self, fmea_type, label):
@@ -328,6 +378,21 @@ class SgiPpapAuto(models.Model):
             return (bom, False, "Ruta incompleta: %d operación(es) en %s; sin operaciones: %s. Capture la ruta que falta." % (
                 len(route), detalle, ", ".join(b.display_name for b in sin_ops)))
         return (bom, 'listo', "Ruta de la materia prima al terminado: %d operación(es) en %s." % (len(route), detalle))
+
+    # 17. Requisitos específicos del cliente
+    def _sgi_source_17(self, project):
+        """57.206.0: lo que el cliente pide además del AIAG va como anexos del elemento (hoja de empaque,
+        MSDS, certificado ISO). Listo cuando hay anexos; la nota recuerda lo que pide el cliente."""
+        partner = self.partner_id
+        pide = (partner.sgi_ppap_csr or partner.commercial_partner_id.sgi_ppap_csr or '').strip()
+        element = self.element_ids.filtered(lambda e: e.template_id.sequence == 17)[:1]
+        anexos = element.attachment_ids
+        if anexos:
+            return (None, 'listo', "Anexos: %s.%s" % (", ".join(anexos.mapped('name')),
+                                                       (" El cliente pide: %s" % pide) if pide else ""))
+        if pide:
+            return (None, False, "El cliente pide: %s. Adjúntelo en «Anexos»." % pide)
+        return None
 
     # 6. AMEF de proceso
     def _sgi_source_06(self, project):
@@ -392,11 +457,11 @@ class SgiPpapAuto(models.Model):
 
     # 9. Resultados dimensionales
     def _sgi_source_09(self, project):
-        return self._sgi_results_found(project, True, "dimensiones")
+        return self._sgi_prod_fallback(self._sgi_results_found(project, True, "dimensiones"), True)
 
     # 10. Material y desempeño
     def _sgi_source_10(self, project):
-        found = self._sgi_results_found(project, False, "material y desempeño")
+        found = self._sgi_prod_fallback(self._sgi_results_found(project, False, "material y desempeño"), False)
         coas = project.sgi_dev_coa_ids.filtered(lambda c: c.state == 'emitido') if project else None
         if coas and found[1]:
             coa = coas.sorted('id')[-1]
@@ -407,7 +472,15 @@ class SgiPpapAuto(models.Model):
     def _sgi_source_11(self, project):
         pilots = project.sgi_dev_pilot_ids if project else None
         if not pilots:
-            return (None, False, "Sin pilotaje del desarrollo: no hay Cpk que jalar.")
+            stats = [st for st in self._sgi_production_stats() if st['n'] >= SPC_MIN_N and st['cpk'] is not None]
+            if stats:
+                low = [st for st in stats if st['cpk'] < SPC_MIN_CPK]
+                note = "Producción de los últimos %d meses: %s." % (PROD_MONTHS, ", ".join(
+                    "%s Cpk %.2f (n=%d)" % (st['name'], st['cpk'], st['n']) for st in stats))
+                return (None, False if low else 'listo', note + (" Debajo de %.2f: %s." % (
+                    SPC_MIN_CPK, ", ".join(st['name'] for st in low)) if low else ""))
+            return (None, False, "Sin pilotaje del desarrollo ni mediciones de producción en Odoo (puntos de "
+                                 "control con medida): no hay Cpk que jalar.")
         pilot = pilots.sorted(lambda p: (p.state == 'cerrado', p.id))[-1]
         if pilot.state != 'cerrado' or not pilot.study_ids:
             return (pilot, False, "El pilotaje %s sigue abierto o sin estudio de habilidad." % pilot.name)
@@ -416,6 +489,60 @@ class SgiPpapAuto(models.Model):
             return (pilot, False, "Pilotaje %s: %d característica(s) debajo del Cpk mínimo." % (pilot.name, len(low)))
         return (pilot, 'listo', "Pilotaje %s cerrado: %d característica(s) con Cpk ≥ %.2f." % (
             pilot.name, len(pilot.study_ids), pilot.cpk_min))
+
+    # 57.206.0: en una revalidación los resultados salen de producción, no del desarrollo: las mediciones
+    # de los puntos de control (quality.check con medida) de los lotes del producto.
+    def _sgi_production_stats(self):
+        """[{name, unit, dimensional, n, mean, sd, min, max, lsl, usl, fails, cpk, lots}] por punto de control
+        con medida, de los últimos PROD_MONTHS meses. Sin mediciones, lista vacía."""
+        self.ensure_one()
+        variants = self._sgi_variants()
+        if not variants:
+            return []
+        since = fields.Datetime.now() - relativedelta(months=PROD_MONTHS)
+        checks = self.env['quality.check'].search([
+            ('product_id', 'in', variants.ids), ('test_type', '=', 'measure'),
+            ('quality_state', 'in', ('pass', 'fail')), ('create_date', '>=', since)])
+        words = [w.strip().lower() for w in self.env['ir.config_parameter'].sudo().get_param(
+            'quimibond_sgi.ppap_palabras_dimensionales',
+            'masa,peso,gramaje,ancho,espesor,densidad,hilos,rendimiento').split(',') if w.strip()]
+        out = []
+        for point in checks.point_id:
+            mine = checks.filtered(lambda c: c.point_id == point)
+            values = mine.mapped('measure')
+            n = len(values)
+            mean = sum(values) / n
+            sd = (sum((v - mean) ** 2 for v in values) / (n - 1)) ** 0.5 if n > 1 else 0.0
+            lsl, usl = point.tolerance_min, point.tolerance_max
+            cpk = None
+            if n > 1 and sd and (lsl or usl):
+                sides = []
+                if usl:
+                    sides.append((usl - mean) / (3 * sd))
+                if lsl:
+                    sides.append((mean - lsl) / (3 * sd))
+                cpk = min(sides)
+            name = point.sgi_characteristic or point.title or point.name
+            out.append({'name': name, 'unit': point.norm_unit or '',
+                        'dimensional': any(w in (name or '').lower() for w in words),
+                        'n': n, 'mean': mean, 'sd': sd, 'min': min(values), 'max': max(values),
+                        'lsl': lsl, 'usl': usl, 'fails': len(mine.filtered(lambda c: c.quality_state == 'fail')),
+                        'cpk': cpk, 'lots': ", ".join(mine.lot_ids.mapped('name')[:10])})
+        return out
+
+    def _sgi_prod_fallback(self, found, dimensional):
+        """Si el desarrollo no da resultados, los de producción (mediciones de los puntos de control)."""
+        if found and found[1]:
+            return found
+        stats = [st for st in self._sgi_production_stats() if st['dimensional'] == dimensional]
+        if not stats:
+            return found
+        fails = sum(st['fails'] for st in stats)
+        note = "Producción de los últimos %d meses: %s." % (PROD_MONTHS, ", ".join(
+            "%s %d mediciones" % (st['name'], st['n']) for st in stats))
+        if fails:
+            return (None, False, note + " %d medición(es) fuera de tolerancia: explíquelas en el PSW." % fails)
+        return (None, 'listo', note + " Todas dentro de tolerancia.")
 
     # 14. Muestras de producto
     def _sgi_source_14(self, project):
@@ -456,9 +583,9 @@ class SgiPpapAuto(models.Model):
             route = [(p.default_code or p.display_name, op.name, op.workcenter_id.name or '')
                      for p, op in project._sgi_dev_route_operations()]
         else:
-            bom = self._sgi_route_bom()
-            route = [(bom.product_tmpl_id.default_code or bom.product_tmpl_id.name, op.name,
-                      op.workcenter_id.name or '') for op in bom.operation_ids.sorted('sequence')]
+            variants = self._sgi_variants()
+            steps = self.env['sgi.fmea']._sgi_bom_route(variants[:1])[0] if variants else []
+            route = [(p.default_code or p.display_name, op.name, op.workcenter_id.name or '') for p, op in steps]
         pilot = project.sgi_dev_pilot_ids.sorted(lambda p: (p.state == 'cerrado', p.id))[-1:] if project \
             else self.env['sgi.dev.pilot']
         plan = self.product_tmpl_id.sgi_control_plan_id
@@ -472,6 +599,7 @@ class SgiPpapAuto(models.Model):
             'dimensional': self._sgi_result_lines(project, True),
             'material': self._sgi_result_lines(project, False),
             'pilot': pilot,
+            'production': self._sgi_production_stats() if not pilot else [],
             'msa': msa,
             'result_labels': result_labels,
             'sub_labels': sub_labels,
@@ -480,7 +608,29 @@ class SgiPpapAuto(models.Model):
             'meets': self._sgi_psw_meets(),
             'level_label': dict(self._fields['level'].selection).get(self.level),
             'reason_label': dict(self._fields['reason'].selection).get(self.reason),
+            'aiag_reason': AIAG_REASON.get(self.reason),
+            'aiag_reasons': AIAG_REASONS,
+            'form': self._sgi_psw_form(),
+            'signer': self.psw_signed_by_id,
+            'confidential': self._sgi_confidential_summary() if self.sgi_process_confidential else {},
         }
+
+    def _sgi_psw_form(self):
+        """Clave, revisión y fecha del formato de PSW de Calidad (parámetros del sistema, editables)."""
+        get = self.env['ir.config_parameter'].sudo().get_param
+        return {'clave': get('quimibond_sgi.ppap_psw_clave', 'F-P-C14-06'),
+                'fecha': get('quimibond_sgi.ppap_psw_fecha', 'Dic 2026'),
+                'area': get('quimibond_sgi.ppap_psw_area', 'Calidad'),
+                'rev': get('quimibond_sgi.ppap_psw_rev', '00')}
+
+    def _sgi_confidential_summary(self):
+        """Resumen de los elementos 5, 6 y 7 cuando el proceso es confidencial (no se manda el documento)."""
+        out = {}
+        for seq in (5, 6, 7):
+            el = self.element_ids.filtered(lambda e: e.template_id.sequence == seq)[:1]
+            if el and el.source_ref:
+                out[seq] = el.source_ref.display_name
+        return out
 
     def _sgi_psw_meets(self):
         self.ensure_one()
@@ -523,7 +673,11 @@ class SgiPpapAuto(models.Model):
         }
         out, seen = [], set()
         for element in self.sudo().element_ids.sorted('sequence'):
+            for anexo in element.attachment_ids.filtered(lambda a: a.mimetype == 'application/pdf'):
+                out.append(("%02d %s - %s" % (element.sequence, element.name, anexo.name), base64.b64decode(anexo.datas)))
             rec = element.source_ref
+            if self.sgi_process_confidential and element.template_id.sequence in (5, 6, 7):
+                continue
             if not rec or (rec._name, rec.id) in seen:
                 continue
             seen.add((rec._name, rec.id))
@@ -551,6 +705,11 @@ class SgiPpapAuto(models.Model):
 
 class SgiPpapElementAuto(models.Model):
     _inherit = 'sgi.ppap.element'
+
+    attachment_ids = fields.Many2many(
+        'ir.attachment', 'sgi_ppap_element_attachment_rel', 'element_id', 'attachment_id', string="Anexos",
+        help="Archivos que se agregan al paquete en este elemento (p. ej. en el 17: hoja de empaque, MSDS, "
+             "certificado ISO). Los PDF se adjuntan tal cual al generar el paquete.")
 
     @api.model
     def _selection_source_ref(self):
@@ -590,7 +749,17 @@ class ResPartnerPpapLevel(models.Model):
         LEVELS, string="Nivel de PPAP que pide", company_dependent=True,
         help="Nivel AIAG con el que se crean solos los PPAP de este cliente. Vacío: nivel 3.")
 
-    _SGI_AUTOMOTIVE_FIELDS = ('sgi_requires_ppap', 'sgi_requires_contingency', 'sgi_ppap_level')
+    # 57.206.0: lo que va en el PSW y en el elemento 17 del cliente.
+    sgi_supplier_code = fields.Char(
+        string="Código de proveedor en el cliente", company_dependent=True,
+        help="El número de proveedor que el cliente le dio a Quimibond (va en el PSW).")
+    sgi_ppap_csr = fields.Text(
+        string="Qué pide en el PPAP además del AIAG", company_dependent=True,
+        help="Requisitos específicos del cliente para el PPAP, con la fuente (correo o manual del cliente). "
+             "Ej.: hoja de empaque F-P-C14-02, MSDS, certificado del sistema de calidad.")
+
+    _SGI_AUTOMOTIVE_FIELDS = ('sgi_requires_ppap', 'sgi_requires_contingency', 'sgi_ppap_level',
+                              'sgi_supplier_code', 'sgi_ppap_csr')
 
 
 class ProjectProjectPpap(models.Model):

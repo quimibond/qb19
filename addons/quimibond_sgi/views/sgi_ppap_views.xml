@@ -75,6 +75,7 @@
                                            decoration-muted="state == 'na'"/>
                                     <field name="source_ref" string="Evidencia en Odoo"/>
                                     <field name="source_note"/>
+                                    <field name="attachment_ids" widget="many2many_binary" optional="show"/>
                                     <field name="fmea_id" optional="hide"/>
                                     <field name="control_plan_id" optional="hide"/>
                                     <field name="document_id" optional="show"/>
@@ -91,6 +92,15 @@
                                     <field name="design_revision" readonly="sgi_is_locked"/>
                                     <field name="part_weight" readonly="sgi_is_locked"/>
                                     <field name="safety_regulatory" readonly="sgi_is_locked"/>
+                                    <field name="psw_drawing_number" readonly="sgi_is_locked"/>
+                                    <field name="psw_process" readonly="sgi_is_locked"/>
+                                    <field name="psw_production_rate" readonly="sgi_is_locked"/>
+                                </group>
+                                <group string="Cliente">
+                                    <field name="psw_supplier_code" readonly="sgi_is_locked"/>
+                                    <field name="psw_customer_contact" readonly="sgi_is_locked"/>
+                                    <field name="psw_application" readonly="sgi_is_locked"/>
+                                    <field name="sgi_process_confidential" readonly="sgi_is_locked"/>
                                 </group>
                                 <group string="Materiales y firma">
                                     <field name="imds" readonly="sgi_is_locked"/>
