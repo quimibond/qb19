@@ -39,6 +39,8 @@ from markupsafe import Markup
 from odoo import api, fields, models
 from odoo.exceptions import UserError
 
+from .centro import rangos_sin
+
 
 class QbPeriodo(models.Model):
     _name = 'qb.periodo'
@@ -114,6 +116,12 @@ class QbPeriodo(models.Model):
             'suavizado_fijo_meses', 12)),
         help='Meses promediados para el gasto fijo (la renta y la nómina '
              'llegan a saltos al mayor; la tarifa no debe saltar con ellas).')
+    meses_excluidos = fields.Char(
+        string='Meses fuera de los promedios', readonly=True,
+        help='1.22.0: meses de la ventana que no entraron al gasto fijo, a '
+             'la producción normal, a la energía por metro ni a la '
+             'operación de este período, con su motivo. Se definen en '
+             'Configuración de costos → Meses fuera de los promedios.')
     ventas_month = fields.Float(
         string='Ventas/mes (suavizadas)', readonly=True, digits=(16, 2))
     operacion_month = fields.Float(
@@ -290,12 +298,16 @@ class QbPeriodo(models.Model):
         fin = self._fin_ventana()
         d0 = fin - relativedelta(months=meses)
         cuentas = filas.mapped('account_id')
-        gasto_ventana = self._gasto_por_cuenta(cuentas.ids, d0, fin)
+        rangos, meses = rangos_sin(d0, fin, self._meses_excluidos())
+        gasto_ventana = {}
+        for a, b in rangos:
+            for k, v in self._gasto_por_cuenta(cuentas.ids, a, b).items():
+                gasto_ventana[k] = gasto_ventana.get(k, 0.0) + v
         gasto_mes = self._gasto_por_cuenta(
             cuentas.ids, self.date_from, self.date_to)
         u_ventana, u_mes = {}, {}
         for c in filas.mapped('centro_id'):
-            u_ventana[c.id] = c.produccion_unidades(d0, fin)
+            u_ventana[c.id] = sum(c.produccion_unidades(a, b) for a, b in rangos)
             u_mes[c.id] = c.produccion_unidades(self.date_from, self.date_to)
         cargo, lineas = {}, []
         for cuenta in cuentas:
@@ -349,8 +361,19 @@ class QbPeriodo(models.Model):
         {(bucket, centro_id): monto/mes}."""
         fin = self._fin_ventana()
         d0 = fin - relativedelta(months=meses)
-        tot = self._gasto_por_clase(d0, fin)
-        return {k: v / meses for k, v in tot.items()}
+        rangos, n = rangos_sin(d0, fin, self._meses_excluidos())
+        tot = {}
+        for a, b in rangos:
+            for k, v in self._gasto_por_clase(a, b).items():
+                tot[k] = tot.get(k, 0.0) + v
+        return {k: v / n for k, v in tot.items()} if n else {}
+
+    def _meses_excluidos(self):
+        """1.22.0: {primer día} de los meses que Dirección sacó de los
+        promedios (Configuración de costos → Meses fuera de los promedios)."""
+        self.ensure_one()
+        return set(self.env['qb.mes.excluido'].search(
+            [('company_id', '=', self.company_id.id)]).mapped('period'))
 
     # ------------------------------------------------------------------
     # Cálculo
@@ -373,6 +396,7 @@ class QbPeriodo(models.Model):
             raise UserError('No hay centros directos configurados.')
 
         fin = self._fin_ventana()
+        excluidos = self._meses_excluidos()
         fijo = self._suavizado(self.suavizado_fijo_meses or 1)
         real = self._gasto_por_clase(self.date_from, self.date_to)
 
@@ -385,7 +409,7 @@ class QbPeriodo(models.Model):
         horas_dep = {}
         for c in dependientes:
             hn, hn_fuente = c.horas_normales(self.date_from, self.date_to,
-                                             hasta=fin)
+                                             hasta=fin, excluir=excluidos)
             hr, hr_fuente = c.horas_reales(self.date_from, self.date_to)
             horas_dep[c.id] = (hn, hn_fuente, hr, hr_fuente)
         directos -= dependientes
@@ -399,7 +423,7 @@ class QbPeriodo(models.Model):
         datos = {}
         for c in directos:
             hn, hn_fuente = c.horas_normales(self.date_from, self.date_to,
-                                             hasta=fin)
+                                             hasta=fin, excluir=excluidos)
             hr, hr_fuente = c.horas_reales(self.date_from, self.date_to)
             datos[c.id] = {
                 'horas_normales': hn, 'horas_fuente': hn_fuente,
@@ -550,8 +574,16 @@ class QbPeriodo(models.Model):
         if self.op_base == 'precio':
             vals_op.update(op_pct=op_ventas, op_meses=0, operacion_ventana=0.0,
                            costo_vendido_ventana=0.0)
+        d0x = fin - relativedelta(months=max(
+            self.suavizado_fijo_meses or 1, self._meses_operacion()))
+        fuera = self.env['qb.mes.excluido'].search(
+            [('company_id', '=', self.company_id.id),
+             ('period', '>=', d0x), ('period', '<', fin)], order='period')
         self.write(dict(
             vals_op,
+            meses_excluidos='; '.join(
+                '%s: %s' % (m.period.strftime('%Y-%m'), m.motivo)
+                for m in fuera) or False,
             calculado_el=fields.Datetime.now(),
             ventas_month=ventas, operacion_month=operacion))
         self.write({
@@ -639,6 +671,7 @@ class QbPeriodo(models.Model):
         d0 = fin - relativedelta(months=self._meses_operacion())
         otros = self.search([('company_id', '=', self.company_id.id),
                              ('period', '>=', d0), ('period', '<', fin),
+                             ('period', 'not in', list(self._meses_excluidos())),
                              ('id', '!=', self.id)])
         vendido = {}
         if otros:

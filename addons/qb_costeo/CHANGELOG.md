@@ -3,6 +3,22 @@
 Una sección por versión del manifest, la más nueva arriba. El PR que sube
 `version` en `__manifest__.py` agrega aquí su entrada.
 
+## 19.0.1.22.0 — 2026-12-09
+
+**Nuevo** (Jose, 2026-12-08: «no puedes tomar 12 meses porque diciembre está
+sucio»; la base es enero a noviembre de 2026 y se vuelve a 12 meses con
+diciembre de 2026 cerrado)
+- **Meses fuera de los promedios** (Configuración de costos). Un mes de esa
+  lista, con su motivo, no entra al promedio del gasto fijo, de la
+  producción normal (centros por unidad y por horas estándar), de la energía
+  por metro ni de la operación; el promedio se divide entre los meses que
+  quedan de la ventana, sin ir más atrás. El período guarda qué meses quedaron
+  fuera y por qué («Meses fuera de los promedios» en su ficha).
+- La migración deja fuera **diciembre de 2025** (ajustes de cierre de año:
+  33 % más gasto fijo que el promedio de enero a noviembre de 2026 y 48 % de
+  las horas de tejido). Con la ventana de 12 meses el período de noviembre de
+  2026 promedia enero a noviembre; el de diciembre de 2026, el año completo.
+
 ## 19.0.1.21.0 — 2026-12-08
 
 **Nuevo** (Jose: lista de trabajo para que Ingeniería ponga las operaciones a

@@ -263,6 +263,18 @@ apuntes y a las órdenes. Tejido y Tintorería ya no cargan energía: va dentro
 del metro acabado. Cambiar quién paga una cuenta es editar sus filas, sin
 código.
 
+## Meses fuera de los promedios (1.22.0)
+
+La capacidad normal promedia 12 meses. Un mes que no es normal (cierre de año
+con ajustes, planta parada) sube o baja la tarifa de todo el año. Dirección lo
+saca en Configuración de costos → **Meses fuera de los promedios**, con su
+motivo. Ese mes no entra al gasto fijo, a la producción normal, a la energía
+por metro ni a la operación de ningún período; el promedio se hace con los
+meses que quedan de la ventana. Cada período muestra qué meses dejó fuera.
+Después de cambiar la lista hay que recalcular los períodos abiertos (uno
+cerrado se reabre con motivo). Diciembre de 2025 queda fuera desde la
+migración (decisión de Jose del 2026-12-08).
+
 ## Avance de operaciones por producto (1.21.0)
 
 Fabricación → Costos → **Avance de operaciones** es la lista de trabajo de

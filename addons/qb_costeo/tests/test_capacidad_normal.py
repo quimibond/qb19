@@ -150,3 +150,31 @@ class TestCapacidadNormal(CosteoCase):
             self.assertEqual(f.op_base, 'costo')
             self.assertAlmostEqual(f.op_pct, self.periodo.op_pct, 6)
             self.assertAlmostEqual(f.op_unit, f.op_pct * f.costo_vendible, 4)
+
+    def test_mes_excluido_no_entra_a_los_promedios(self):
+        """1.22.0: un mes que Dirección saca de los promedios (cierre de año
+        sucio) no entra al gasto fijo ni a la producción normal; el promedio
+        se hace con los meses que quedan de la ventana y el período dice
+        cuál quedó fuera y por qué."""
+        self.env['qb.parametro'].set_float('absorcion_unidad_meses', 3)
+        self.periodo.suavizado_fijo_meses = 3
+        self.gasto(self.acc_renta, 50000, fecha=date(2026, 7, 10))   # 20k ACA
+        self.gasto(self.acc_renta, 100000, fecha=date(2026, 8, 10))  # 40k ACA
+        self.gasto(self.acc_renta, 50000)                             # 20k, sep
+        self.producir(3000, '2026-07-12 10:00:00')
+        self.producir(500, '2026-08-12 10:00:00')
+        self.producir(3000, '2026-09-12 10:00:00')
+        self.periodo.action_calcular()
+        aca = self._tarifa(self.periodo, self.c_aca)
+        self.assertAlmostEqual(aca.pool_fijo, 80000.0 / 3, 0)
+        self.assertAlmostEqual(aca.horas_normales, 6500.0 / 3, 2)
+        self.assertFalse(self.periodo.meses_excluidos)
+        self.env['qb.mes.excluido'].create({
+            'period': date(2026, 8, 15), 'motivo': 'Cierre de año sucio'})
+        self.periodo.action_calcular()
+        aca = self._tarifa(self.periodo, self.c_aca)
+        self.assertAlmostEqual(aca.pool_fijo, 20000.0, 0)
+        self.assertAlmostEqual(aca.horas_normales, 3000.0, 2)
+        self.assertAlmostEqual(aca.tarifa_fija, 20000.0 / 3000.0, 4)
+        self.assertEqual(self.periodo.meses_excluidos,
+                         '2026-08: Cierre de año sucio')

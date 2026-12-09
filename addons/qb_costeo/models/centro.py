@@ -232,12 +232,14 @@ class QbCentro(models.Model):
     # ------------------------------------------------------------------
     # Capacidad normal y horas reales
     # ------------------------------------------------------------------
-    def horas_normales(self, date_from, date_to, hasta=None):
+    def horas_normales(self, date_from, date_to, hasta=None, excluir=None):
         """Horas normales del centro en la ventana: calendario de cada centro
         de trabajo × eficiencia, o la capturada (prorrateada por mes).
 
         1.19.0: `hasta` es el fin de la ventana del promedio (el período usa
-        el último mes completo, igual que su gasto fijo); sin él, `date_to`."""
+        el último mes completo, igual que su gasto fijo); sin él, `date_to`.
+        1.22.0: `excluir` son los meses (primer día) que no entran al
+        promedio de producción; el promedio se divide entre los que quedan."""
         self.ensure_one()
         meses = _meses(date_from, date_to)
         hasta = fields.Date.to_date(hasta or date_to)
@@ -246,14 +248,21 @@ class QbCentro(models.Model):
             n = int(self.env['qb.parametro'].get_float(
                 'absorcion_unidad_meses', 12)) or 12
             desde = hasta - relativedelta(months=n)
-            return self.produccion_unidades(desde, hasta) / n * meses, 'promedio'
+            rangos, n = rangos_sin(desde, hasta, excluir)
+            if not n:
+                return 0.0, 'promedio'
+            return (sum(self.produccion_unidades(a, b) for a, b in rangos)
+                    / n * meses, 'promedio')
         if self.absorcion == 'estandar':
             # 1.16.0: capacidad normal = promedio mensual de horas estándar.
             n = int(self.env['qb.parametro'].get_float(
                 'absorcion_unidad_meses', 12)) or 12
             desde = hasta - relativedelta(months=n)
-            return (self.horas_estandar_producidas(desde, hasta) / n * meses,
-                    'promedio')
+            rangos, n = rangos_sin(desde, hasta, excluir)
+            if not n:
+                return 0.0, 'promedio'
+            return (sum(self.horas_estandar_producidas(a, b) for a, b in rangos)
+                    / n * meses, 'promedio')
         if self.capacidad_h_mes:
             return self.capacidad_h_mes * meses, 'capturada'
         total = 0.0
@@ -530,6 +539,25 @@ def _wage_mensual(version):
     wage = version.wage or 0.0
     sched = version.schedule_pay if 'schedule_pay' in version._fields else ''
     return wage * _FACTOR_MES.get(sched or 'monthly', 1.0)
+
+
+def rangos_sin(desde, hasta, excluir=None):
+    """1.22.0: ([(inicio, fin)], n): los meses de [desde, hasta) que no
+    están en `excluir`, juntos en rangos contiguos, y cuántos son."""
+    excluir = set(excluir or ())
+    desde = fields.Date.to_date(desde)
+    hasta = fields.Date.to_date(hasta)
+    rangos, n, m = [], 0, desde
+    while m < hasta:
+        sig = m + relativedelta(months=1)
+        if m not in excluir:
+            n += 1
+            if rangos and rangos[-1][1] == m:
+                rangos[-1] = (rangos[-1][0], sig)
+            else:
+                rangos.append((m, sig))
+        m = sig
+    return rangos, n
 
 
 def _meses(date_from, date_to):

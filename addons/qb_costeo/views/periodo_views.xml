@@ -158,6 +158,7 @@
                             <field name="company_id" groups="base.group_multi_company"/>
                             <field name="suavizado_fijo_meses"/>
                             <field name="ventana_hasta"/>
+                            <field name="meses_excluidos" invisible="not meses_excluidos"/>
                             <field name="calculado_el"/>
                         </group>
                         <group>

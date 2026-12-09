@@ -29,5 +29,6 @@
     <menuitem id="menu_qb_mp_recalcular" name="Recalcular materia prima" parent="menu_qb_costeo_config" action="action_qb_mp_recalcular" sequence="46"/>
     <menuitem id="menu_qb_rendimiento_recalcular" name="Recalcular rendimiento" parent="menu_qb_costeo_config" action="action_qb_rendimiento_recalcular" sequence="47"/>
     <menuitem id="menu_qb_peso_recalcular" name="Recalcular pesos" parent="menu_qb_costeo_config" action="action_qb_peso_recalcular" sequence="48"/>
+    <menuitem id="menu_qb_mes_excluido" name="Meses fuera de los promedios" parent="menu_qb_costeo_config" action="action_qb_mes_excluido" sequence="49"/>
     <menuitem id="menu_qb_parametro" name="Parámetros" parent="menu_qb_costeo_config" action="action_qb_parametro" sequence="50"/>
 </odoo>

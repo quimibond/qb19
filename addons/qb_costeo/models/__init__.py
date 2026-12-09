@@ -2,6 +2,7 @@
 from . import parametro
 from . import centro
 from . import cuenta_clase
+from . import mes_excluido  # 1.22.0: antes de periodo
 from . import periodo
 from . import validacion
 from . import horas
