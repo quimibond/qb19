@@ -71,3 +71,26 @@ class TestConectores(TransactionCase):
             self.assertEqual(len(row), 7, row[0])
         # Sin datos en la base de prueba no se conecta nada ni revienta.
         self.env['sgi.deliverable']._sgi_conectar()
+
+    def test_04_revision_por_indicador(self):
+        """La revisión se liga con su indicador aunque nadie haya validado todavía."""
+        from ..models.sgi_conectores import sgi_revision_rows
+        indicator = self.env['sgi.indicator'].search([], limit=1)
+        if not indicator:
+            self.skipTest("Sin indicadores en la base de prueba.")
+        if not indicator.measure_ids:
+            self.env['sgi.indicator.measure'].create({
+                'indicator_id': indicator.id, 'period_date': '2026-11-01', 'value': 1.0})
+        rows = sgi_revision_rows((('ZCN.02', (indicator.code,)),))
+        result = self.env['sgi.deliverable']._sgi_conectar(
+            rows, company=self.company, require_evidence=False)
+        self.assertEqual(result['ZCN.02'], 'conectada')
+        self.assertEqual(self.a_vacio.measure_deliverable_id, self.d_vacio,
+                         "Usa el entregable que la actividad ya entrega.")
+        self.assertEqual(self.a_vacio.measure_model_id.model, 'sgi.indicator.measure')
+        self.assertEqual(self.a_vacio.measure_date_field, 'sgi_validated_date')
+
+    def test_05_tabla_de_revisiones(self):
+        from ..models.sgi_conectores import SGI_REVISIONES
+        numbers = [n for n, _codes in SGI_REVISIONES] + [row[0] for row in SGI_CONECTORES]
+        self.assertEqual(len(numbers), len(set(numbers)), "Actividad repetida entre las tablas.")
