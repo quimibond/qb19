@@ -91,7 +91,26 @@ SGI_CONECTORES = (
      "[('state', 'in', ('autorizado', 'cerrado'))]", 'sst_approved_date', 'sst_approved_by_id', False),
     ('S5.14', 'S5-LOTO', 'sgi.loto',
      "[('state', 'in', ('bloqueado', 'retirado'))]", 'date_applied', 'verified_by_id', False),
+    # 57.204.0 — Firma electrónica (Sign): la gente firma ahí lo que el SGI
+    # buscaba en otros módulos que no se usan (revisión por persona, 9-dic).
+    # Se reconoce por el nombre del documento; cuenta el firmado.
+    ('E2.15', 'E2-STOP', 'sign.request',
+     "[('reference', 'ilike', 'STOP'), ('state', '=', 'signed')]", 'completion_date', 'create_uid',
+     False),
+    ('C5.07', 'C5-PT-LIBERADO', 'sign.request',
+     "[('reference', 'ilike', 'INV-20'), ('state', '=', 'signed')]", 'completion_date',
+     'create_uid', False),
+    ('E2.01', 'E2-DOC-APROBADO', 'sign.request',
+     "[('reference', 'ilike', 'F-P-G01-06'), ('state', '=', 'signed')]", 'completion_date',
+     'create_uid', False),
+    ('S6.02', 'S6-PREV', 'sign.request',
+     "[('reference', 'ilike', 'PREVENTIVO PC'), ('state', '=', 'signed')]", 'completion_date',
+     'create_uid', False),
 )
+
+# Actividades que hoy ya se miden «Por su entregable» con otro modelo y que el
+# conector puede cambiar, solo si el registro nuevo tiene más evidencia.
+SGI_CONECTORES_REEMPLAZAN = frozenset({'C5.07', 'E2.01', 'S6.02'})
 
 # (actividad, claves de indicador). El entregable es el único que la actividad entrega.
 SGI_REVISIONES = (
@@ -153,11 +172,16 @@ class SgiDeliverableConector(models.Model):
             if code is None:
                 outputs = activity.output_deliverable_ids
                 code = outputs.code if len(outputs) == 1 else '(sin entregable único)'
-            if activity.measure_method == 'entregable' and \
-                    activity.measure_deliverable_id.code == code:
+            current = activity.measure_deliverable_id
+            if activity.measure_method == 'entregable' and current.code == code and (
+                    model_name == 'sgi.indicator.measure'
+                    or (current.odoo_model_id.model == model_name
+                        and (current.measure_domain or '[]') == domain_txt)):
                 result[number] = 'ya conectada'
                 continue
-            if not self._sgi_conector_reemplazable(activity):
+            mode = self._sgi_conector_reemplazable(
+                activity, replace=number in SGI_CONECTORES_REEMPLAZAN)
+            if not mode:
                 result[number] = 'se mide de otra forma (%s)' % activity.measure_method
                 continue
             deliverable = Deliverable.search([('code', '=', code), ('company_id', '=', company.id)],
@@ -185,7 +209,8 @@ class SgiDeliverableConector(models.Model):
                 base = domain if require_evidence else [
                     leaf for leaf in domain if not (isinstance(leaf, tuple) and leaf[0] == 'state')]
                 evidence = Model.sudo().search_count(
-                    base + window + activity._sgi_measure_company_domain(Model.sudo()), limit=1)
+                    base + window + activity._sgi_measure_company_domain(Model.sudo()),
+                    limit=None if mode == 'comparar' else 1)
             except Exception as exc:  # noqa: BLE001 — campo de otro módulo que no está
                 result[number] = 'filtro inválido: %s' % exc
                 continue
@@ -193,6 +218,12 @@ class SgiDeliverableConector(models.Model):
                 result[number] = ('sin registros en %d días' % EVIDENCIA_DIAS if require_evidence
                                   else 'sin registros')
                 continue
+            if mode == 'comparar':
+                actual = self._sgi_conector_evidencia_actual(activity, since)
+                if actual >= evidence:
+                    result[number] = 'su entregable actual tiene más registros (%d contra %d)' % (
+                        actual, evidence)
+                    continue
             try:
                 with self.env.cr.savepoint():
                     deliverable.write({
@@ -226,10 +257,17 @@ class SgiDeliverableConector(models.Model):
         return result
 
     @api.model
-    def _sgi_conector_reemplazable(self, activity):
-        """Manual, o «Registro en Odoo» cuyo modelo no tiene ni un registro."""
+    def _sgi_conector_reemplazable(self, activity, replace=False):
+        """Manual, o «Registro en Odoo» cuyo modelo no tiene ni un registro.
+        57.204.0: con ``replace`` (``SGI_CONECTORES_REEMPLAZAN``), «Por su
+        entregable» devuelve ``'comparar'``: se cambia solo si
+        el registro nuevo tiene más evidencia en ``EVIDENCIA_DIAS`` días que el
+        que la mide hoy (C5.07 leía controles de calidad sin un solo registro;
+        la liberación se firma en Sign)."""
         if activity.measure_method == 'manual':
             return True
+        if activity.measure_method == 'entregable':
+            return 'comparar' if replace else False
         if activity.measure_method != 'odoo':
             return False
         Model = self.env.get(activity.measure_model_id.model or '')
@@ -240,6 +278,24 @@ class SgiDeliverableConector(models.Model):
             return not Model.sudo().search_count(domain, limit=1)
         except Exception:  # noqa: BLE001 — filtro que ya no sirve
             return True
+
+    @api.model
+    def _sgi_conector_evidencia_actual(self, activity, since):
+        """Registros en la ventana con los que hoy se mide la actividad (0 si
+        su entregable no tiene modelo o el filtro ya no sirve)."""
+        deliverable = activity.measure_deliverable_id
+        Model = self.env.get(deliverable.odoo_model_id.model or '')
+        date_field = deliverable.measure_date_field or 'create_date'
+        if Model is None or date_field not in Model._fields:
+            return 0
+        try:
+            domain = list(safe_eval(deliverable.measure_domain or '[]'))
+            lo = since.date() if Model._fields[date_field].type == 'date' else since
+            return Model.sudo().search_count(
+                domain + [(date_field, '>=', lo)]
+                + activity._sgi_measure_company_domain(Model.sudo()))
+        except Exception:  # noqa: BLE001 — filtro que ya no sirve
+            return 0
 
     @api.model
     def cron_sgi_conectar(self):
