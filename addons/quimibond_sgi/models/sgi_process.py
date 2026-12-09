@@ -391,9 +391,12 @@ class SgiProcess(models.Model):
             process.display_name = "%s - %s" % (process.code, process.name) if process.code else process.name
 
     def _compute_odoo_models(self):
+        # 57.205.0: quien no puede leer el catálogo de modelos (casi todos los usuarios) ve la lista
+        # vacía; antes Odoo rechazaba el campo y el proceso no abría (10 veces en el log de producción).
+        can_read = self.env['ir.model'].has_access('read')
         for process in self:
             flows = process.in_flow_ids | process.out_flow_ids
-            process.odoo_model_ids = flows.mapped('odoo_model_id')
+            process.odoo_model_ids = flows.mapped('odoo_model_id') if can_read else False
 
     def _compute_counts(self):
         """Conteos por lote (una _read_group por métrica, no 3 queries por
