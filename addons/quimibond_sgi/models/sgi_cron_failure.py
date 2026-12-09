@@ -160,7 +160,10 @@ class SgiCronFailure(models.Model):
     @api.model
     def _sgi_notice_schedule(self, Cron, open_rows, key, today):
         admin = self.env.ref('quimibond_sgi.group_sgi_admin', raise_if_not_found=False)
-        user_id = Cron._sgi_first_user_id(admin) or Cron._sgi_manager_user_id()
+        # Administrador del SGI; si no hay, el Jefe MAST; si tampoco, un administrador de Odoo: una
+        # falla nunca se queda sin aviso por falta de destinatario.
+        user_id = (Cron._sgi_first_user_id(admin) or Cron._sgi_manager_user_id()
+                   or Cron._sgi_first_user_id(self.env.ref('base.group_system', raise_if_not_found=False)))
         lines = Markup('').join(
             Markup("<li>%s%s: %s (%d veces)</li>") % (
                 escape(row.name), escape(" · %s" % row.record_name) if row.record_name else '',
