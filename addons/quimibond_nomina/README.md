@@ -1842,8 +1842,8 @@ ahorro a 1–3 centavos del finiquito de RH.
   crea solo si falta (en producción se creó a mano el 9-dic, id 541).
 * El aviso de baja al IMSS vence a los 5 días hábiles **contando el día de la baja** (baja viernes
   11-dic → jueves 17-dic), como lo cuenta RH.
-* Ojo: con gratificación el ISR del finiquito sale de la regla `ISR` (487). Para Oscar da 13,202.18
-  contra 10,155.23 de NOI: NOI hace el ajuste mensual (tarifa mensual sobre todo el gravable del
-  finiquito, aguinaldo y prima incluidos) y la regla solo lo hace si el finiquito es la última
-  nómina del mes por calendario. Cambio propuesto a la regla: `regla_487_ISR_finiquito_propuesta.py`
-  en los archivos del proyecto (`nomina/reglas/`); las reglas se editan en la base.
+* Regla `ISR` (487) de la estructura 11, editada en producción el 9-dic con OK de Jose: sin recibo
+  normal en el periodo, el finiquito hace siempre el ajuste mensual (es la última nómina del mes del
+  trabajador) y el aguinaldo y la prima gravados entran al gravable del mes, como NOI. Oscar: ISR
+  10,155.19 contra 10,155.23 de NOI, neto 64,634.67 contra 64,634.74; Reyes e Ivi sin cambio.
+  Respaldo de la fórmula anterior en los archivos del proyecto (`nomina/reglas/`).
