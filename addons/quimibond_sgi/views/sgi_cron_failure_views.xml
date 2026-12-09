@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
 
-    <!-- 57.205.0: las fallas de los procesos automáticos, a la vista. -->
+    <!-- 57.206.0: las fallas de los procesos automáticos, a la vista. -->
     <record id="sgi_cron_failure_view_list" model="ir.ui.view">
         <field name="name">sgi.cron.failure.list</field>
         <field name="model">sgi.cron.failure</field>

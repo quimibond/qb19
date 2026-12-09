@@ -60,4 +60,4 @@ Valores de arranque de `sgi.config._SGI_DEFAULT_PARAMS` (`addons/quimibond_sgi/m
 | `quimibond_sgi.ai_model` | `claude-opus-5-5` |  |
 | `quimibond_sgi.ai_timeout` | `60` |  |
 | `quimibond_sgi.ai_include_history` | `True` |  |
-| `quimibond_sgi.failure_quiet_days` | `3` | 57.205.0: días sin repetirse para archivar una falla de un proceso automático (sgi.cron.failure). |
+| `quimibond_sgi.failure_quiet_days` | `3` | 57.206.0: días sin repetirse para archivar una falla de un proceso automático (sgi.cron.failure). |

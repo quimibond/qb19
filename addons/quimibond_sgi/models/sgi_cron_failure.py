@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""57.205.0: las fallas de los procesos automáticos del SGI dejan de vivir
+"""57.206.0: las fallas de los procesos automáticos del SGI dejan de vivir
 solo en el log del servidor.
 
 Antes, cuando un paso de un cron tronaba, ``sgi.cron._sgi_step`` y

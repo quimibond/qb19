@@ -1,0 +1,128 @@
+# -*- coding: utf-8 -*-
+"""57.204.0: el PPAP se llena desde Odoo, emite su PSW y arma su paquete."""
+from odoo import fields
+from odoo.exceptions import UserError
+from odoo.tests import TransactionCase, tagged
+
+
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
+class TestPpapAuto(TransactionCase):
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        m = cls.env.ref('uom.product_uom_meter')
+        cls.partner = cls.env['res.partner'].create({'name': 'CLIENTE PPAP AUTO', 'is_company': True})
+        cls.tela = cls.env['product.product'].create({
+            'name': 'tela ppap', 'default_code': 'WJ150Q28PPAP', 'type': 'consu', 'uom_id': m.id,
+            'weight': 0.25})
+        cls.tmpl = cls.tela.product_tmpl_id
+        Car = cls.env['ficha.tecnica.caracteristica']
+        cls.car_masa = Car.search([('code', '=', 'masa')], limit=1)
+        cls.car_text = Car.create({'code': 'tacto_ppap', 'name': 'Tacto', 'kind': 'text'})
+
+    def _ppap(self, **vals):
+        return self.env['sgi.ppap'].create(dict({'partner_id': self.partner.id,
+                                                 'product_tmpl_id': self.tmpl.id}, **vals))
+
+    def _el(self, ppap, seq):
+        return ppap.element_ids.filtered(lambda e: e.template_id.sequence == seq)
+
+    def _dev(self):
+        dev = self.env['project.project'].with_context(sgi_dev_no_autoload=True).create({
+            'name': 'dev ppap', 'sgi_is_ft': True, 'partner_id': self.partner.id,
+            'sgi_dev_product_name': 'Jersey ppap', 'sgi_dev_product_id': self.tela.id})
+        Line = self.env['sgi.dev.characteristic']
+        Line.create({'project_id': dev.id, 'caracteristica_id': self.car_masa.id, 'spec_nominal': 150.0,
+                     'spec_tol_minus': 5.0, 'spec_tol_plus': 5.0, 'spec_tol_pct': True,
+                     'run_1': 151.0, 'run_2': 149.0, 'run_3': 150.0})
+        Line.create({'project_id': dev.id, 'caracteristica_id': self.car_text.id, 'spec_text': 'Suave',
+                     'run_text': 'Suave'})
+        return dev
+
+    def test_01_sin_evidencia_queda_pendiente_con_nota(self):
+        ppap = self._ppap()
+        self.assertTrue(ppap.sgi_filled_at, "Se llena al crearse")
+        self.assertEqual(self._el(ppap, 2).state, 'na', "Producto nuevo: sin cambios de ingeniería")
+        for seq in (1, 5, 7, 9, 12, 18):
+            el = self._el(ppap, seq)
+            self.assertEqual(el.state, 'pendiente')
+            self.assertTrue(el.source_note, "Cada elemento dice qué falta (%d)" % seq)
+        self.assertAlmostEqual(ppap.part_weight, 0.25, msg="Peso del producto en Odoo")
+
+    def test_02_ruta_de_la_lista_de_materiales(self):
+        wc = self.env['mrp.workcenter'].create({'name': 'RAMA PPAP'})
+        bom = self.env['mrp.bom'].create({'product_tmpl_id': self.tmpl.id, 'product_qty': 1.0,
+                                          'operation_ids': [(0, 0, {'name': 'Termofijado', 'workcenter_id': wc.id})]})
+        ppap = self._ppap()
+        el = self._el(ppap, 5)
+        self.assertEqual(el.state, 'listo')
+        self.assertEqual(el.source_ref, bom)
+        self.assertIn('1 operación', el.source_note)
+
+    def test_03_resultados_del_desarrollo(self):
+        dev = self._dev()
+        ppap = self._ppap()
+        self.assertEqual(ppap.project_id, dev, "Encuentra el desarrollo por el artículo")
+        self.assertIn('rev.', ppap.design_revision)
+        dim, mat = self._el(ppap, 9), self._el(ppap, 10)
+        self.assertEqual(dim.state, 'listo', "Masa es dimensional y cumple")
+        self.assertEqual(dim.source_ref, dev)
+        self.assertEqual(mat.state, 'listo', "Tacto va a material y desempeño")
+        data = ppap._sgi_package_data()
+        self.assertEqual(len(data['dimensional']), 1)
+        self.assertEqual(len(data['material']), 1)
+
+    def test_04_no_rebaja_lo_que_se_puso_a_mano(self):
+        ppap = self._ppap()
+        el = self._el(ppap, 1)
+        el.state = 'aprobado'
+        ppap.action_sgi_fill()
+        self.assertEqual(el.state, 'aprobado')
+
+    def test_05_aprobacion_del_cliente(self):
+        dev = self._dev()
+        dev.write({'sgi_dev_customer_approval_date': fields.Date.today(),
+                   'sgi_dev_customer_approval_medium': 'correo'})
+        ppap = self._ppap()
+        el = self._el(ppap, 3)
+        self.assertEqual(el.state, 'listo')
+        self.assertIn('Correo', el.source_note)
+
+    def test_06_psw_exige_elementos_y_emite(self):
+        ppap = self._ppap()
+        with self.assertRaises(UserError):
+            ppap.action_sgi_issue_psw()
+        (ppap.element_ids - self._el(ppap, 18)).filtered(lambda e: e.state == 'pendiente').write({'state': 'listo'})
+        ppap.action_sgi_issue_psw()
+        self.assertTrue(ppap.psw_attachment_id)
+        self.assertEqual(ppap.psw_signed_by_id, self.env.user)
+        self.assertEqual(self._el(ppap, 18).state, 'listo')
+        ppap.action_sgi_build_package()
+        self.assertTrue(self.env['ir.attachment'].search_count([
+            ('res_model', '=', 'sgi.ppap'), ('res_id', '=', ppap.id), ('name', 'like', 'Paquete PPAP')]))
+        ppap.action_mark_enviado()
+        self.assertEqual(ppap.state, 'enviado')
+
+    def test_07_psw_con_resultado_pendiente_pide_explicacion(self):
+        ppap = self._ppap(level='1')  # nivel 1: solo se presentan AAR (13) y PSW (18)
+        self._el(ppap, 13).state = 'listo'
+        self.assertFalse(ppap._sgi_psw_meets(), "Dimensionales retenidos y pendientes: no se declara que cumple")
+        with self.assertRaises(UserError):
+            ppap.action_sgi_issue_psw()
+        ppap.psw_explanation = "Dimensionales en proceso con el cliente."
+        ppap.action_sgi_issue_psw()
+        self.assertTrue(ppap.psw_attachment_id)
+
+    def test_08_al_liberar_crea_el_ppap_si_el_cliente_lo_exige(self):
+        dev = self._dev()
+        dev._sgi_create_release_ppap()
+        self.assertFalse(dev.sgi_ppap_ids, "El cliente no exige PPAP")
+        self.partner.sgi_requires_ppap = True
+        self.partner.sgi_ppap_level = '2'
+        dev._sgi_create_release_ppap()
+        self.assertEqual(len(dev.sgi_ppap_ids), 1)
+        self.assertEqual(dev.sgi_ppap_ids.level, '2')
+        self.assertEqual(dev.sgi_ppap_ids.reason, 'nuevo_producto')
+        dev._sgi_create_release_ppap()
+        self.assertEqual(len(dev.sgi_ppap_ids), 1, "No se repite")

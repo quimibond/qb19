@@ -71,6 +71,11 @@
             <!-- 57.134.0: lo que cuelga del desarrollo se abre desde los botones inteligentes, como en
                  cualquier ficha de Odoo. -->
             <xpath expr="//div[@name='button_box']" position="inside">
+                <!-- 57.204.0: PPAP del desarrollo (se crea solo al liberar si el cliente exige PPAP). -->
+                <button name="action_sgi_view_ppap" type="object" class="oe_stat_button" icon="fa-check-circle-o"
+                        invisible="not sgi_is_ft or not sgi_ppap_count">
+                    <field name="sgi_ppap_count" widget="statinfo" string="PPAP"/>
+                </button>
                 <button name="action_sgi_dev_open_lab_requests" type="object" class="oe_stat_button" icon="fa-flask"
                         invisible="not sgi_is_ft or not sgi_dev_lab_request_count">
                     <div class="o_stat_info">

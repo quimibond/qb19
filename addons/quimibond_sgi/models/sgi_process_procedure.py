@@ -1123,7 +1123,7 @@ class SgiProcessActivity(models.Model):
                 failures += 1
                 _logger.exception("SGI: no se pudo medir la actividad %s (id %s).",
                                   activity.display_name, activity.id)
-                self.env['sgi.cron']._sgi_record_failure("medición de actividades", activity)  # 57.205.0
+                self.env['sgi.cron']._sgi_record_failure("medición de actividades", activity)  # 57.206.0
                 vals = dict(self._SGI_EXECUTOR_RESET, measure_last_date=False,
                             measure_count_30d=0, measure_state=False,
                             measure_warning="No se pudo medir: %s" % (str(exc) or exc.__class__.__name__))
@@ -1139,7 +1139,7 @@ class SgiProcessActivity(models.Model):
                 failures += 1
                 _logger.exception("SGI: no se pudo guardar la medición de %s (id %s).",
                                   activity.display_name, activity.id)
-                self.env['sgi.cron']._sgi_record_failure("medición de actividades", activity)  # 57.205.0
+                self.env['sgi.cron']._sgi_record_failure("medición de actividades", activity)  # 57.206.0
         return failures
 
     def _sgi_measure_odoo_vals(self, vals, now):
