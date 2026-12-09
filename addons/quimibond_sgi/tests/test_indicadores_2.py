@@ -11,7 +11,7 @@ from ..models.sgi_calendar import sgi_add_business_days
 from .common_accounts import sgi_test_payable
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestIndicadores2(TransactionCase):
 
     @classmethod
@@ -53,6 +53,11 @@ class TestIndicadores2(TransactionCase):
         customer = env['res.partner'].create({'name': 'Cliente S2-01'})
         journal = env['account.journal'].search([
             ('type', '=', 'bank'), ('company_id', '=', self.company.id)], limit=1)
+        # Desde Odoo 18 un pago sin cuenta de recibos pendientes no genera
+        # asiento (move_id vacío) y el complemento se liga al asiento.
+        method_line = journal.inbound_payment_method_line_ids[:1]
+        if method_line and not method_line.payment_account_id:
+            method_line.payment_account_id = self._account('asset_current')
         payments = env['account.payment']
         for day in (3, 20, 28):
             payment = env['account.payment'].create({

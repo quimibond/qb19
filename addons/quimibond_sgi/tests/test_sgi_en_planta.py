@@ -18,6 +18,7 @@ from odoo.tools.safe_eval import safe_eval
 
 from ..models.sgi_calendar import sgi_today
 from .common_documents import sgi_hide_real_documents, sgi_new_company
+from .common_raises import SgiRollbackRaisesMixin
 from .common_users import sgi_set_mast
 
 # Misma clave que models/sgi_floor_kiosk.py (se escribe aquí para que este
@@ -28,7 +29,7 @@ HR_GAPS_KEY = 'rh_empleados_incompletos'
 LONG_TEXT = 'Se cayó una bobina del montacargas junto al pasillo 3'
 
 
-class _PlantaCase(TransactionCase):
+class _PlantaCase(SgiRollbackRaisesMixin, TransactionCase):
 
     @classmethod
     def setUpClass(cls):
@@ -89,7 +90,7 @@ class _PlantaCase(TransactionCase):
         return template._sgi_generate(sgi_today(self.env))
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestPinComun(_PlantaCase):
 
     def test_01_un_solo_validador(self):
@@ -110,7 +111,7 @@ class TestPinComun(_PlantaCase):
             Pin._sgi_check_pin(self.worker, '1357')
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestKiosco(_PlantaCase):
 
     def test_02_mosaico_del_departamento_sin_pin(self):
@@ -319,7 +320,7 @@ class TestKiosco(_PlantaCase):
         self.assertEqual(ack.employee_id, self.worker)
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestChecklistBackend(_PlantaCase):
 
     def test_11_marcar_el_resto_como_bien_y_un_toque(self):
@@ -370,7 +371,7 @@ class TestChecklistBackend(_PlantaCase):
             empty._sgi_checklist_precheck()
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestRhFaltantes(_PlantaCase):
 
     def _notices(self, department):
@@ -401,6 +402,11 @@ class TestRhFaltantes(_PlantaCase):
         self.assertEqual(self.worker.sudo().pin, '1357', "No toca un PIN que ya existe.")
         self.assertEqual(self.no_pin.with_user(rh).sgi_missing_data, 'puesto, correo')
         # Mis pendientes: «Ir» abre la lista de RH filtrada por el departamento.
+        # Los avisos de los demás departamentos de la base (demo o copia de
+        # producción) se juntarían con este en un solo renglón: fuera.
+        self.env['mail.activity'].sudo().search([
+            ('user_id', '=', rh.id), ('sgi_cron_key', '=', HR_GAPS_KEY),
+            ('id', '!=', notice.id)]).unlink()
         Pending = self.env['sgi.my.pending'].with_user(rh)
         rows = Pending.browse(Pending.action_open_mine()['domain'][0][2])
         row = rows.filtered(lambda r: r.kind == 'aviso' and r.res_id == notice.id)
@@ -419,7 +425,7 @@ class TestRhFaltantes(_PlantaCase):
         self.assertFalse(self._notices(self.dept).filtered('active'))
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestVistasDePiso(_PlantaCase):
 
     ACTIONS = {

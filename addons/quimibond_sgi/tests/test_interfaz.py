@@ -100,7 +100,7 @@ class _Case(TransactionCase):
         return cls.Doc.create(base)
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestPieFormato(_Case):
     """I-01."""
 
@@ -217,7 +217,7 @@ class TestPieFormato(_Case):
         self.assertIn('Formatos en documentos de Odoo', lines[0]['fix'])
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestDocumentosVigentes(_Case):
     """I-02."""
 
@@ -251,7 +251,7 @@ class TestDocumentosVigentes(_Case):
         self.assertNotIn('sgi_previous_code', arch)
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestFiltros(TransactionCase):
     """I-04."""
 
@@ -295,7 +295,7 @@ class TestFiltros(TransactionCase):
                 self.assertIn(name, filters | fields_, "%s pide search_default_%s." % (action.xml_id, name))
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestColores(TransactionCase):
     """I-06: la misma palabra, el mismo color."""
 
@@ -325,7 +325,7 @@ class TestColores(TransactionCase):
         self.assertFalse(problems, "Colores fuera de la tabla del README:\n" + "\n".join(problems))
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestMenusPorRol(_Case):
     """U-07 y Q20."""
 

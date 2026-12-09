@@ -6,7 +6,7 @@ from odoo.tests import TransactionCase, tagged
 from odoo.exceptions import UserError
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestActivityMeasurement(TransactionCase):
     """Fase 10: la actividad del procedimiento medida con acciones reales."""
 

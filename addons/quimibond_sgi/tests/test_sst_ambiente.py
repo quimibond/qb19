@@ -64,7 +64,7 @@ class _SstCase(TransactionCase):
         self.assertIn(text, str(caught.exception))
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestJerarquiaControles(_SstCase):
 
     def _iper_alto(self, **vals):
@@ -115,7 +115,7 @@ class TestJerarquiaControles(_SstCase):
         self._locked("jerarquía", risk.with_user(self.mast).action_set_controlado)
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestAspectoUnicaFuente(_SstCase):
 
     def _aspect(self, **vals):
@@ -145,7 +145,7 @@ class TestAspectoUnicaFuente(_SstCase):
         self.assertEqual(aspect.state, 'evaluado')
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestTraspasoAmbiental(_SstCase):
 
     @classmethod
@@ -211,7 +211,7 @@ class TestTraspasoAmbiental(_SstCase):
         self.assertTrue(self.risk_a.active, "El renglón quitado no se toca.")
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestLegalConEvidencia(_SstCase):
 
     def test_09_botones_rapidos_abren_el_asistente(self):
@@ -232,7 +232,7 @@ class TestLegalConEvidencia(_SstCase):
         self.assertEqual(req.evaluation_ids[:1].evidence, 'La planta no descarga a cuerpo federal')
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestIncidenteInvestigacion(_SstCase):
 
     @classmethod
@@ -330,7 +330,7 @@ class TestIncidenteInvestigacion(_SstCase):
         self.assertEqual(incident.state, 'cerrado')
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestPermisoDeTrabajo(_SstCase):
 
     @classmethod
@@ -453,7 +453,7 @@ class TestPermisoDeTrabajo(_SstCase):
         self.assertEqual(blocked.state, 'solicitado')
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestIncidenteDesdeIncapacidad(_SstCase):
 
     @classmethod

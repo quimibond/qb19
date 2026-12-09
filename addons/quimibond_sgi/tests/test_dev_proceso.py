@@ -7,7 +7,7 @@ from ..models.sgi_dev_product_base import build_code, parse_code
 from ..models.sgi_dev_product_proceso import proceso_code
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestDevProceso(TransactionCase):
 
     @classmethod

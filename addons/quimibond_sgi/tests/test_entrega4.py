@@ -13,7 +13,7 @@ from odoo.tools.safe_eval import safe_eval
 from .common_documents import sgi_hide_real_documents
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestEntrega4Groups(TransactionCase):
 
     @classmethod
@@ -220,7 +220,7 @@ class TestEntrega4Groups(TransactionCase):
         self.assertEqual(current.with_user(self.user).sgi_my_ack_state, 'leido')
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestEntrega4SensitiveModels(TransactionCase):
     """Los 5 modelos sensibles quedan restringidos a su grupo (decisión de
     Jose, 2026-09-29)."""

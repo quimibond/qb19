@@ -6,7 +6,7 @@ from odoo.tests import TransactionCase, tagged
 from ..models.sgi_dev_start import PARAM_NOTIFY_JOBS, PARAM_NOTIFY_USERS
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestDevStart(TransactionCase):
 
     @classmethod
@@ -103,6 +103,8 @@ class TestDevStart(TransactionCase):
         otra = self._dev()
         otra.action_sgi_dev_mp_check()
         req2 = self.env['approval.request'].browse(otra.action_sgi_dev_mp_requisition()['res_id'])
+        # Aprobaciones pide al menos un aprobador para confirmar.
+        req2.approver_ids = [(0, 0, {'user_id': self.env.user.id})]
         req2.action_confirm()
         req2.action_refuse()
         self.assertFalse(otra.sgi_dev_mp_pending, "Rechazar desde Aprobaciones también cierra la espera")

@@ -12,7 +12,7 @@ from .common_users import sgi_set_mast
 USER = 'base.group_user,quimibond_sgi.group_sgi_user'
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestAutovalidacion(TransactionCase):
 
     @classmethod

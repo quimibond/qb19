@@ -14,7 +14,7 @@ from ..models.sgi_menu_paths import (
     SgiNoAccess, sgi_menu_from_text, sgi_menu_links, sgi_menu_path, sgi_open_menu_action, sgi_route_error)
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestRutasAbren(TransactionCase):
 
     def test_01_ruta_escrita_a_menu(self):

@@ -6,7 +6,7 @@ from odoo import fields
 from odoo.tests import TransactionCase, new_test_user, tagged
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestMedicionHistorial(TransactionCase):
 
     @classmethod
@@ -27,6 +27,10 @@ class TestMedicionHistorial(TransactionCase):
 
     def _closed_inspection(self):
         inspection = self.Inspection.create({'area': 'ZMH'})
+        # Cierra el seguimiento pendiente del alta: si no, el primero en
+        # anotarse (el superusuario) firma también el cambio de quien cierra.
+        self.env.flush_all()
+        self.env.cr.precommit.run()
         inspection.with_user(self.closer).sudo().write({'state': 'cerrado'})
         self.env.cr.precommit.run()   # el seguimiento se escribe al confirmar
         # Alguien más edita después: «write_uid» ya no dice quién cerró.

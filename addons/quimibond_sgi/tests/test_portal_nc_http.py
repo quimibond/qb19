@@ -13,7 +13,7 @@ from .common_users import sgi_set_mast
 CSRF = re.compile(r'name="csrf_token" value="([^"]+)"')
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestPortalNcHttp(HttpCase):
 
     @classmethod

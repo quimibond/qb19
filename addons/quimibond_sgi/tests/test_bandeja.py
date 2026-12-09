@@ -26,7 +26,7 @@ def _blank_pdf():
     return out.getvalue()
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestBandeja(TransactionCase):
 
     @classmethod

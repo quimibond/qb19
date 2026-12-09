@@ -12,7 +12,7 @@ from odoo.tests import TransactionCase, tagged
 OLD_KEY = re.compile(r'\b(?:F-IT-P|F-P|IT-P)-[A-Z]\d{2}|\bP-[A-Z]\d{2}\b|DOC-3|NC-6')
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestNomenclaturaPantallas(TransactionCase):
 
     def test_01_report_names_without_old_keys(self):

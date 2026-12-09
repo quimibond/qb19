@@ -130,7 +130,11 @@ class SgiDevDocMixin(models.AbstractModel):
         self.message_post(body="%s emitida por %s (revisión %s del desarrollo)%s." % (
             label, self.env.user.name, self.revision,
             (", sustituye a %d anterior(es)" % len(previous)) if previous else ''), attachment_ids=att.ids)
-        self.project_id.message_post(body="%s emitida (revisión %s)." % (label, self.revision))
+        # Quien emite (Ventas) puede no tener escritura en el proyecto: la nota va
+        # con sudo y a su nombre.
+        self.project_id.sudo().message_post(
+            body="%s emitida (revisión %s)." % (label, self.revision),
+            author_id=self.env.user.partner_id.id)
         return att
 
     def action_print(self):

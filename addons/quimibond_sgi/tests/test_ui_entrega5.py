@@ -13,7 +13,7 @@ KINDS = ('accion', 'nc', 'medicion', 'validacion', 'legal', 'documento', 'aproba
          'actividad', 'escalamiento', 'acuse', 'firma', 'aviso', 'revision', 'flujo')
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestUiEntrega5(TransactionCase):
 
     def _arch(self, xmlid):

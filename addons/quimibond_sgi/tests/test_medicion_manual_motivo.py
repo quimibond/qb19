@@ -3,7 +3,7 @@
 from odoo.tests import TransactionCase, tagged
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestMedicionManualMotivo(TransactionCase):
 
     def test_01_el_motivo_quita_el_aviso(self):

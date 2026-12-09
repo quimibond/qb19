@@ -268,7 +268,7 @@ class ProjectProjectDev(models.Model):
                                          help="Artículo generado para el desarrollo (lo crea el generador de código). "
                                               "Su referencia interna forma parte del nombre del proyecto.")
     sgi_dev_revision = fields.Integer(string="Revisión", default=0, tracking=True, copy=False,
-                                      help="Revisión del desarrollo. Sube con «Subir revisión» cuando el cliente "
+                                      help="Revisión del desarrollo. Se sube con «Subir revisión» cuando el cliente "
                                            "ajusta lo que pidió; cada cambio queda en la bitácora.")
     sgi_dev_revision_ids = fields.One2many('sgi.dev.revision', 'project_id', string="Bitácora de revisiones")
     # --- Origen ------------------------------------------------------------------
@@ -655,7 +655,8 @@ class ProjectProjectDev(models.Model):
             open_logs = project.sgi_dev_stage_log_ids.filtered(lambda l: not l.date_end)
             if open_logs and open_logs[:1].stage_id == project.stage_id and len(open_logs) == 1:
                 continue
-            open_logs.write({'date_end': when})
+            # 57.202.2: con sudo, como el create; el Usuario SGI mueve la etapa pero solo lee el reloj.
+            open_logs.sudo().write({'date_end': when})
             Log.create({'project_id': project.id, 'stage_id': project.stage_id.id, 'date_start': when,
                         'user_id': self.env.uid})
 

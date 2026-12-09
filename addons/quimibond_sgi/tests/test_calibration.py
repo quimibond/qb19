@@ -5,7 +5,7 @@ from odoo.exceptions import ValidationError
 from odoo.tests import TransactionCase, tagged
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestCalibration(TransactionCase):
 
     @classmethod
@@ -66,7 +66,7 @@ class TestCalibration(TransactionCase):
                          "La calibración conforme debe liberar el candado.")
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestCalibrationBlocksMeasurement(TransactionCase):
     """OLA A paso 2 — bloqueo real: un gauge vencido o fuera de tolerancia no
     puede usarse para dictaminar una inspección de calidad (IATF 7.1.5.2.1)."""

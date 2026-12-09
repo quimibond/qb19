@@ -7,7 +7,7 @@ from unittest.mock import patch
 from odoo.tests import TransactionCase, tagged
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestDevMachineSheet(TransactionCase):
 
     @classmethod

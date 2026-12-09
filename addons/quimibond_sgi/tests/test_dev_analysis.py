@@ -6,7 +6,7 @@ from odoo.tests import TransactionCase, new_test_user, tagged
 from ..models.sgi_dev_analysis import parse_article_code
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestDevAnalysis(TransactionCase):
 
     @classmethod

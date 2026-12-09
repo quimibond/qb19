@@ -10,7 +10,6 @@ auditorías contra lo realizado y mapa de calor por instrumento.
 
 La base del build es copia de producción: todo se crea aquí (claves ZR01-*,
 periodos 2046, procesos ZR1/ZR2) y se renderiza HTML, nunca PDF."""
-import time
 from datetime import date
 
 from lxml import etree
@@ -18,7 +17,7 @@ from markupsafe import Markup
 
 from odoo.exceptions import UserError
 from odoo.tests import TransactionCase, tagged
-from odoo.tools.safe_eval import safe_eval
+from odoo.tools.safe_eval import safe_eval, time
 
 from .common_documents import sgi_hide_real_documents
 from .common_users import sgi_set_mast
@@ -52,7 +51,7 @@ class _Case(TransactionCase):
             indicator_id=ind.id, period_date=period, value=value, state=state, **vals))
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestCorrecciones(_Case):
     """A1 y A2."""
 
@@ -81,7 +80,7 @@ class TestCorrecciones(_Case):
         self.assertEqual(rows[:2], ['instrument', 'process_id'])
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestImpresos(_Case):
     """B1, B2 y B3."""
 
@@ -126,7 +125,7 @@ class TestImpresos(_Case):
         Diag = self.env['sgi.diagnostic']
         no_key = [line for line in Diag._sgi_unmapped_report_lines() if line['level'] == 'ok']
         self.assertEqual(len(no_key), 1)
-        self.assertIn('sin clave del SGI', no_key[0]['text'])
+        self.assertIn('no tiene clave del SGI', no_key[0]['text'])
         lines = Diag._sgi_with_operating(list(no_key), "Difusión documental operando.")
         self.assertEqual([l['text'] for l in lines][0], "Difusión documental operando.")
         self.assertEqual(len(lines), 2)
@@ -158,7 +157,7 @@ class TestImpresos(_Case):
         self.assertFalse(self.env.ref('quimibond_sgi.action_report_audit_report').attachment)
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestFichaIndicador(_Case):
     """C1."""
 
@@ -220,7 +219,7 @@ class TestFichaIndicador(_Case):
         self.assertEqual(action['report_name'], 'quimibond_sgi.report_indicator_sheet_document')
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestDiagramasYMatrices(_Case):
     """C3, C5 y C7."""
 
@@ -304,7 +303,7 @@ class TestDiagramasYMatrices(_Case):
         self.assertEqual(action['report_name'], 'quimibond_sgi.report_audit_program_document')
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestFormatoControlado(_Case):
 
     def test_16_reportes_nuevos_en_la_tabla(self):

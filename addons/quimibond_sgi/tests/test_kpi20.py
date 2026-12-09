@@ -12,7 +12,7 @@ from odoo.tests import TransactionCase, tagged
 from .common_accounts import sgi_test_payable, sgi_test_sales_accounts
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestKpi20Step1(TransactionCase):
 
     @classmethod
@@ -219,7 +219,7 @@ class TestKpi20Step1(TransactionCase):
         self.assertEqual(co03.calc_mode, 'manual')
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi')
 class TestKpi20Step2(TransactionCase):
     """Paso 2: los 2 modos con parámetro + el proxy + RH-02."""
 
