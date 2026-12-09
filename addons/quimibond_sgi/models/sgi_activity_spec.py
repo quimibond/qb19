@@ -425,7 +425,7 @@ class SgiActivitySpec(models.Model):
                 elif model and model != output.odoo_model_id and model.model in self.env \
                         and output.odoo_model_id.model in self.env and not line._sgi_match_ok(
                             self.env[output.odoo_model_id.model], self.env[model.model]):
-                    # 57.206.0: la liga existe pero ya no sirve.
+                    # 57.207.0: la liga existe pero ya no sirve.
                     add('bad_match', "«%s» (%s) se liga con la salida (%s) por «%s», que no "
                                      "lleva de la salida a esa entrada: corrija «match»." % (
                                          line.deliverable_id.name, model.model,
@@ -790,7 +790,7 @@ class SgiActivityInputSpec(models.Model):
         return bool(self.max_days or self.due_field)
 
     def _sgi_match_ok(self, Out, In):
-        """57.206.0: «Se liga con la salida por» lleva de verdad del modelo de
+        """57.207.0: «Se liga con la salida por» lleva de verdad del modelo de
         la salida al de esta entrada: cada tramo es un campo relacional que se
         puede buscar y el último apunta al modelo de la entrada. Nadie lo
         validaba y, al cambiar de modelo un entregable, la medición semanal
@@ -1223,7 +1223,7 @@ class SgiActivityWeekStat(models.Model):
             except Exception:  # noqa: BLE001 - un dominio malo no tumba a las demás
                 failures += 1
                 _logger.exception("SGI: no se pudo medir la semana de %s", act.display_name)
-                self.env['sgi.cron']._sgi_record_failure("medición semanal de cumplimiento", act)  # 57.206.0
+                self.env['sgi.cron']._sgi_record_failure("medición semanal de cumplimiento", act)  # 57.207.0
         return failures
 
     def _sgi_compute_one(self, act, periods, workdays=None):
@@ -1265,7 +1265,7 @@ class SgiActivityWeekCounts(models.Model):
             # 57.16.0 (H-006): solo la empresa del SGI.
             out_domain = out_domain + Activity._sgi_measure_company_domain(Out)
         # Hechas y completas.
-        # 57.206.0: sin modelo de salida no hay «hechas» (antes ``Out.browse()``
+        # 57.207.0: sin modelo de salida no hay «hechas» (antes ``Out.browse()``
         # tronaba con None y la actividad se quedaba sin medición semanal).
         done = ()
         if Out is not None:
@@ -1291,7 +1291,7 @@ class SgiActivityWeekCounts(models.Model):
             if not line._sgi_has_deadline() or Out is None:
                 continue
             same = In._name == Out._name
-            # 57.206.0: una liga que ya no lleva de la salida a la entrada (el
+            # 57.207.0: una liga que ya no lleva de la salida a la entrada (el
             # entregable cambió de modelo) no se usa: queda como faltante.
             if not same and not line._sgi_match_ok(Out, In):
                 continue

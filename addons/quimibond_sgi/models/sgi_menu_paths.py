@@ -57,7 +57,7 @@ SGI_MENU_PATHS = {
                        'Formatos en documentos de Odoo')),
     'fuentes_nc': ('quimibond_sgi.menu_sgi_config_alert_sources',
                    ('SGI', 'Configuración', 'Fuentes de NC automáticas')),
-    # 57.206.0: el aviso de fallas dice dónde está la lista.
+    # 57.207.0: el aviso de fallas dice dónde está la lista.
     'fallas': ('quimibond_sgi.menu_sgi_config_cron_failures',
                ('SGI', 'Configuración', 'Fallas de procesos automáticos')),
     'ajustes': ('quimibond_sgi.menu_sgi_config_settings',

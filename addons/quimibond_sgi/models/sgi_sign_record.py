@@ -49,7 +49,7 @@ class SgiSignRecordMixin(models.AbstractModel):
                     by_ref[ref] = by_ref.get(ref, Request) | req
         for rec in self:
             requests = by_ref.get(rec, Request) if rec.id else Request
-            # 57.206.0: la lista solo lleva las solicitudes que la persona puede leer. Con una ajena,
+            # 57.207.0: la lista solo lleva las solicitudes que la persona puede leer. Con una ajena,
             # Odoo rechazaba el campo y la orden de compra no abría («no tiene acceso 'leer' a Solicitud
             # de firma», 27 veces en el log de producción). El conteo y «Firmado» sí cuentan todas.
             rec.sgi_sign_request_ids = requests.with_env(self.env)._filtered_access('read').ids

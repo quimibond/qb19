@@ -190,4 +190,4 @@ from . import sgi_dev_buttons  # 57.197.0: quién ve los botones de aprobación 
 from . import sgi_conectores  # 57.203.0: actividades manuales que ya dejan registro en Odoo se miden solas
 from . import sgi_fmea_auto  # 57.205.0: AMEF de proceso armado desde la ruta, el plan de control y las NC
 from . import sgi_ppap_auto  # 57.204.0: PPAP llenado desde Odoo (usa desarrollo, fichas, pilotaje y sgi_links; va al final)
-from . import sgi_cron_failure  # 57.206.0: las fallas de los crons quedan a la vista (extiende sgi.cron)
+from . import sgi_cron_failure  # 57.207.0: las fallas de los crons quedan a la vista (extiende sgi.cron)
