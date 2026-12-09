@@ -3,6 +3,11 @@
 Una sección por versión del manifest, la más nueva arriba. El PR que sube
 `version` en `__manifest__.py` agrega aquí su entrada.
 
+## 19.0.1.9.1 — 2026-12-09
+
+- La ruta de una cotización suma la **energía por kilo** del costeo (qb_costeo 1.23.0): factor del centro × kg por
+  unidad del producto, y la hereda del producto hermano cuando el costo se toma de él.
+
 
 ## 19.0.1.9.0 — 2026-12-08
 

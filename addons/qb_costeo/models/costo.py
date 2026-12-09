@@ -207,6 +207,7 @@ class QbCostoProducto(models.Model):
         Rend = self.env['qb.producto.rendimiento']
         Peso = self.env['qb.producto.kg']
         tarifas = {t.centro_id.id: t for t in periodo.tarifa_ids}
+        factores_kg = periodo.factores_kg()
         ventas = self.ventas_por_producto(periodo.date_from, periodo.date_to)
         Prod = self.env['product.product']
         if products is None:
@@ -244,15 +245,24 @@ class QbCostoProducto(models.Model):
             fab = energia = 0.0
             lineas = []
             rango = 0
+            kg, peso_fuente = Peso.kg_de(p)
+            sin_peso = False
             for cid, h in hs.items():
                 t = tarifas.get(cid)
                 if not t or not h.horas_unidad:
                     continue
                 costo = h.horas_unidad * t.tarifa
+                # 1.23.0: energía por kilos del centro (gas, agua).
+                e_kg = self.energia_kg(factores_kg.get(cid), h.centro_id,
+                                       h.horas_unidad, kg)
+                if factores_kg.get(cid) and not kg:
+                    sin_peso = True
+                costo += e_kg
                 fab += costo
-                energia += h.horas_unidad * t.tarifa_variable
+                energia += h.horas_unidad * t.tarifa_variable + e_kg
                 lineas.append((0, 0, {
                     'centro_id': cid, 'horas_unidad': h.horas_unidad,
+                    'energia_kg_unit': e_kg,
                     'tarifa': t.tarifa, 'tarifa_variable': t.tarifa_variable,
                     'costo_unit': costo, 'fuente': h.fuente,
                     'calidad': h.calidad}))
@@ -270,7 +280,6 @@ class QbCostoProducto(models.Model):
             else:
                 rend, rend_fuente = planta, 'planta'
             rend = min(max(rend or 1.0, 0.05), 1.0)
-            kg, peso_fuente = Peso.kg_de(p)
             venta = ventas.get(p.id, {})
             qty = venta.get('qty', 0.0)
             revenue = venta.get('revenue', 0.0)
@@ -286,7 +295,7 @@ class QbCostoProducto(models.Model):
             # sea medido.
             faltan = [c.name for c in Horas.centros_esperados(p, centros_directos, cutoff)
                       if not (hs.get(c.id) and hs[c.id].horas_unidad)] if hs else []
-            if faltan:
+            if faltan or sin_peso:
                 rango = max(rango, 3)
             if dud:
                 calidad = 'dudosa'
@@ -303,6 +312,8 @@ class QbCostoProducto(models.Model):
                 det.append('sin horas en ' + ', '.join(faltan))
             det.append('rendimiento: %s' % rend_fuente)
             det.append('peso: %s' % peso_fuente)
+            if sin_peso:
+                det.append('sin peso: no paga la energía por kilo')
             if dud:
                 det.append('validaciones abiertas')
             rev_div = venta.get('revenue_divisa', 0.0)
@@ -357,6 +368,17 @@ class QbCostoProducto(models.Model):
         return filas
 
     @api.model
+    @api.model
+    def energia_kg(self, factor, centro, horas_unidad, kg_unidad):
+        """1.23.0: energía por kilos que paga una unidad del producto en un
+        centro: $/kg del centro × kilos por unidad. En un centro por unidad
+        producida, un artículo del que solo una parte pasa por el centro
+        (`horas_unidad` < 1) paga esa parte."""
+        if not factor or not kg_unidad or not horas_unidad:
+            return 0.0
+        parte = min(horas_unidad, 1.0) if centro.absorcion == 'unidad' else 1.0
+        return factor * kg_unidad * parte
+
     def _valores_operacion(self, vendible, piso_ocioso, precio, qty_ef,
                            revenue, op_pct, base):
         """1.19.0: las columnas que dependen del gasto de operación."""
@@ -397,6 +419,10 @@ class QbCostoProductoCentro(models.Model):
     horas_unidad = fields.Float(digits=(16, 6))
     tarifa = fields.Float(digits=(16, 4))
     tarifa_variable = fields.Float(digits=(16, 4))
+    energia_kg_unit = fields.Float(
+        digits=(16, 4), string='Energía por kilo $/u',
+        help='1.23.0: gas y agua repartidos por kilos: $/kg del centro × '
+             'kilos por unidad del producto. Va dentro de «$/u».')
     costo_unit = fields.Float(digits=(16, 4), string='$/u')
     periodo_id = fields.Many2one(related='costo_id.periodo_id', store=True,
                                  index=True)

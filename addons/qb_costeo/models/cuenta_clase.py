@@ -50,8 +50,16 @@ class QbCuentaClase(models.Model):
     reparto = fields.Selection([
         ('pct', 'Por porcentaje'),
         ('metros', 'Por metros producidos'),
+        ('kg', 'Por kilos producidos'),
     ], string='Reparto', default='pct', required=True,
-        help='1.18.0, solo energía: «Por metros producidos» divide el gasto '
+        help='1.23.0, solo energía: «Por kilos producidos» divide el gasto '
+             'de la cuenta entre los kilos de tela que produjeron los '
+             'centros de sus filas (metros × peso por metro de cada '
+             'artículo) y cada producto que pasa por el centro paga ese $/kg '
+             '× sus kilos por unidad: el gas y el agua dependen de los kilos '
+             'que se secan, no de los metros (una tela ligera no paga lo '
+             'mismo que una pesada). No entra a la tarifa del centro. '
+             '1.18.0, solo energía: «Por metros producidos» divide el gasto '
              'de la cuenta entre los metros que produjeron los centros de sus '
              'filas (un $/m igual para todos, como la hoja «Resultados de '
              'Mantenimiento») en vez de un porcentaje fijo. El $/m se calcula '
@@ -79,18 +87,21 @@ class QbCuentaClase(models.Model):
             if len(set(filas.mapped('reparto'))) > 1:
                 raise ValidationError(
                     'Las filas de la cuenta %s deben repartirse igual: todas '
-                    'por porcentaje o todas por metros producidos.'
+                    'por porcentaje, todas por metros o todas por kilos.'
                     % rec.account_id.code)
-            if rec.reparto == 'metros':
+            if rec.reparto in ('metros', 'kg'):
                 if rec.bucket != 'energia' or not rec.centro_id:
                     raise ValidationError(
-                        'La cuenta %s: el reparto por metros producidos es '
-                        'solo para energía y cada fila lleva su centro.'
-                        % rec.account_id.code)
-                if rec.centro_id.absorcion != 'unidad':
+                        'La cuenta %s: el reparto por metros o kilos '
+                        'producidos es solo para energía y cada fila lleva '
+                        'su centro.' % rec.account_id.code)
+                # 1.23.0: también los centros por horas estándar de lo
+                # producido (Acabado por tiempo de rama): tienen producción.
+                if rec.centro_id.absorcion not in ('unidad', 'estandar'):
                     raise ValidationError(
-                        'El centro %s no absorbe «Por unidad producida»: no '
-                        'tiene metros para repartirle la cuenta %s.'
+                        'El centro %s no absorbe por unidad producida ni por '
+                        'horas estándar de lo producido: no tiene producción '
+                        'para repartirle la cuenta %s.'
                         % (rec.centro_id.code, rec.account_id.code))
                 if len(filas.filtered(lambda f: f.centro_id == rec.centro_id)) > 1:
                     raise ValidationError(

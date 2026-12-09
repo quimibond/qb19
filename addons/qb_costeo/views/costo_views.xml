@@ -87,6 +87,7 @@
                                 <field name="horas_unidad"/>
                                 <field name="tarifa"/>
                                 <field name="tarifa_variable"/>
+                                <field name="energia_kg_unit" optional="show"/>
                                 <field name="costo_unit"/>
                                 <field name="fuente"/>
                                 <field name="calidad"/>

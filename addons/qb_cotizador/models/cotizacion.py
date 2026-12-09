@@ -901,6 +901,8 @@ class QbCotizadorCotizacion(models.Model):
         Costo = env['qb.costo.unitario']
         costos = {c.product_id.id: c for c in Costo.search([('periodo_id', '=', periodo.id)])}
         tarifas = {t.centro_id.id: t for t in periodo.sudo().tarifa_ids}
+        factores_kg = periodo.sudo().factores_kg()
+        Peso = env['qb.producto.kg'].with_company(self.company_id)
         centros = env['qb.centro'].search([('company_id', '=', self.company_id.id), ('nature', '=', 'directo')])
         notas = {'periodo': [], 'compra': [], 'standard': [], 'sin_precio': [], 'ruta': []}
         precios = {}
@@ -934,8 +936,10 @@ class QbCotizadorCotizacion(models.Model):
                     horas = Horas._estandar(prod, bom, centro)
                     tarifa = tarifas.get(centro.id)
                     if horas and tarifa:
-                        fab += horas * tarifa.tarifa
-                        energia += horas * tarifa.tarifa_variable
+                        # qb_costeo 1.23.0: gas y agua por kilos del artículo.
+                        e_kg = Costo.energia_kg(factores_kg.get(centro.id), centro, horas, Peso.kg_de(prod)[0])
+                        fab += horas * tarifa.tarifa + e_kg
+                        energia += horas * tarifa.tarifa_variable + e_kg
                         cubiertos.add(centro.id)
                         notas['ruta'].append('%s %s h × $%s' % (centro.name, _num(horas), _num(tarifa.tarifa)))
                 pila.discard(prod.id)
@@ -967,7 +971,7 @@ class QbCotizadorCotizacion(models.Model):
                     heredado.append('%s (sin kg de tela en la receta nueva: no se hereda)' % linea.centro_id.name)
                     continue
                 por_kg = linea.costo_unit / base_h
-                en_kg = linea.horas_unidad * linea.tarifa_variable / base_h
+                en_kg = (linea.horas_unidad * linea.tarifa_variable + linea.energia_kg_unit) / base_h
                 fab += por_kg * base_n
                 energia += en_kg * base_n
                 cubiertos.add(linea.centro_id.id)
