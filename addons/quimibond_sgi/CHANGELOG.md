@@ -14,6 +14,44 @@ Secciones posibles dentro de una entrada: Agregado, Cambiado, Corregido,
 Retirado, Seguridad, Migración, Datos de producción.
 
 
+## 19.0.57.205.0 — 2026-12-09
+
+Revisión del log de producción (Jose, 9-dic): los procesos automáticos del SGI llevaban semanas fallando
+cada noche y solo quedaba en el log del servidor, que nadie lee. Se corrigen las fallas y se agrega la
+protección para que la siguiente se vea el mismo día. (57.204.0 es el conector de Sign, PR #1280.)
+
+### Corregido
+
+- **Medición semanal de cumplimiento** (1,855 errores en 53 noches, «no se pudo medir la semana de …»): una
+  actividad con entrada medible y sin salida con modelo tronaba en `_sgi_week_counts`
+  (`'NoneType' object has no attribute 'browse'`). Unas 35 actividades se quedaban sin su cifra semanal.
+- **Ligas entre actividades que ya no sirven** («Invalid field sgi.dev.shipment.sgi_dyd_task_id», y parecidos
+  en C1 y C6.13): «Se liga con la salida por» apuntaba a campos que ya no existen o que son texto. La liga se
+  valida antes de usarla (`sgi.activity.input._sgi_match_ok`): si no lleva de la salida a la entrada, esa
+  entrada no se mide y la actividad no truena. Lo mismo con una «fecha de vencimiento» que ya no existe.
+
+### Agregado
+
+- **Fallas de procesos automáticos** (`sgi.cron.failure`, SGI → Configuración → Fallas de procesos
+  automáticos): cada paso de un cron que falla queda en una fila por proceso, registro y tipo de error, con
+  el error, cuántas veces y desde cuándo. La escriben `sgi.cron._sgi_step` y `_sgi_for_each` (todos los crons
+  del SGI pasan por ahí), la medición de actividades, la medición semanal, la sincronización de aprobaciones
+  y el recálculo de mediciones de indicadores. Se archiva sola a los 3 días sin repetirse (parámetro
+  `quimibond_sgi.failure_quiet_days`) y se reabre si vuelve.
+- **Cron diario «SGI: Fallas de procesos automáticos»**: revisa las fórmulas de los indicadores contra los
+  modelos y campos de hoy (un campo que una actualización quita, como el de VE-03, se registra ese día),
+  archiva lo que ya no se repite y deja un aviso por semana al Administrador del SGI mientras haya fallas
+  abiertas; el aviso se cierra solo cuando no queda ninguna.
+- **Faltante «Liga con la salida que ya no sirve»** (`bad_match`) en Faltantes de especificación, para que
+  MAST corrija la liga de la entrada.
+
+### Datos de producción
+
+- Al desplegar, las ligas viejas de C1 (`sgi_dyd_task_id`, `sgi_dyd_picking_ids`, `sgi_production_ids`,
+  `sgi_control_plan_id`, `sgi_dev_review_date`, `sgi_dev_approved_date`) dejan de tronar y aparecen como
+  faltante; corregirlas es captura en la actividad, no código.
+
+
 ## 19.0.57.203.1 — 2026-12-09
 
 Revisión en producción de 57.203.0 (Jose, 9-dic): E1.06, S3.08 y S3.14 no se conectaron.

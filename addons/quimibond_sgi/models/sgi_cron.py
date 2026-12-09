@@ -565,6 +565,7 @@ class SgiCron(models.AbstractModel):
             except Exception:
                 failures += 1
                 _logger.exception("SGI: no se pudo armar el aviso %s; continúo.", key)
+                self._sgi_record_failure("avisos de leído y entendido: %s" % key)
                 continue
             done = False
             for index, (anchor, user_id, alt_summary) in enumerate(attempts):
@@ -592,6 +593,7 @@ class SgiCron(models.AbstractModel):
             except Exception:
                 failures += 1
                 _logger.exception("SGI: el aviso %s no se pudo agendar ni conservar.", key)
+                self._sgi_record_failure("avisos de leído y entendido: %s" % key)
         return failures
 
     # ------------------------------------------------------------------
@@ -638,6 +640,7 @@ class SgiCron(models.AbstractModel):
                 func()
         except Exception:
             _logger.exception("SGI cron: falló el paso «%s»; continúo.", label)
+            self._sgi_record_failure(label)  # 57.205.0: además del log, queda a la vista
             return False
         return True
 
@@ -656,6 +659,7 @@ class SgiCron(models.AbstractModel):
                 _logger.exception(
                     "SGI cron (%s): falló el registro %s (id %s); continúo.",
                     label, record.display_name, record.id)
+                self._sgi_record_failure(label, record)  # 57.205.0
         return failures
 
     # ------------------------------------------------------------------
