@@ -14,6 +14,24 @@ Secciones posibles dentro de una entrada: Agregado, Cambiado, Corregido,
 Retirado, Seguridad, Migración, Datos de producción.
 
 
+## 19.0.57.203.0 — 2026-12-09
+
+Jose (9-dic): «seguimos sin usar el SGI; que se alimente solo con todo lo que tenemos en Odoo».
+
+### Agregado
+
+- **Conectores** (`models/sgi_conectores.py`, tabla `SGI_CONECTORES`): 14 actividades que se medían a mano pasan a «Por su entregable» con el registro de Odoo que prueba que se hicieron, y sus renglones de Mis pendientes se cierran solos (`_sgi_auto_close`). C6.24 (ajustes de inventario), S3.06 (líneas del banco conciliadas), S3.08 (depreciación publicada), E1.06 (foto semanal del flujo a 13 semanas), S4.10 (ausencias validadas), S1.22 (pagos aprobados en la Programación de pagos), C3.16 (programa de tintorería), C3.13 (órdenes de tejido canceladas), C2.29, C2.31 y C2.32 (expediente de pedimento de exportación: pagado, despachado, cerrado; C2.32 leía campos de la entrega que nunca se llenaron), S1.14 (pedimento de importación), E2.18 (permiso de trabajo) y S5.14 (bloqueo LOTO).
+- Una actividad se conecta solo si el modelo y los campos existen y hay al menos un registro en los últimos 90 días; si no, se queda manual. El cron diario **«SGI: Conectar actividades con Odoo»** (07:45 UTC) las vuelve a probar, así que se conectan solas cuando el módulo de origen se despliega o se empieza a usar (programación de pagos, tintorería, permisos, LOTO). No toca un entregable con el que ya se mide otra actividad. Nota en el historial de cada actividad conectada; E1.06 y S3.08 quedan en automatización «Automático» (los registra un cron de Odoo).
+
+### Migración
+
+- `migrations/19.0.57.203.0/post-migrate.py` corre `_sgi_conectar()` una vez. Idempotente; no borra nada. Prefijo en el log: «SGI conectores».
+
+### Datos de producción
+
+- Al desplegar cambian la medición de las actividades conectadas (método, entregable, modelo, filtro, fecha y usuario) y sus entregables. Con los datos del 9-dic se conectan C6.24, S3.06, S3.08, E1.06, S4.10, C3.13 (si hubo cancelaciones), C2.29, C2.31, C2.32 y S1.14.
+
+
 ## 19.0.57.202.10 — 2026-12-01
 
 Jose (1-dic): que el build de desarrollo de Odoo.sh no corra las pruebas del SGI.
