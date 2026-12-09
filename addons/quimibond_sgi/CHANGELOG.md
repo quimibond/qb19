@@ -14,6 +14,19 @@ Secciones posibles dentro de una entrada: Agregado, Cambiado, Corregido,
 Retirado, Seguridad, Migración, Datos de producción.
 
 
+## 19.0.57.204.0 — 2026-12-09
+
+Jose (9-dic): «quiero que se empiece a hacer automático» el PPAP. Había 18 elementos AIAG por expediente, pero se llenaban a mano y no había PSW ni paquete impreso.
+
+### Agregado
+
+- **El PPAP se llena desde Odoo** (al crearse y con «Actualizar desde Odoo»): cada elemento liga su evidencia (`source_ref`) y dice de dónde sale (`source_note`). Solo un elemento Pendiente pasa a Listo, y solo cuando la evidencia está en su estado final; nunca se rebaja lo puesto a mano. Fuentes: 1 especificaciones del producto vigentes o ficha de acabado activa; 2 N/A en producto nuevo (el ECO en `quimibond_sgi_plm`); 3 aprobación del cliente del desarrollo; 4 y 6 AMEF de diseño y de proceso vigentes; 5 ruta del desarrollo o de la lista de materiales; 7 plan de control vigente del producto; 8 MSA aceptable de cada equipo del plan; 9 y 10 resultados de la corrida del desarrollo contra la especificación del cliente (dimensionales por clave del catálogo, parámetro `quimibond_sgi.ppap_codigos_dimensionales`) y CoA emitido; 11 Cpk del pilotaje cerrado; 14 muestra enviada. 12, 13, 15, 16 y 17 quedan con la nota de qué adjuntar.
+- **Datos del PSW** si están vacíos: número de parte y PO del cliente (catálogo de partes confirmado de Ventas, si está instalado), revisión del desarrollo o de la ficha, peso del producto.
+- **Emitir PSW**: exige los elementos a presentar listos (o la explicación si algún resultado no cumple), guarda firma y PDF y deja Listo el elemento 18. **Generar paquete** adjunta el paquete (PSW, índice, ruta, resultados, Cpk, MSA) y el PDF de cada evidencia.
+- Reportes «PSW» y «Paquete PPAP» (`report/report_ppap.xml`).
+- **Al liberar un desarrollo** cuyo cliente tiene «Exige PPAP» se crea su PPAP (producto nuevo, con el «Nivel de PPAP que pide» del cliente, campo nuevo en Cliente automotriz). Botón PPAP en el desarrollo.
+- `quimibond_sgi_plm` 3.3.0: el PPAP que genera un ECO se llena igual y su elemento 2 queda ligado al ECO (Listo si está aplicado).
+
 ## 19.0.57.203.1 — 2026-12-09
 
 Revisión en producción de 57.203.0 (Jose, 9-dic): E1.06, S3.08 y S3.14 no se conectaron.

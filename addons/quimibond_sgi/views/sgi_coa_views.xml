@@ -25,9 +25,13 @@
                 <group string="Cliente automotriz" name="sgi_automotive">
                     <field name="sgi_requires_ppap"
                            groups="quimibond_sgi.group_sgi_user,quality.group_quality_user"/>
+                    <field name="sgi_ppap_level" invisible="not sgi_requires_ppap"
+                           groups="quimibond_sgi.group_sgi_user,quality.group_quality_user"/>
                     <field name="sgi_requires_contingency"
                            groups="quimibond_sgi.group_sgi_user,quality.group_quality_user"/>
                     <field name="sgi_requires_ppap" readonly="1"
+                           groups="!quimibond_sgi.group_sgi_user,!quality.group_quality_user"/>
+                    <field name="sgi_ppap_level" readonly="1" invisible="not sgi_requires_ppap"
                            groups="!quimibond_sgi.group_sgi_user,!quality.group_quality_user"/>
                     <field name="sgi_requires_contingency" readonly="1"
                            groups="!quimibond_sgi.group_sgi_user,!quality.group_quality_user"/>
