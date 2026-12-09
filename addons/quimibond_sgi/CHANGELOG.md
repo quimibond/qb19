@@ -29,7 +29,20 @@ Revisión del SGI por persona (Jose, 9-dic): la firma electrónica es donde la g
 
 ### Migración
 
-- `migrations/19.0.57.204.0/post-migrate.py` corre `_sgi_conectar()` otra vez. Idempotente.
+- `migrations/19.0.57.204.0/post-migrate.py` corre `_sgi_conectar()` otra vez y luego `_sgi_auto_close()`. Idempotente.
+
+
+## 19.0.57.203.1 — 2026-12-09
+
+Revisión en producción de 57.203.0 (Jose, 9-dic): E1.06, S3.08 y S3.14 no se conectaron.
+
+### Corregido
+
+- **Conectores sin tocar la automatización**: 57.203.0 marcaba «Automático» las actividades cuya evidencia registra un cron (E1.06, S3.08, S3.14); el SGI no deja una actividad automática con rol «Ejecuta» (`_sgi_check_roles`), así que el cambio se deshacía y quedaban manuales. Ahora solo cambia la medición; la actividad sigue siendo de su dueño.
+
+### Migración
+
+- `migrations/19.0.57.203.1/post-migrate.py` vuelve a correr `_sgi_conectar()` y luego `_sgi_auto_close()`, para que los renglones abiertos con registro en su periodo se cierren al desplegar y no hasta el respaldo nocturno (08:15 UTC).
 
 
 ## 19.0.57.203.0 — 2026-12-09

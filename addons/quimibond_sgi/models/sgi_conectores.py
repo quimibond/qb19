@@ -45,8 +45,8 @@ _logger = logging.getLogger(__name__)
 EVIDENCIA_DIAS = 90
 
 # (actividad, entregable, modelo, filtro, campo de fecha, campo de usuario, automática)
-# «automática»: el registro lo hace el sistema (cron de Odoo), la actividad
-# queda en automatización «Automático».
+# «automática»: el registro lo hace el sistema (cron de Odoo); solo informativo
+# (57.203.1: ya no cambia la «Automatización actual» de la actividad).
 SGI_CONECTORES = (
     # C6 Almacén: el ajuste de inventario aplicado corrige el negativo.
     ('C6.24', 'C6-NEGATIVOS', 'stock.move',
@@ -163,7 +163,7 @@ class SgiDeliverableConector(models.Model):
         Deliverable = self.sudo().with_context(active_test=False)
         Activity = self.env['sgi.process.activity'].sudo().with_context(active_test=False)
         result = {}
-        for number, code, model_name, domain_txt, date_field, user_field, automatic in table:
+        for number, code, model_name, domain_txt, date_field, user_field, _automatic in table:
             activity = Activity.search([('number', '=', number), ('company_id', '=', company.id),
                                         ('active', '=', True)], limit=1)
             if not activity:
@@ -232,10 +232,11 @@ class SgiDeliverableConector(models.Model):
                         'measure_date_field': date_field,
                         'measure_user_field': user_field or False,
                     })
-                    vals = {'measure_method': 'entregable', 'measure_deliverable_id': deliverable.id}
-                    if automatic:
-                        vals.update(automation_level_current='automatico', automation_method='cron')
-                    activity.write(vals)
+                    # 57.203.1: la «Automatización actual» no se toca. «Automático» exige
+                    # quitar el rol «Ejecuta» (_sgi_check_roles) y la actividad sigue
+                    # siendo de su dueño; solo su evidencia la registra un cron.
+                    activity.write({'measure_method': 'entregable',
+                                    'measure_deliverable_id': deliverable.id})
             except Exception as exc:  # noqa: BLE001 — la actividad sigue manual; queda en el log
                 result[number] = 'no se pudo: %s' % exc
                 continue

@@ -51,7 +51,8 @@ class TestConectores(TransactionCase):
         self.assertEqual(self.a_ok.measure_method, 'entregable')
         self.assertEqual(self.a_ok.measure_deliverable_id, self.d_ok)
         self.assertEqual(self.a_ok.measure_model_id.model, 'res.partner')
-        self.assertEqual(self.a_ok.automation_level_current, 'automatico')
+        self.assertNotEqual(self.a_ok.automation_level_current, 'automatico',
+                            "Sigue con su rol «Ejecuta»: no se marca automática.")
         self.assertEqual(self.a_vacio.measure_method, 'manual', "Sin datos se queda manual.")
         self.assertFalse(self.d_vacio.odoo_model_id)
         # Idempotente.

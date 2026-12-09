@@ -13,3 +13,4 @@ def migrate(cr, version):
         return
     env = api.Environment(cr, SUPERUSER_ID, {})
     env['sgi.deliverable']._sgi_conectar()
+    env['sgi.activity.execution']._sgi_auto_close()
