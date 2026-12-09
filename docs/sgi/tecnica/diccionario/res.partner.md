@@ -19,7 +19,7 @@ Archivos: `addons/quimibond_sgi/models/sgi_coa.py`, `addons/quimibond_sgi/models
 | `sgi_last_eval_date` | Date | Última evaluación | Fecha de la última evaluación de desempeño del proveedor. |  |  |  |  | `addons/quimibond_sgi/models/sgi_supplier_eval.py:48` |
 | `sgi_nc_count` | Integer | # NC |  |  |  | compute `_compute_sgi_partner_counts`, sin guardar |  | `addons/quimibond_sgi/models/sgi_integration.py:323` |
 | `sgi_ppap_count` | Integer | PPAP |  |  |  | compute `_compute_sgi_ppap_count`, sin guardar |  | `addons/quimibond_sgi/models/sgi_ppap.py:198` |
-| `sgi_ppap_level` | Selection | Nivel de PPAP que pide | Nivel AIAG con el que se crean solos los PPAP de este cliente. Vacío: nivel 3. |  |  |  |  | `addons/quimibond_sgi/models/sgi_ppap_auto.py:581` |
+| `sgi_ppap_level` | Selection | Nivel de PPAP que pide | Nivel AIAG con el que se crean solos los PPAP de este cliente. Vacío: nivel 3. |  |  |  |  | `addons/quimibond_sgi/models/sgi_ppap_auto.py:589` |
 | `sgi_requires_coa` | Boolean | Requiere CoA en cada embarque | Cada salida a este cliente (o a sus direcciones de entrega) debe llevar el certificado de análisis adjunto. |  |  |  |  | `addons/quimibond_sgi/models/sgi_coa.py:64` |
 | `sgi_requires_contingency` | Boolean | Exige plan de contingencia | El cliente pide un plan de contingencia de suministro. |  |  |  |  | `addons/quimibond_sgi/models/sgi_ppap.py:206` |
 | `sgi_requires_ppap` | Boolean | Exige PPAP ante cambios | Todo cambio de ingeniería de un producto que se le vende pide PPAP: el SGI marca «Requiere PPAP» en el ECO y genera un PPAP por cliente al aplicarlo. |  |  |  |  | `addons/quimibond_sgi/models/sgi_ppap.py:202` |

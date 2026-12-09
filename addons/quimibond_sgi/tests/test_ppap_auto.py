@@ -60,6 +60,24 @@ class TestPpapAuto(TransactionCase):
         self.assertEqual(el.source_ref, bom)
         self.assertIn('1 operación', el.source_note)
 
+    def test_02b_ruta_completa_del_crudo_al_terminado(self):
+        """57.205.1: el diagrama de flujo ve la misma ruta que el AMEF, crudo incluido."""
+        wc = self.env['mrp.workcenter'].create({'name': 'CIRCULAR PPAP'})
+        crudo = self.env['product.product'].create({'name': 'crudo ppap', 'default_code': 'NN053PPAP',
+                                                    'type': 'consu'})
+        self.env['mrp.bom'].create({'product_tmpl_id': crudo.product_tmpl_id.id, 'product_qty': 1.0,
+                                    'operation_ids': [(0, 0, {'name': 'Tejido', 'workcenter_id': wc.id})]})
+        bom = self.env['mrp.bom'].create({'product_tmpl_id': self.tmpl.id, 'product_qty': 1.0,
+                                          'bom_line_ids': [(0, 0, {'product_id': crudo.id, 'product_qty': 1.0})]})
+        el = self._el(self._ppap(), 5)
+        self.assertEqual(el.state, 'pendiente', "El terminado sin operaciones deja la ruta incompleta")
+        self.assertIn('Ruta incompleta', el.source_note)
+        self.assertIn('NN053PPAP', el.source_note)
+        bom.write({'operation_ids': [(0, 0, {'name': 'Termofijado', 'workcenter_id': wc.id})]})
+        el = self._el(self._ppap(), 5)
+        self.assertEqual(el.state, 'listo')
+        self.assertIn('2 operación', el.source_note)
+
     def test_03_resultados_del_desarrollo(self):
         dev = self._dev()
         ppap = self._ppap()

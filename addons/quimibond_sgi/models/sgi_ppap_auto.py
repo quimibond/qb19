@@ -314,12 +314,20 @@ class SgiPpapAuto(models.Model):
             return (project, 'listo', "Diagrama de flujo del desarrollo %s: %d operación(es) de la ruta." % (
                 project.sgi_ft_folio or project.name, project.sgi_dev_route_count))
         bom = self._sgi_route_bom()
-        if bom and bom.operation_ids:
-            return (bom, 'listo', "Ruta de la lista de materiales %s: %d operación(es)." % (
-                bom.display_name, len(bom.operation_ids)))
-        if bom:
+        variants = self._sgi_variants()
+        route, sin_ops = self.env['sgi.fmea']._sgi_bom_route(variants[:1]) if variants else ([], bom)
+        if not bom:
+            return (None, False, "El producto no tiene lista de materiales con ruta.")
+        if not route:
             return (bom, False, "La lista de materiales %s no tiene operaciones: capture la ruta." % bom.display_name)
-        return (None, False, "El producto no tiene lista de materiales con ruta.")
+        pasos = {}
+        for product, _op in route:
+            pasos[product] = pasos.get(product, 0) + 1
+        detalle = ", ".join("%s (%d)" % (p.default_code or p.display_name, n) for p, n in pasos.items())
+        if sin_ops:
+            return (bom, False, "Ruta incompleta: %d operación(es) en %s; sin operaciones: %s. Capture la ruta que falta." % (
+                len(route), detalle, ", ".join(b.display_name for b in sin_ops)))
+        return (bom, 'listo', "Ruta de la materia prima al terminado: %d operación(es) en %s." % (len(route), detalle))
 
     # 6. AMEF de proceso
     def _sgi_source_06(self, project):
