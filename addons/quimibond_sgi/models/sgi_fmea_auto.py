@@ -28,6 +28,10 @@ STEP_NC = "NC sin operación identificada"
 STEP_PLAN = "Producto terminado (plan de control)"
 
 
+RETURN_PREFIX = "Devolución de cliente validada"  # texto que pone sgi_integration al abrir la NC de una devolución
+RETURN_MODE = "Devolución del cliente sin defecto registrado en la NC"
+
+
 def _first_line(text):
     text = (text or '').strip()
     return text.splitlines()[0].strip() if text else ''
@@ -154,7 +158,7 @@ class SgiFmeaAuto(models.Model):
                 op_by_wc.setdefault(op.workcenter_id.id, (product, op))
             groups = {}
             for nc in ncs:
-                mode = _first_line(nc.sgi_deviation) or nc.title or nc.name
+                mode = nc._sgi_fmea_failure_mode()
                 where = op_by_wc.get(nc.workcenter_id.id) if nc.workcenter_id else None
                 key = ('op:%d' % where[1].id if where else 'nc', mode.lower())
                 groups.setdefault(key, {'where': where, 'mode': mode, 'ncs': self.env['quality.alert']})
@@ -228,3 +232,18 @@ class SgiFmeaAuto(models.Model):
         fmea.message_post(body="Generado desde Odoo (ruta, plan de control y NC del producto). Falta que el "
                                "equipo califique severidad, ocurrencia y detección, y escriba efecto y causa.")
         return fmea
+
+
+class QualityAlertFmea(models.Model):
+    _inherit = 'quality.alert'
+
+    def _sgi_fmea_failure_mode(self):
+        """Modo de falla de la NC para el AMEF: la causa registrada (catálogo o texto), si no la desviación.
+        La NC automática de una devolución no dice el defecto: todas esas van a un solo renglón."""
+        self.ensure_one()
+        if self.reason_id:
+            return self.reason_id.name
+        deviation = _first_line(self.sgi_deviation)
+        if deviation.startswith(RETURN_PREFIX):
+            return RETURN_MODE
+        return deviation or self.title or self.name

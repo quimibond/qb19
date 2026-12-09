@@ -91,3 +91,15 @@ class TestFmeaAuto(TransactionCase):
         ppap.action_sgi_fill()
         self.assertEqual(self.env['sgi.fmea'].search_count([('product_tmpl_id', '=', self.tmpl.id)]), 1,
                          "No se crea otro AMEF al actualizar")
+
+    def test_06_devoluciones_sin_defecto_van_juntas(self):
+        team = self.env.ref('quimibond_sgi.sgi_quality_team_internal')
+        Alert = self.env['quality.alert']
+        returns = Alert.create([{
+            'title': 'Devolución de cliente: X', 'team_id': team.id, 'product_tmpl_id': self.tmpl.id,
+            'sgi_deviation': 'Devolución de cliente validada (TL/IN-/%05d). Productos: x.' % i} for i in (1, 2)])
+        fmea = self._fmea()
+        fmea.action_sgi_fmea_from_odoo()
+        line = fmea.line_ids.filtered(lambda l: l.nc_ids == returns)
+        self.assertEqual(len(line), 1, "Un solo renglón para las devoluciones sin defecto")
+        self.assertIn('sin defecto registrado', line.failure_mode)
