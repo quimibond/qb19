@@ -21,6 +21,14 @@ propios, sin borrar datos»).
   `_sgi_monthly_close_steps`), cobertura semanal del pronóstico vigente y revaluación
   del S2 (crons `sgi_cron_forecast_coverage` y `sgi_cron_budget_revaluation`).
 
+## El VE-03 lee el pronóstico vigente (19.0.3.41.2, 2026-12-09)
+
+El indicador VE-03 («Cobertura del pronóstico con pedidos») estaba en «error» en producción desde la 3.0.0: sus
+términos contaban líneas de `sgi.sales.budget.line` por `coverage_state`, campo que esa versión quitó cuando el
+pronóstico pasó a `qb.forecast.line`. La migración `19.0.3.41.2` pasa esos términos al pronóstico vigente: líneas en
+semanas firmes ya cubiertas con pedidos («Pronóstico sin pedido» en 0) ÷ líneas en semanas firmes. Es un indicador de
+foto (mide las semanas firmes del día del cálculo). Solo toca términos que mencionan `coverage_state`.
+
 ## El cron del pronóstico ya no lee todos los movimientos (19.0.3.41.1, 2026-12-08)
 
 El cron «Pronóstico de ventas: zona, pedidos y Demanda por cliente» falló en main el 8-dic con «cursor already

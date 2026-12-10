@@ -19,6 +19,12 @@ núcleo en 57.9.0 (auditoría A-010, decisión D-10 de Jose).
   2026-09-29: 11 roles con regla y 11 reglas activas con rol.
 - **Pruebas:** `tests/test_approval_studio.py` y
   `tests/test_approval_rule_archive.py` (se mudaron del núcleo).
+- **19.0.1.0.9 (2026-12-09): una regla con aprobaciones se pone al día.**
+  Studio rechaza escribir el modelo o el botón de una regla que ya tiene
+  aprobaciones registradas, aunque no cambien. La sincronización nocturna
+  los mandaba siempre y fallaba en esos roles (260 errores en el log de
+  producción): las personas de la regla se quedaban como estaban. Ahora, con
+  aprobaciones, solo se escriben nombre, condición, personas y mensaje.
 - **19.0.1.0.7 (2026-10-12): lo que Sistemas archiva en Studio se queda
   archivado.** Archivar a mano una regla con rol del SGI pone el rol en
   pausa (`sgi.activity.role.approval_paused`, núcleo 57.144.0) y el cron y

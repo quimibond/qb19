@@ -47,3 +47,39 @@ class SgiIndicatorVentaReal(models.Model):
                      % '{:,.2f}'.format(saldos))
             note = "%s %s" % (note, extra) if note else extra
         return note
+
+    # ---- VE-03 sobre el pronóstico vigente (3.41.2) --------------------------
+    # La 3.0.0 pasó el pronóstico a qb.forecast.line y quitó «coverage_state» de
+    # sgi.sales.budget.line; los términos del VE-03 en producción seguían leyendo
+    # ese campo y el indicador quedó en «error» («Invalid field
+    # sgi.sales.budget.line.coverage_state»). Ahora es una foto: de las líneas del
+    # pronóstico en semanas firmes, cuántas ya están cubiertas con pedidos.
+    _QB_VE03_DENOMINATOR = "[('zona', '=', 'firme'), ('qty_venta', '>', 0)]"
+    _QB_VE03_NUMERATOR = "[('zona', '=', 'firme'), ('qty_venta', '>', 0), ('qty_neta', '<=', 0)]"
+    _QB_VE03_TEXTS = {
+        'formula': "Líneas del pronóstico en semanas firmes ya cubiertas con pedidos "
+                   "÷ líneas del pronóstico en semanas firmes × 100",
+        'source': "Ventas → Presupuesto y pronóstico → Pronóstico vigente: «Pronóstico sin pedido» "
+                  "de las semanas firmes (foto del día del cálculo)",
+    }
+
+    def _qb_ve03_fix(self):
+        """Pasa al pronóstico vigente los términos que siguen leyendo «coverage_state» (campo que
+        ya no existe). Un indicador cuyos términos ya no lo mencionan no se toca. El antes y el
+        después quedan en el chatter (lo escribe el término). Devuelve los indicadores corregidos."""
+        model = self.env['ir.model']._get('qb.forecast.line')
+        fixed = self.browse()
+        if not model:
+            return fixed
+        for indicator in self.sudo():
+            broken = indicator.term_ids.filtered(lambda t: 'coverage_state' in (t.domain or ''))
+            if not broken:
+                continue
+            common = {'model_id': model.id, 'date_field': False, 'window': 'to_date',
+                      'aggregation': 'count', 'field_name': False, 'field_name_2': False, 'factor': 1.0}
+            for term in broken:
+                domain = self._QB_VE03_NUMERATOR if term.role == 'numerator' else self._QB_VE03_DENOMINATOR
+                term.write(dict(common, domain=domain))
+            indicator.write(dict(self._QB_VE03_TEXTS, snapshot=True))
+            fixed |= indicator
+        return fixed
