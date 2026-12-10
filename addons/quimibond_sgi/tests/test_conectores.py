@@ -97,7 +97,7 @@ class TestConectores(TransactionCase):
         self.assertEqual(len(numbers), len(set(numbers)), "Actividad repetida entre las tablas.")
 
     def test_06_reemplaza_entregable_con_menos_evidencia(self):
-        """57.208.0: una actividad «Por su entregable» de SGI_CONECTORES_REEMPLAZAN
+        """57.209.0: una actividad «Por su entregable» de SGI_CONECTORES_REEMPLAZAN
         se cambia solo si el registro nuevo tiene más evidencia que el actual."""
         from ..models import sgi_conectores
         Deliverable = self.env['sgi.deliverable']
