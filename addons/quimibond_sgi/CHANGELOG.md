@@ -14,6 +14,25 @@ Secciones posibles dentro de una entrada: Agregado, Cambiado, Corregido,
 Retirado, Seguridad, Migración, Datos de producción.
 
 
+## 19.0.57.208.0 — 2026-12-10
+
+Jose mandó las carpetas de Drive de donde Eduardo Santiago saca los estudios de habilidad. El estudio
+(formato F-IT-P-C14-02-01) vive en el libro de **Rama** de cada artículo: pestañas PESO, ESPESOR, ANCHO…
+sobre los promedios por rollo de PROMEDIOS. Odoo ya daba su **Ppk**; le faltaba el **Cpk** de Calidad.
+
+### Agregado
+- `models/sgi_capability.py` (Python puro): Pp/Ppk con la desviación total (n − 1) y Cp/Cpk con la
+  desviación dentro (rango móvil promedio ÷ 1.128, en el orden en que se midió), igual que el formato de
+  Calidad. Pruebas puras en `tests_puros/estudio_habilidad` con los 35 rollos del estudio de TQ-1
+  WJ042Q22JNN160: dan al centésimo lo que calculó Eduardo.
+- `data/sgi_ppap_precision.xml`: la precisión «Quality Tests» sube a 4 decimales (solo sube). Con 2,
+  Odoo redondeaba el espesor (0.3975 mm → 0.40) y el estudio salía mal.
+
+### Cambiado
+- Resultados de producción del PPAP (`_sgi_production_stats`): Pp, Ppk, Cp y Cpk; las mediciones se
+  toman por fecha de control (sin ella, de alta) y en ese orden. El elemento 11 reporta «Ppk x, Cpk y»
+  y dictamina con Ppk ≥ 1.33 (AIAG, estudios iniciales), como antes. El paquete trae las dos columnas.
+
 ## 19.0.57.207.0 — 2026-12-09
 
 Jose subió el listado de Calidad **F-P-C14-01** («Listado de emisión de PPAP», 55 PPAP de 2023 a sep-2025) para

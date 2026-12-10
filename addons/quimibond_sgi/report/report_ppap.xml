@@ -163,7 +163,7 @@
                             <table class="table table-sm table-bordered" style="font-size:9px;">
                                 <thead><tr><th>Característica</th><th>Unidad</th><th class="text-end">Mín. esp.</th>
                                     <th class="text-end">Máx. esp.</th><th class="text-end">n</th><th class="text-end">Media</th>
-                                    <th class="text-end">Mín.</th><th class="text-end">Máx.</th><th class="text-end">Cpk</th>
+                                    <th class="text-end">Mín.</th><th class="text-end">Máx.</th><th class="text-end">Ppk</th><th class="text-end">Cpk</th>
                                     <th class="text-end">Fuera</th><th>Lotes</th></tr></thead>
                                 <tbody>
                                     <tr t-foreach="d['production']" t-as="st">
@@ -174,6 +174,7 @@
                                         <td class="text-end"><span t-out="'%.3f' % st['mean']"/></td>
                                         <td class="text-end"><span t-out="'%.3f' % st['min']"/></td>
                                         <td class="text-end"><span t-out="'%.3f' % st['max']"/></td>
+                                        <td class="text-end"><span t-out="'%.2f' % st['ppk'] if st['ppk'] is not None else ''"/></td>
                                         <td class="text-end"><span t-out="'%.2f' % st['cpk'] if st['cpk'] is not None else ''"/></td>
                                         <td class="text-end"><span t-out="st['fails']"/></td>
                                         <td><span t-out="st['lots']"/></td>
