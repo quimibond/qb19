@@ -62,12 +62,20 @@ rollos), pivote artículo × característica con el peor Cpk, y gráfica. Se rec
 En los renglones de **Inspección** se compara la especificación del libro con la **ficha técnica de acabado**
 (`quimibond_ficha_tecnica_tela`, si está): peso, ancho, espesor, elongación y encogimiento, pasando unidades (cm ↔ m,
 in ↔ mm). «Libro contra ficha»: igual, distinta, la ficha no lo trae, el libro no da tolerancia o unidades no
-comparables. «Media contra la ficha»: si lo medido cae en el rango de la ficha. Ejemplo (10-dic): WJ042Q22JNN160, ficha
-160 cm, libro de Inspección 1.58–1.65 m, medido 1.71 m.
+comparables. «Media contra la ficha»: si lo medido cae en el rango de la ficha.
+
+**Ancho de tela (desde 1.0.7)**: el libro mide el ancho de la **tela relajada**, no el de venta (el del código, …160 =
+160 cm) ni el del rollo (Ventas, 10-dic-2026). El libro lo comparaba contra el ancho del código y casi todo salía fuera
+(94 % en las telas que tienen el dato, contra 38 % con la ficha). Si la ficha de acabado trae «Ancho de tela relajada»
+en la pestaña Características (`ficha.tecnica.spec`, con su tolerancia), el punto de control de ancho (Rama e
+Inspección) toma esa especificación al leer el libro: el dictamen de cada rollo, los avisos, el Cpk, el certificado y
+el PPAP salen contra la ficha, y «Especificación del libro» muestra la de la ficha. Sin ese renglón en la ficha se queda
+la del libro (no se inventa un límite; el «Ancho de rollo» es otra medida y no se usa). En el tablero, el ancho se
+compara contra el relajado de la ficha. Al subir a 1.0.7 se vuelven a leer los libros.
 
 **Rendimiento (m/kg, calculado)**: renglón informativo con 1000 ÷ (peso × ancho) de cada rollo de Inspección (lo que el
 libro llama «RENDIMIENTO»), junto al rendimiento de la ficha y el «Rendimiento medido» que la ficha propone a
-Ingeniería. **No es para costear**: el ancho del laboratorio es el total con orillas y da menos m/kg que lo pesado en la
+Ingeniería. **No es para costear**: el ancho del laboratorio es el de tela relajada y da menos m/kg que lo pesado en la
 lista de empaque (WJ042Q22JNN160: 13.9 contra 14.94 medido y 14.88 de la ficha).
 
 ## 4. Certificado por embarque
