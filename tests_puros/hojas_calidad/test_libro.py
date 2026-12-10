@@ -4,7 +4,7 @@ import importlib.util
 import os
 from datetime import date
 
-_PATH = os.path.join(os.path.dirname(__file__), '..', '..', 'addons', 'qb_hojas_calidad_sgi', 'models', 'libro.py')
+_PATH = os.path.join(os.path.dirname(__file__), '..', '..', 'addons', 'qb_calidad_drive', 'models', 'libro.py')
 _spec = importlib.util.spec_from_file_location('qb_libro_calidad', _PATH)
 lector = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(lector)
