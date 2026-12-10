@@ -35,6 +35,7 @@ from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 
 from . import incidencias_calculo as calc
+from . import movimientos_noi
 from .reporte_calculo import nomina_del_recibo
 from .turno_catalogo import seleccion_turnos
 
@@ -663,6 +664,14 @@ class QbNominaIncidencias(models.Model):
     # ------------------------------------------------------------------
     # Estados y recibos
     # ------------------------------------------------------------------
+    def action_importar_movimientos(self):
+        self.ensure_one()
+        return {
+            'type': 'ir.actions.act_window', 'name': _("Vales de despensa y movimientos"),
+            'res_model': 'qb.nomina.incidencias.importar', 'view_mode': 'form', 'target': 'new',
+            'context': {'default_incidencias_id': self.id},
+        }
+
     def action_revisada(self):
         self.write({'state': 'revisada'})
 
@@ -721,6 +730,11 @@ class QbNominaIncidencias(models.Model):
         faltan = [c for c, _f in ENTRADAS_RECIBO if c not in tipo_por_codigo]
         if faltan:
             raise UserError(_("Faltan los tipos de incidencia del recibo: %s", ', '.join(faltan)))
+        tipo_vales = self.env['hr.payslip.input.type']
+        if any(self.linea_ids.mapped('vales')):
+            tipo_vales = self.env['hr.payslip.input.type'].search([('code', '=', 'VALES')], limit=1)
+            if not tipo_vales:
+                raise UserError(_("Falta el tipo de incidencia del recibo VALES (vales de despensa)."))
         recibos = self.payslip_run_id.slip_ids.filtered(lambda s: s.state in ('draft', 'verify'))
         por_empleado = {s.employee_id.id: s for s in recibos}
         pasados, sin_recibo = 0, []
@@ -736,6 +750,10 @@ class QbNominaIncidencias(models.Model):
                 if valor:
                     nuevas.append({'payslip_id': recibo.id, 'input_type_id': tipo_por_codigo[codigo].id,
                                    'amount': valor})
+            if linea.vales:
+                # Los vales se pueden capturar también en el recibo: en cero, la lista no los toca.
+                recibo.input_line_ids.filtered(lambda i: i.input_type_id == tipo_vales).unlink()
+                nuevas.append({'payslip_id': recibo.id, 'input_type_id': tipo_vales.id, 'amount': linea.vales})
             if nuevas:
                 self.env['hr.payslip.input'].create(nuevas)
             pasados += 1
@@ -751,6 +769,10 @@ class QbNominaIncidencias(models.Model):
                               ', '.join(en_cero.employee_id.mapped('name'))))
         self.state = 'pasada'
         cuerpo = _("Pasada a %(n)s recibos de %(run)s.", n=pasados, run=self.payslip_run_id.display_name)
+        con_vales = self.linea_ids.filtered('vales')
+        if con_vales:
+            cuerpo += ' ' + _("Vales de despensa a %(n)s personas por %(t)s.", n=len(con_vales),
+                              t='{:,.2f}'.format(sum(con_vales.mapped('vales'))))
         if nuevos:
             cuerpo += ' ' + _("Se crearon %s recibos que faltaban en la corrida.", len(nuevos))
         self.message_post(body=cuerpo)
@@ -832,13 +854,17 @@ class QbNominaIncidencias(models.Model):
 class QbNominaIncidenciasLinea(models.Model):
     _name = 'qb.nomina.incidencias.linea'
     _description = 'Renglón de la lista de incidencias'
-    _order = 'registro, employee_id'
+    _order = 'registro_orden, employee_id'
 
     incidencias_id = fields.Many2one('qb.nomina.incidencias', string="Lista de incidencias", required=True,
                                      ondelete='cascade', index=True)
     employee_id = fields.Many2one('hr.employee', string="Persona", required=True, index=True)
     version_id = fields.Many2one('hr.version', string="Contrato")
     registro = fields.Char(string="Referencia", related='employee_id.registration_number', store=True)
+    registro_orden = fields.Char(string="Orden de la referencia", compute='_compute_registro_orden', store=True,
+                                 index=True,
+                                 help="S-000002 para S-2: ordena la Referencia por número (S-1, S-2… y no S-1, "
+                                      "S-111, S-12).")
     nomina = fields.Selection(related='incidencias_id.nomina', string="Nómina", store=True)
     periodicidad = fields.Selection([('semanal', "Semanal"), ('quincenal', "Quincenal")], string="Periodicidad",
                                     compute='_compute_sede', store=True)
@@ -906,9 +932,25 @@ class QbNominaIncidenciasLinea(models.Model):
         string="Festivos trabajados",
         help="Días de descanso obligatorio (calendario de festivos) que la persona trabajó: se pagan con "
              "salario doble además del día (art. 75 LFT). Pasan al recibo como la entrada FESTIVO (días).")
+    vales = fields.Float(
+        string="Vales de despensa", digits=(10, 2),
+        help="Importe de vales de despensa de este periodo (P014 en NOI). «Pasar a recibos» lo escribe en la "
+             "entrada VALES del recibo. En cero no se toca lo que ya tenga el recibo. Se captura aquí, con "
+             "«Importar movimientos» (plantilla de NOI) o con el mismo importe a todos.")
     sin_checadas = fields.Boolean(string="Sin checadas")
     proyectado = fields.Boolean(string="Con días proyectados")
     observaciones = fields.Text(string="Observaciones")
+
+    @api.depends('registro')
+    def _compute_registro_orden(self):
+        for linea in self:
+            linea.registro_orden = movimientos_noi.orden_referencia(linea.registro)
+
+    def _order_field_to_sql(self, alias, field_name, *args, **kwargs):
+        # Ordenar por «Referencia» (también con clic en la columna) usa el orden numérico.
+        if field_name == 'registro':
+            field_name = 'registro_orden'
+        return super()._order_field_to_sql(alias, field_name, *args, **kwargs)
 
     @api.depends('nomina')
     def _compute_sede(self):

@@ -1854,3 +1854,24 @@ del 16). Pago del 15 de diciembre de 2026: del 23 de noviembre al 7 de diciembre
   descontando el recibo por sus fechas; a la lista solo pasan FALTAS, HE, DOM y FESTIVO.
 * `migrations/19.0.1.53.0`: las listas existentes reciben su «Incidencias desde» y las
   quincenales no pasadas a recibos, el corte nuevo.
+
+### 51. Vales de despensa a varios trabajadores y Referencia por número (1.54.0)
+
+Lorena (10-dic-2026, semana 51): en NOI los vales se cargan en «Movimientos a la nómina»
+(«Per/Ded a varios trabajadores» o importando su plantilla); en Odoo solo se podían
+capturar recibo por recibo.
+
+* Columna **Vales de despensa** (`vales`) en el renglón de la lista de incidencias, editable
+  hasta que se pasa a recibos. «Pasar a recibos» la escribe en la entrada `VALES` del recibo
+  (la suma la regla `MEAL_VOUCHER_PERIOD`). En cero, la lista no toca los vales que ya tenga el
+  recibo (se siguen pudiendo capturar ahí). Volver a generar desde el checador no la borra.
+* Botón **Vales de despensa** en la lista (`qb.nomina.incidencias.importar`): importa la
+  plantilla de NOI tal cual (.xls, .xlsx o CSV; «Clave trabajador» sin prefijo, `P` 14, «Monto
+  o fórmula»; el prefijo S-/Q-/C- lo pone la nómina de la lista) o pone el mismo importe a
+  todos. Una clave que no está en la lista detiene la carga sin cambiar nada; otros conceptos
+  distintos de P014 se anotan en el chatter y no se cargan. Lectura en `models/movimientos_noi.py`
+  (Python puro, pruebas en `tests_puros/nomina/test_movimientos_noi.py`).
+* La lista se ordena por **Referencia numérica** (S-1, S-2… y no S-1, S-111, S-12): campo
+  guardado `registro_orden` (`S-000002`) y `_order_field_to_sql` que lo usa también al dar clic
+  en la columna «Referencia» de «Por persona». Dentro de la ficha de la lista el orden inicial es
+  el numérico; el clic en el encabezado de esa tabla lo ordena el navegador por texto.
