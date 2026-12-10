@@ -196,12 +196,12 @@ class SgiActivityRoleStudio(models.Model):
                 raise UserError(
                     "El botón «%s» de «%s» ya tiene otra regla de aprobación (%s): el documento pediría "
                     "dos aprobaciones. Usa «Adoptar regla» para que el SGI la mantenga, o quítala en "
-                    "Studio." % (role.approval_method, role.approval_model_id.name,
+                    "Studio." % (role.approval_method, role.approval_model_id.sudo().name,
                                  ", ".join(role.approval_conflict_rule_ids.mapped('display_name'))))
-            model = self.env.get(role.approval_model_id.model)
+            model = self.env.get(role.approval_model_id.sudo().model)
             if model is None or not callable(getattr(model, role.approval_method, None)):
                 raise UserError("«%s» no tiene el botón «%s»: revisa el documento y el botón que se aprueba "
-                                "(%s)." % (role.approval_model_id.name, role.approval_method,
+                                "(%s)." % (role.approval_model_id.sudo().name, role.approval_method,
                                            role.activity_id.display_name))
             vals = role._sgi_rule_vals()
             if rule and rule.entry_ids and (rule.model_id.id != vals['model_id'] or rule.method != vals['method']
