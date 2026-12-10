@@ -45,6 +45,11 @@ PARAM_COMIDA_MAX = 'quimibond_nomina.incidencias_comida_max'
 PARAM_PREMIO_UN_RETARDO = 'quimibond_nomina.premio_asistencia_un_retardo'   # % con un solo retardo
 PARAM_CORTE = 'quimibond_nomina.incidencias_corte'     # último día que cuenta la lista: 0 lunes … 6 domingo
 CORTE_DEFAULT = 2                                        # miércoles, como NOI (1.27.0)
+# Quincenal desfasada (1.53.0, RH 10-dic-2026): la quincena del 1 al 15 cuenta las incidencias del 23 del mes
+# anterior al 7, y la del 16 a fin de mes del 8 al 22. El parámetro es el día de corte de la primera quincena
+# (1 a 15); el de la segunda es 15 días después. 15 = sin desfase (del 1 al 15 y del 16 a fin de mes).
+PARAM_CORTE_QUINCENAL = 'quimibond_nomina.incidencias_corte_quincenal'
+CORTE_QUINCENAL_DEFAULT = 7
 # Lo que se calcula de nuevo de la semana anterior: de su corte al domingo.
 CAMPOS_PENDIENTES = ('faltas', 'falta_horas', 'retardos', 'retardo_min', 'extra_horas', 'he_propuestas',
                      'dias_con_extra', 'dom_horas', 'festivos_trabajados')
@@ -79,8 +84,8 @@ class QbNominaIncidencias(models.Model):
     nomina = fields.Selection(
         NOMINAS, string="Nómina", required=True, default='semanal', tracking=True,
         help="Semanal: lunes a domingo, con corte y pendientes de la semana anterior. Quincenal Toluca (Q-) y "
-             "Quincenal CDMX (C-): del 1 al 15 o del 16 al fin de mes, con las mismas reglas del checador "
-             "semana por semana.")
+             "Quincenal CDMX (C-): paga del 1 al 15 o del 16 al fin de mes y cuenta las incidencias desfasadas "
+             "(del 23 del mes anterior al 7, o del 8 al 22), con las mismas reglas del checador semana por semana.")
     fecha_inicio = fields.Date(string="Desde", required=True, tracking=True,
                                default=lambda self: self._lunes(fields.Date.context_today(self)),
                                help="Semanal: el lunes. Quincenal: el 1 o el 16 (se ajusta solo).")
@@ -101,6 +106,11 @@ class QbNominaIncidencias(models.Model):
              "día siguiente al domingo (faltas, tiempo extra, prima dominical) se paga en la lista de la "
              "semana siguiente como «Semana anterior». Si se pone el domingo, la lista cubre la semana "
              "completa. Se ajusta solo a los días ya terminados al generar.")
+    desde = fields.Date(
+        string="Incidencias desde", tracking=True,
+        help="Quincenal: primer día que cuentan las incidencias (faltas, retardos, tiempo extra, prima "
+             "dominical), el día después del corte de la quincena anterior. Como en NOI, la quincena del 1 al 15 "
+             "cuenta del 23 del mes anterior al 7 y la del 16 a fin de mes del 8 al 22. Semanal: el lunes.")
     corte_aplicado = fields.Date(
         string="Contado hasta", readonly=True,
         help="Último día que de verdad contó la lista al generarla: el corte, o ayer si se generó antes de "
@@ -136,10 +146,38 @@ class QbNominaIncidencias(models.Model):
         return (inicio.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
 
     @api.model
+    def _dia_corte_quincenal(self):
+        valor = self.env['ir.config_parameter'].sudo().get_param(PARAM_CORTE_QUINCENAL)
+        try:
+            dia = int(valor) if valor not in (None, False, '') else CORTE_QUINCENAL_DEFAULT
+        except (TypeError, ValueError):
+            dia = CORTE_QUINCENAL_DEFAULT
+        return min(max(dia, 1), 15)
+
+    @api.model
+    def _corte_quincena(self, inicio, nomina):
+        """Último día de incidencias de la quincena que empieza en ``inicio`` (el 1 o el 16)."""
+        dia = self._dia_corte_quincenal()
+        if inicio.day <= 15:
+            return inicio.replace(day=dia)
+        if dia >= 15:
+            return self._fin_periodo(inicio, nomina)
+        return inicio.replace(day=dia + 15)
+
+    @api.model
+    def _desde_default(self, inicio, nomina='semanal'):
+        """Primer día de incidencias: semanal, el lunes; quincenal, el día después del corte de la quincena
+        anterior (23 del mes anterior o el 8)."""
+        if not inicio or nomina == 'semanal':
+            return inicio
+        anterior = (inicio - timedelta(days=1)).replace(day=16) if inicio.day <= 15 else inicio.replace(day=1)
+        return self._corte_quincena(anterior, nomina) + timedelta(days=1)
+
+    @api.model
     def _corte_default(self, lunes, nomina='semanal'):
         if nomina != 'semanal':
-            # La quincenal cuenta el periodo completo (sin corte ni pendientes).
-            return self._fin_periodo(lunes, nomina)
+            # La quincenal cuenta del corte anterior a su corte (desfasada, 1.53.0), sin pendientes.
+            return lunes and self._corte_quincena(lunes, nomina)
         valor = self.env['ir.config_parameter'].sudo().get_param(PARAM_CORTE)
         try:
             dia = int(valor) if valor not in (None, False, '') else CORTE_DEFAULT
@@ -179,6 +217,7 @@ class QbNominaIncidencias(models.Model):
             if inicio != self.fecha_inicio:
                 self.fecha_inicio = inicio
             self.corte = self._corte_default(self.fecha_inicio, nomina)
+            self.desde = self._desde_default(self.fecha_inicio, nomina)
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -190,13 +229,28 @@ class QbNominaIncidencias(models.Model):
             vals['fecha_inicio'] = self._inicio_periodo(inicio, nomina)
             if 'corte' not in vals or (nomina != 'semanal' and not vals.get('corte')):
                 vals['corte'] = self._corte_default(vals['fecha_inicio'], nomina)
+            if nomina == 'semanal' or not vals.get('desde'):
+                vals['desde'] = self._desde_default(vals['fecha_inicio'], nomina)
         return super().create(vals_list)
 
-    @api.constrains('corte', 'fecha_inicio', 'nomina')
+    @api.constrains('corte', 'desde', 'fecha_inicio', 'nomina')
     def _check_corte(self):
         for rec in self:
-            if rec.corte and rec.fecha_inicio and not rec.fecha_inicio <= rec.corte <= rec.fecha_fin:
-                raise UserError(_("El corte tiene que caer entre el primero y el último día del periodo."))
+            if not (rec.corte and rec.fecha_inicio):
+                continue
+            if (rec.nomina or 'semanal') == 'semanal':
+                if not rec.fecha_inicio <= rec.corte <= rec.fecha_fin:
+                    raise UserError(_("El corte tiene que caer entre el primero y el último día del periodo."))
+                continue
+            desde = rec._desde()
+            if not (desde <= rec.corte <= rec.fecha_fin and rec.fecha_inicio - timedelta(days=31) <= desde):
+                raise UserError(_("Quincenal: «Incidencias desde» tiene que ir antes del corte, y el corte a más "
+                                  "tardar el último día de la quincena."))
+
+    def _desde(self):
+        """Primer día de incidencias de la lista (lo capturado o, si falta, el de omisión)."""
+        self.ensure_one()
+        return self.desde or self._desde_default(self.fecha_inicio, self.nomina or 'semanal')
 
     # ------------------------------------------------------------------
     # Generar
@@ -429,14 +483,16 @@ class QbNominaIncidencias(models.Model):
 
     def _calcular_periodo(self, contratos, hoy):
         """Quincenal (1.45.0): las reglas de la semanal, semana por semana (lunes a domingo) de las que tocan
-        el periodo, contando solo los días del periodo (el contrato se recorta a sus fechas), y sumadas. El
+        el periodo de incidencias (desde 1.53.0 desfasado: de «Incidencias desde» al corte), contando solo esos
+        días (el contrato se recorta a sus fechas), y sumadas. El
         tope de 9 HE dobles y el de prima dominical siguen siendo por semana. Mismo formato que
         ``_calcular``, con ``dias_periodo`` (los días con algo que anotar) en lugar de las columnas Lu–Do."""
         self.ensure_one()
         resultado = {}
-        lunes = self._lunes(self.fecha_inicio)
-        while lunes <= self.fecha_fin:
-            semana = self._calcular(lunes, contratos, [hoy], desde=self.fecha_inicio, hasta=self.fecha_fin)
+        desde, hasta = self._desde(), self.corte or self._corte_default(self.fecha_inicio, self.nomina)
+        lunes = self._lunes(desde)
+        while lunes <= hasta:
+            semana = self._calcular(lunes, contratos, [hoy], desde=desde, hasta=hasta)
             for emp_id, (version, turno, nota_turno, (r,)) in semana.items():
                 if emp_id not in resultado:
                     total = {c: 0 for c in CAMPOS_SUMA}
@@ -452,13 +508,14 @@ class QbNominaIncidencias(models.Model):
                     total['turnos'].append(turno)
                 for i, codigo in enumerate(r['dias']):
                     dia = lunes + timedelta(days=i)
-                    if not (self.fecha_inicio <= dia <= self.fecha_fin) or not codigo or codigo == '—':
+                    if not (desde <= dia <= hasta) or not codigo or codigo == '—':
                         continue
                     # Las horas trabajadas no se anotan; sí la falta («0») y las letras (I, V, P, SG, F, ?).
+                    # Con el mes, porque el periodo desfasado cruza meses (23/11 … 07/12).
                     if codigo == '0':
-                        total['dias_periodo'].append(_("%s falta", dia.strftime('%d')))
+                        total['dias_periodo'].append(_("%s falta", dia.strftime('%d/%m')))
                     elif not codigo.replace('.', '', 1).isdigit():
-                        total['dias_periodo'].append('%s %s' % (dia.strftime('%d'), codigo))
+                        total['dias_periodo'].append('%s %s' % (dia.strftime('%d/%m'), codigo))
                 prefijo = _("Sem. %s: ", lunes.strftime('%d/%m'))
                 total['notas'] += [prefijo + n for n in ([nota_turno] if nota_turno else []) + r['notas']
                                    if not n.startswith('Sin checadas')]
@@ -512,9 +569,10 @@ class QbNominaIncidencias(models.Model):
     def _generar(self):
         self.ensure_one()
         hoy = fields.Date.context_today(self)
-        corte = self.corte or self._corte_default(self.fecha_inicio)
+        corte = self.corte or self._corte_default(self.fecha_inicio, self.nomina or 'semanal')
+        desde = self._desde()
         # Solo cuentan los días ya terminados: un día en curso se proyecta y lo toma la lista siguiente.
-        corte_aplicado = max(min(corte, hoy - timedelta(days=1)), self.fecha_inicio - timedelta(days=1))
+        corte_aplicado = max(min(corte, hoy - timedelta(days=1)), desde - timedelta(days=1))
         contratos = self._contratos()
         if self.nomina and self.nomina != 'semanal':
             calculos = self._calcular_periodo(contratos, corte_aplicado)
@@ -589,7 +647,10 @@ class QbNominaIncidencias(models.Model):
                    nom=dict(NOMINAS).get(self.nomina or 'semanal'),
                    n=len(contratos), f=sum(self.linea_ids.mapped('faltas')),
                    s=len(self.linea_ids.filtered('sin_checadas')),
-                   i=self.fecha_inicio.strftime('%d/%m'), c=corte_aplicado.strftime('%d/%m'))
+                   i=desde.strftime('%d/%m'), c=corte_aplicado.strftime('%d/%m'))
+        if self.nomina != 'semanal' and corte_aplicado < corte:
+            cuerpo += ' ' + _("Todavía no termina el %(c)s: los días que faltan salen proyectados, sin faltas. "
+                              "Vuelva a generarla después del corte.", c=corte.strftime('%d/%m'))
         if pendientes:
             cuerpo += ' ' + _("Más lo de la semana anterior del %(d)s al domingo (%(n)s personas).",
                               d=desde_ant.strftime('%d/%m'), n=len(pendientes) - len(sin_renglon))
