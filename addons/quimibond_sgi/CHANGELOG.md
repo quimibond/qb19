@@ -14,6 +14,17 @@ Secciones posibles dentro de una entrada: Agregado, Cambiado, Corregido,
 Retirado, Seguridad, Migración, Datos de producción.
 
 
+## 19.0.57.208.1 — 2026-12-10
+
+### Corregido
+- Elemento 11 del PPAP: con mediciones de producción pero menos de 25 en la ventana decía «no hay Cpk que
+  jalar». Ahora dice cuántas hay por característica y que no alcanzan. Lo vio el piloto de TQ-1 en main: el
+  estudio de Calidad es de jun–ago 2026 y al 10-dic solo 23 de los 35 rollos caen en los últimos 6 meses.
+
+### Agregado
+- Parámetro del sistema `quimibond_sgi.ppap_meses_produccion` (6 si no está): meses de producción que lee
+  una revalidación.
+
 ## 19.0.57.208.0 — 2026-12-10
 
 Jose mandó las carpetas de Drive de donde Eduardo Santiago saca los estudios de habilidad. El estudio
