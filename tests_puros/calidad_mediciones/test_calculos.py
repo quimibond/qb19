@@ -94,3 +94,20 @@ def test_rendimiento_como_el_libro():
     # Libro de Rama de WJ042Q22JNN160, rollo 20023-J 1: peso 42.5 (promedio de 4), ancho 1.72 → 13.68 m/kg.
     assert calc.rendimiento(42.5, 1.72) == pytest.approx(13.68, abs=0.005)
     assert calc.rendimiento(0, 1.7) is None
+
+
+def test_limites_un_lado():
+    # «MIN 40» se guarda 40 / 0; «MÁX -3» se guarda −3 / 3 (qb_calidad_drive 1.0.3).
+    assert calc.limites(40.0, 0.0) == (40.0, None)
+    assert calc.limites(-3.0, 3.0) == (-3.0, 3.0)
+    assert calc.limites(0.0, 0.0) == (None, None)
+    assert calc.limites(1.58, 1.65) == (1.58, 1.65)
+    assert calc.texto_limites(40.0, None) == '≥ 40'
+    assert calc.texto_limites(None, None) == ''
+
+
+def test_resumen_con_minimo():
+    res = calc.resumen([41, 45, 39], 40.0, None)
+    assert res['fuera'] == 1 and res['dictamen'] == 'no_conforme'
+    assert calc.resumen([41, 45], 40.0, None)['dictamen'] == 'conforme'
+    assert calc.resumen([41], None, None)['dictamen'] == 'sin_tolerancia'

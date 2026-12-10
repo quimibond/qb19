@@ -165,8 +165,7 @@ class QbCalidadCapacidad(models.Model):
     @api.model
     def _qb_vals(self, producto, punto, etapa, lista, clientes, ficha):
         medidas = [c.measure for c in lista]
-        lie = punto.tolerance_min if (punto.tolerance_min or punto.tolerance_max) else None
-        lse = punto.tolerance_max if (punto.tolerance_min or punto.tolerance_max) else None
+        lie, lse = calculos.limites(punto.tolerance_min, punto.tolerance_max)
         cap = calcular_capacidad(medidas, lie, lse)
         caracteristica = (punto.sgi_characteristic or punto.title or punto.name or '').replace(' · RAMA', '')
         vals = {
@@ -198,7 +197,7 @@ class QbCalidadCapacidad(models.Model):
                 datos = {'nominal': ficha[nom], 'mas': ficha[mas] if mas in ficha._fields else 0.0,
                          'menos': ficha[menos] if menos in ficha._fields else 0.0,
                          'unidad': (ficha[unidad] if unidad in ficha._fields else '') or defecto}
-        nominal = (lie + lse) / 2.0 if lie is not None else None
+        nominal = (lie + lse) / 2.0 if lie is not None and lse is not None else None
         # El nominal del libro es el de la especificación («1.6 +0.05/-0.02»), no el punto medio.
         if vals.get('especificacion'):
             nominal = leer_especificacion(vals['especificacion'])[0]
@@ -206,7 +205,8 @@ class QbCalidadCapacidad(models.Model):
         out = {'ficha': ficha.display_name if ficha else False, 'ficha_estado': res['estado'],
                'ficha_nominal': res['nominal'] or 0.0, 'ficha_lie': res['lie'] or 0.0, 'ficha_lse': res['lse'] or 0.0}
         rango = (res['lie'], res['lse']) if res['lie'] is not None else None
-        if rango is None and res['nominal'] is not None and lie is not None and nominal is not None:
+        if rango is None and res['nominal'] is not None and lie is not None and lse is not None \
+                and nominal is not None:
             rango = (res['nominal'] - (nominal - lie), res['nominal'] + (lse - nominal))
         if rango and vals['n']:
             out['media_en_ficha'] = 'dentro' if rango[0] <= vals['media'] <= rango[1] else 'fuera'
