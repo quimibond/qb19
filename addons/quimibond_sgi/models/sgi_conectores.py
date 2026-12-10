@@ -91,7 +91,7 @@ SGI_CONECTORES = (
      "[('state', 'in', ('autorizado', 'cerrado'))]", 'sst_approved_date', 'sst_approved_by_id', False),
     ('S5.14', 'S5-LOTO', 'sgi.loto',
      "[('state', 'in', ('bloqueado', 'retirado'))]", 'date_applied', 'verified_by_id', False),
-    # 57.210.0 — Firma electrónica (Sign): la gente firma ahí lo que el SGI
+    # 57.211.0 — Firma electrónica (Sign): la gente firma ahí lo que el SGI
     # buscaba en otros módulos que no se usan (revisión por persona, 9-dic).
     # Se reconoce por el nombre del documento; cuenta el firmado.
     ('E2.15', 'E2-STOP', 'sign.request',
@@ -260,7 +260,7 @@ class SgiDeliverableConector(models.Model):
     @api.model
     def _sgi_conector_reemplazable(self, activity, replace=False):
         """Manual, o «Registro en Odoo» cuyo modelo no tiene ni un registro.
-        57.210.0: con ``replace`` (``SGI_CONECTORES_REEMPLAZAN``), «Por su
+        57.211.0: con ``replace`` (``SGI_CONECTORES_REEMPLAZAN``), «Por su
         entregable» devuelve ``'comparar'``: se cambia solo si
         el registro nuevo tiene más evidencia en ``EVIDENCIA_DIAS`` días que el
         que la mide hoy (C5.07 leía controles de calidad sin un solo registro;

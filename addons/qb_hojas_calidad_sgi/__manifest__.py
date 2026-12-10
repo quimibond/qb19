@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Quimibond - Libros de calidad al SGI (mediciones para PPAP)',
-    'version': '19.0.1.1.0',
+    'version': '19.0.1.2.0',
     'license': 'OPL-1',
     'category': 'Manufacturing/Quality',
     'summary': 'Lee los libros de Revisión de tela acabada y pasa cada medición por rollo a Calidad '
@@ -14,7 +14,7 @@ punto de control de esa característica. El PPAP (elementos 9, 10 y 11) ya lee e
     """,
     'author': 'Quimibond',
     'website': 'https://www.quimibond.com',
-    'depends': ['quimibond_hojas_calidad', 'quimibond_sgi', 'quality_control'],
+    'depends': ['quimibond_hojas_calidad', 'qb_calidad_drive', 'quimibond_sgi', 'quality_control'],
     'data': [
         'views/hoja_calidad_views.xml',
         'data/ir_cron.xml',

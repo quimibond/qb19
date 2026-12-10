@@ -630,6 +630,7 @@ class SgiPpapAuto(models.Model):
             'material': self._sgi_result_lines(project, False),
             'pilot': pilot,
             'production': self._sgi_production_stats() if not pilot else [],
+            'samples': self.sample_ids if 'sample_ids' in self._fields else [],
             'msa': msa,
             'result_labels': result_labels,
             'sub_labels': sub_labels,

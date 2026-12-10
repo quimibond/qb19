@@ -88,6 +88,40 @@
                                 </list>
                             </field>
                         </page>
+                        <!-- 57.210.0: la tabla de 10 rollos de los elementos 9 y 10, de las mediciones. -->
+                        <page string="Tabla de 10 rollos" name="samples">
+                            <group>
+                                <group>
+                                    <field name="sample_period"/>
+                                    <field name="sample_lots"/>
+                                </group>
+                                <group>
+                                    <field name="sample_blank" invisible="not sample_blank"/>
+                                </group>
+                            </group>
+                            <field name="sample_ids" readonly="1">
+                                <list default_order="kind, sequence">
+                                    <field name="kind"/>
+                                    <field name="name"/>
+                                    <field name="spec"/>
+                                    <field name="unit" optional="hide"/>
+                                    <field name="v1"/>
+                                    <field name="v2"/>
+                                    <field name="v3"/>
+                                    <field name="v4"/>
+                                    <field name="v5"/>
+                                    <field name="v6"/>
+                                    <field name="v7"/>
+                                    <field name="v8"/>
+                                    <field name="v9"/>
+                                    <field name="v10"/>
+                                    <field name="n" optional="hide"/>
+                                    <field name="result" widget="badge" decoration-success="result == 'ok'"
+                                           decoration-danger="result == 'no_ok'"/>
+                                    <field name="point_id" optional="hide"/>
+                                </list>
+                            </field>
+                        </page>
                         <page string="PSW" name="psw">
                             <group>
                                 <group string="Parte">

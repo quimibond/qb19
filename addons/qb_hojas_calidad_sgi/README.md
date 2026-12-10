@@ -18,7 +18,7 @@ Cada hora (acción planificada «Libros de calidad: pasar mediciones a Calidad»
   las repeticiones (como la hoja PROMEDIOS del libro), las repeticiones en la nota, la fecha del libro, el lote del
   rollo (por el nombre del rollo final o por orden y número de rollo) y la orden;
 * se dictamina contra la tolerancia: «38 +5/-3» → aprobado entre 35 y 43. Una especificación sin tolerancia arriba y
-  abajo («MÁX -3») **no se dictamina** (queda «Por realizar»): no se adivina el sentido del límite;
+  abajo se lee por valor absoluto desde qb_calidad_drive 1.0.3 (decisión de Dirección): «MÁX -3» aprueba entre −3 y 3 y «MIN 40» con 40 o más. Una especificación sin número («170 +/-») no se dictamina;
 * si una celda cambia o se borra en el libro, la inspección se corrige o se borra en la siguiente lectura.
 
 **Rama** (desde 1.1.0): el libro de Rama trae su propia `CAPTURA LAB` (rollos a la salida de la Rama, con su propia
@@ -31,6 +31,12 @@ El PPAP (elementos 9, 10 y 11 en una revalidación) ya lee esas inspecciones: re
 fuera de tolerancia y Cpk con 25 mediciones o más. Calidad las ve también en Calidad → Inspecciones (lista, pivote,
 gráfica).
 
+**Desde 1.2.0** el código que pasa la hoja a inspecciones (`volcado.py`) y el lector (`libro.py`) viven en
+`qb_calidad_drive`, que lee los mismos libros cuando Calidad los tiene en Google Drive. Este puente además le avisa a
+Drive cuándo un artículo ya se captura en Odoo: en cuanto un libro de Odoo del mismo tipo y artículo pasa mediciones,
+el libro de Drive deja de leerse (conserva lo que ya pasó). La celda del libro pasó de `qb_hoja_ref` a `qb_libro_ref`
+(la migración la copia).
+
 ## Dónde se ve
 
 Calidad → Laboratorio tela acabada → **Libros y mediciones**: cada libro con la última lectura, cuántas mediciones
@@ -38,7 +44,7 @@ pasó, qué no pudo leer y el botón «Pasar mediciones ahora».
 
 ## Cómo lee la hoja de cálculo
 
-Odoo Spreadsheet guarda un JSON base más las revisiones de cada usuario. `models/libro.py` (Python puro, con pruebas en
+Odoo Spreadsheet guarda un JSON base más las revisiones de cada usuario. `qb_calidad_drive/models/libro.py` (Python puro, con pruebas en
 `tests_puros/hojas_calidad`) aplica las revisiones vigentes (captura, borrado, deshacer y rehacer, insertar y quitar
 renglones o columnas, mover rangos) y lee el contenido tecleado; las fórmulas no cuentan como medición. Un comando que no
 interpreta queda anotado en la lectura del libro.

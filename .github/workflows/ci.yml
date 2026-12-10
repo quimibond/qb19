@@ -23,7 +23,7 @@ jobs:
           python-version: '3.11'
 
       - name: Install dependencies
-        run: pip install httpx flake8 lxml pytest openpyxl
+        run: pip install httpx flake8 lxml pytest openpyxl cryptography
 
       - name: Lint
         # La configuración vive en `.flake8` (raíz del repo) para que

@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Libros -->
+    <record id="qb_calidad_drive_libro_list" model="ir.ui.view">
+        <field name="name">qb.calidad.drive.libro.list</field>
+        <field name="model">qb.calidad.drive.libro</field>
+        <field name="arch" type="xml">
+            <list create="0" delete="0" decoration-muted="estado in ('omitido', 'en_odoo')"
+                  decoration-danger="estado == 'error'">
+                <field name="name"/>
+                <field name="ruta" optional="hide"/>
+                <field name="tipo"/>
+                <field name="articulo"/>
+                <field name="product_id" optional="show"/>
+                <field name="estado"/>
+                <field name="motivo" optional="show"/>
+                <field name="modificado_drive" optional="show"/>
+                <field name="leido_el" optional="hide"/>
+                <field name="check_count" string="Mediciones"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="qb_calidad_drive_libro_form" model="ir.ui.view">
+        <field name="name">qb.calidad.drive.libro.form</field>
+        <field name="model">qb.calidad.drive.libro</field>
+        <field name="arch" type="xml">
+            <form create="0" delete="0">
+                <header>
+                    <button name="action_leer" type="object" string="Leer ahora" class="btn-primary"
+                            groups="quality.group_quality_manager"/>
+                    <button name="action_abrir_drive" type="object" string="Abrir en Drive"/>
+                    <field name="estado" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_ver_mediciones" type="object" class="oe_stat_button"
+                                icon="fa-line-chart">
+                            <field name="check_count" widget="statinfo" string="Mediciones"/>
+                        </button>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="name"/>
+                            <field name="carpeta_id"/>
+                            <field name="ruta"/>
+                            <field name="tipo"/>
+                            <field name="active" invisible="1"/>
+                        </group>
+                        <group>
+                            <field name="articulo"/>
+                            <field name="product_id"/>
+                            <field name="modificado_drive"/>
+                            <field name="leido_el"/>
+                            <field name="motivo" invisible="not motivo"/>
+                        </group>
+                    </group>
+                    <field name="lectura" nolabel="1"/>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="qb_calidad_drive_libro_search" model="ir.ui.view">
+        <field name="name">qb.calidad.drive.libro.search</field>
+        <field name="model">qb.calidad.drive.libro</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="articulo"/>
+                <field name="product_id"/>
+                <filter name="rama" string="Rama" domain="[('tipo', '=', 'rama')]"/>
+                <filter name="inspeccion" string="Revisión de tela acabada" domain="[('tipo', '=', 'inspeccion')]"/>
+                <separator/>
+                <filter name="leidos" string="Leídos" domain="[('estado', '=', 'leido')]"/>
+                <filter name="error" string="Con error" domain="[('estado', '=', 'error')]"/>
+                <filter name="omitidos" string="No se leen" domain="[('estado', 'in', ('omitido', 'en_odoo'))]"/>
+                <separator/>
+                <filter name="archivados" string="Ya no están en Drive" domain="[('active', '=', False)]"/>
+                <group>
+                    <filter name="por_tipo" string="Libro de" context="{'group_by': 'tipo'}"/>
+                    <filter name="por_estado" string="Estado" context="{'group_by': 'estado'}"/>
+                    <filter name="por_carpeta" string="Carpeta" context="{'group_by': 'carpeta_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="qb_calidad_drive_libro_action" model="ir.actions.act_window">
+        <field name="name">Libros de Calidad en Drive</field>
+        <field name="res_model">qb.calidad.drive.libro</field>
+        <field name="view_mode">list,form</field>
+        <field name="search_view_id" ref="qb_calidad_drive_libro_search"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Aún no se leen libros de Drive</p>
+            <p>Cada hora Odoo lee las carpetas de Calidad en Google Drive (Configuración → Carpetas de Drive de
+                Calidad) y cada rollo de la hoja CAPTURA LAB queda como inspección con medida, de donde el PPAP toma
+                resultados y Cpk. Se lee solo el libro principal de cada artículo: plantillas, copias y versiones no.</p>
+        </field>
+    </record>
+
+    <!-- Carpetas -->
+    <record id="qb_calidad_drive_carpeta_list" model="ir.ui.view">
+        <field name="name">qb.calidad.drive.carpeta.list</field>
+        <field name="model">qb.calidad.drive.carpeta</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="name"/>
+                <field name="tipo"/>
+                <field name="folder_id"/>
+                <field name="libro_count" string="Libros"/>
+                <field name="leido_el"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="qb_calidad_drive_carpeta_form" model="ir.ui.view">
+        <field name="name">qb.calidad.drive.carpeta.form</field>
+        <field name="model">qb.calidad.drive.carpeta</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_leer" type="object" string="Leer ahora" class="btn-primary"/>
+                    <button name="action_probar" type="object" string="Probar acceso"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_ver_libros" type="object" class="oe_stat_button" icon="fa-book">
+                            <field name="libro_count" widget="statinfo" string="Libros"/>
+                        </button>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="name"/>
+                            <field name="folder_id"/>
+                            <field name="tipo"/>
+                            <field name="active" invisible="1"/>
+                        </group>
+                        <group>
+                            <field name="leido_el"/>
+                        </group>
+                    </group>
+                    <field name="lectura" nolabel="1"/>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="qb_calidad_drive_carpeta_action" model="ir.actions.act_window">
+        <field name="name">Carpetas de Drive de Calidad</field>
+        <field name="res_model">qb.calidad.drive.carpeta</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Registre una carpeta de Drive</p>
+            <p>El id de la carpeta es lo que sigue a /folders/ en su enlace. La carpeta se comparte, como lector, con
+                el correo de la cuenta de servicio de Google cuya llave está en el parámetro del sistema
+                qb_calidad_drive.cuenta_servicio.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_drive_libros" name="Libros de Calidad en Drive" parent="quality_control.menu_quality_control"
+              action="qb_calidad_drive_libro_action" sequence="40"/>
+    <menuitem id="menu_drive_carpetas" name="Carpetas de Drive de Calidad"
+              parent="quality_control.menu_quality_configuration" action="qb_calidad_drive_carpeta_action"
+              sequence="40" groups="quality.group_quality_manager"/>
+</odoo>

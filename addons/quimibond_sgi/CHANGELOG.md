@@ -14,7 +14,7 @@ Secciones posibles dentro de una entrada: Agregado, Cambiado, Corregido,
 Retirado, Seguridad, Migración, Datos de producción.
 
 
-## 19.0.57.210.0 — 2026-12-10
+## 19.0.57.211.0 — 2026-12-10
 
 Revisión del SGI por persona (Jose, 9-dic): la firma electrónica es donde la gente deja la evidencia que el SGI buscaba en módulos que no se usan.
 
@@ -29,7 +29,25 @@ Revisión del SGI por persona (Jose, 9-dic): la firma electrónica es donde la g
 
 ### Migración
 
-- `migrations/19.0.57.210.0/post-migrate.py` corre `_sgi_conectar()` otra vez y luego `_sgi_auto_close()`. Idempotente.
+- `migrations/19.0.57.211.0/post-migrate.py` corre `_sgi_conectar()` otra vez y luego `_sgi_auto_close()`. Idempotente.
+
+## 19.0.57.210.0 — 2026-12-10
+
+Jose (10-dic): seguir automatizando el PPAP mientras se leen los libros de Calidad.
+
+### Agregado
+
+- **Tabla de 10 rollos** de los elementos 9 y 10 (`sgi.ppap.sample`, pestaña «Tabla de 10 rollos» del PPAP y en
+  el paquete), como la que arma Calidad a mano (PPAP TQ-1 WJ042Q22JNN160, nov-2026): los 10 rollos medidos más
+  recientes del producto, una fila por característica con su especificación, los 10 valores y OK / NO OK, con
+  periodo y lotes. Se rehace en cada «Actualizar desde Odoo». Sin resultados del desarrollo, el elemento 9 o 10
+  queda Listo si toda su tabla es OK; la estadística de producción sigue en la nota. Lo que el laboratorio
+  reporta como texto (flamabilidad «SE/NBR») no es una medida en Odoo y no entra. Ganchos para otros módulos:
+  `_sgi_sample_checks`, `_sgi_sample_roll`, `_sgi_sample_lot`, `_sgi_sample_spec`.
+- **Anexos solos** en los elementos 12 y 17: los documentos de Documentos cuyo nombre coincide con los
+  parámetros `quimibond_sgi.ppap_anexos_12` («Alcance del laboratorio») y `quimibond_sgi.ppap_anexos_17`
+  (certificados ISO 9001, 14001 y 45001; MSDS y F-P-C14-02 solo con la clave del producto en el nombre, patrón
+  que termina en « *»). Nunca se quita un anexo.
 
 ## 19.0.57.209.0 — 2026-12-10
 

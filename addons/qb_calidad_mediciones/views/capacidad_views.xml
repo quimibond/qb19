@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="qb_calidad_capacidad_list" model="ir.ui.view">
+        <field name="name">qb.calidad.capacidad.list</field>
+        <field name="model">qb.calidad.capacidad</field>
+        <field name="arch" type="xml">
+            <list create="0" delete="0" edit="0"
+                  decoration-danger="tiene_cpk and cpk &lt; 1"
+                  decoration-warning="tiene_cpk and cpk &gt;= 1 and cpk &lt; 1.33"
+                  decoration-muted="pocas">
+                <header>
+                    <button name="action_qb_recalcular" type="object" string="Recalcular" display="always"/>
+                </header>
+                <field name="product_id"/>
+                <field name="etapa"/>
+                <field name="caracteristica"/>
+                <field name="especificacion"/>
+                <field name="unidad" optional="hide"/>
+                <field name="n"/>
+                <field name="pocas" optional="hide"/>
+                <field name="media"/>
+                <field name="minimo" optional="hide"/>
+                <field name="maximo" optional="hide"/>
+                <field name="ppk" optional="show"/>
+                <field name="cpk"/>
+                <field name="tiene_cpk" column_invisible="1"/>
+                <field name="pct_fuera"/>
+                <field name="cliente_id" optional="show"/>
+                <field name="ficha_estado" optional="show"/>
+                <field name="ficha_nominal" optional="hide"/>
+                <field name="media_en_ficha" optional="show"/>
+                <field name="rendimiento_medido" optional="hide"/>
+                <field name="hasta" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="qb_calidad_capacidad_form" model="ir.ui.view">
+        <field name="name">qb.calidad.capacidad.form</field>
+        <field name="model">qb.calidad.capacidad</field>
+        <field name="arch" type="xml">
+            <form create="0" delete="0" edit="0">
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_qb_ver_mediciones" type="object" class="oe_stat_button"
+                                icon="fa-line-chart">
+                            <field name="n" widget="statinfo" string="Rollos"/>
+                        </button>
+                    </div>
+                    <group>
+                        <group string="Característica">
+                            <field name="product_id"/>
+                            <field name="caracteristica"/>
+                            <field name="etapa"/>
+                            <field name="point_id"/>
+                            <field name="especificacion"/>
+                            <field name="unidad"/>
+                            <field name="lie"/>
+                            <field name="lse"/>
+                            <field name="desde"/>
+                            <field name="hasta"/>
+                        </group>
+                        <group string="Capacidad">
+                            <field name="media"/>
+                            <field name="minimo"/>
+                            <field name="maximo"/>
+                            <field name="sd"/>
+                            <field name="sd_dentro"/>
+                            <field name="pp"/>
+                            <field name="ppk"/>
+                            <field name="cp"/>
+                            <field name="cpk"/>
+                            <field name="tiene_cpk" invisible="1"/>
+                            <field name="fuera"/>
+                            <field name="pct_fuera"/>
+                            <field name="pocas"/>
+                        </group>
+                        <group string="Contra la ficha técnica">
+                            <field name="ficha"/>
+                            <field name="ficha_estado"/>
+                            <field name="ficha_nominal"/>
+                            <field name="ficha_lie"/>
+                            <field name="ficha_lse"/>
+                            <field name="media_en_ficha"/>
+                            <field name="rendimiento_medido" invisible="not rendimiento_medido"/>
+                        </group>
+                        <group string="Clientes">
+                            <field name="cliente_id"/>
+                            <field name="cliente_ids" widget="many2many_tags"/>
+                            <field name="calculado_el"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="qb_calidad_capacidad_pivot" model="ir.ui.view">
+        <field name="name">qb.calidad.capacidad.pivot</field>
+        <field name="model">qb.calidad.capacidad</field>
+        <field name="arch" type="xml">
+            <pivot string="Capacidad por característica">
+                <field name="product_id" type="row"/>
+                <field name="caracteristica" type="col"/>
+                <field name="cpk" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="qb_calidad_capacidad_graph" model="ir.ui.view">
+        <field name="name">qb.calidad.capacidad.graph</field>
+        <field name="model">qb.calidad.capacidad</field>
+        <field name="arch" type="xml">
+            <graph string="Capacidad por característica" type="bar">
+                <field name="caracteristica"/>
+                <field name="cpk" type="measure"/>
+            </graph>
+        </field>
+    </record>
+
+    <record id="qb_calidad_capacidad_search" model="ir.ui.view">
+        <field name="name">qb.calidad.capacidad.search</field>
+        <field name="model">qb.calidad.capacidad</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="product_id"/>
+                <field name="caracteristica"/>
+                <field name="cliente_ids" string="Cliente"/>
+                <filter name="cpk_menor_1" string="Cpk menor a 1" domain="[('tiene_cpk', '=', True), ('cpk', '&lt;', 1)]"/>
+                <filter name="cpk_menor_133" string="Cpk menor a 1.33"
+                        domain="[('tiene_cpk', '=', True), ('cpk', '&lt;', 1.33)]"/>
+                <filter name="con_fuera" string="Con rollos fuera" domain="[('fuera', '&gt;', 0)]"/>
+                <filter name="suficientes" string="25 rollos o más" domain="[('pocas', '=', False)]"/>
+                <separator/>
+                <filter name="inspeccion" string="Inspección" domain="[('etapa', '=', 'inspeccion')]"/>
+                <filter name="rama" string="Rama" domain="[('etapa', '=', 'rama')]"/>
+                <separator/>
+                <filter name="ficha_distinta" string="Libro distinto de la ficha"
+                        domain="[('ficha_estado', '=', 'distinta')]"/>
+                <filter name="ficha_falta" string="La ficha no lo trae" domain="[('ficha_estado', '=', 'sin_ficha')]"/>
+                <filter name="media_fuera_ficha" string="Media fuera de la ficha"
+                        domain="[('media_en_ficha', '=', 'fuera')]"/>
+                <group>
+                    <filter name="por_cliente" string="Cliente principal" context="{'group_by': 'cliente_id'}"/>
+                    <filter name="por_producto" string="Artículo" context="{'group_by': 'product_id'}"/>
+                    <filter name="por_caracteristica" string="Característica"
+                            context="{'group_by': 'caracteristica'}"/>
+                    <filter name="por_etapa" string="Etapa" context="{'group_by': 'etapa'}"/>
+                    <filter name="por_ficha" string="Libro contra ficha" context="{'group_by': 'ficha_estado'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="qb_calidad_capacidad_action" model="ir.actions.act_window">
+        <field name="name">Capacidad por característica (Cpk)</field>
+        <field name="res_model">qb.calidad.capacidad</field>
+        <field name="view_mode">list,pivot,graph,form</field>
+        <field name="search_view_id" ref="qb_calidad_capacidad_search"/>
+        <field name="context">{'search_default_inspeccion': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Aún no hay mediciones de los libros de Calidad</p>
+            <p>Cada noche se calcula, por artículo, característica y etapa, el Cpk de las mediciones de los libros de
+                Rama e Inspección de los últimos meses, y la especificación del libro contra la ficha técnica de
+                acabado. «Recalcular» lo hace en el momento.</p>
+        </field>
+    </record>
+</odoo>

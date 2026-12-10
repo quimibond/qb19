@@ -4,7 +4,7 @@ import importlib.util
 import os
 from datetime import date
 
-_PATH = os.path.join(os.path.dirname(__file__), '..', '..', 'addons', 'qb_hojas_calidad_sgi', 'models', 'libro.py')
+_PATH = os.path.join(os.path.dirname(__file__), '..', '..', 'addons', 'qb_calidad_drive', 'models', 'libro.py')
 _spec = importlib.util.spec_from_file_location('qb_libro_calidad', _PATH)
 lector = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(lector)
@@ -31,7 +31,11 @@ def test_especificacion():
     assert lector.especificacion('38 +5/-3') == (38.0, 35.0, 43.0)
     assert lector.especificacion('0.6 +0.05/-0.05') == (0.6, 0.55, 0.65)
     assert lector.especificacion('260 +50/ -50') == (260.0, 210.0, 310.0)
-    assert lector.especificacion('MÁX -3') == (None, None, None)
+    # Un solo lado, por valor absoluto (Dirección, 10-dic-2026)
+    assert lector.especificacion('MÁX -3') == (None, -3.0, 3.0)
+    assert lector.especificacion('MIN 40') == (None, 40.0, None)
+    assert lector.especificacion('Mín. 67') == (None, 67.0, None)
+    assert lector.especificacion('170 +/-') == (None, None, None)
 
 
 def test_lee_caracteristicas_y_rollos():

@@ -6,6 +6,9 @@ Archivos fuera del SGI y sus satélites que nombran modelos `sgi.*`. Al renombra
 
 | Archivo | Modelos |
 |---|---|
+| `addons/qb_calidad_drive/models/ppap.py` | `sgi.control.plan`, `sgi.ppap` |
+| `addons/qb_calidad_mediciones/models/alertas.py` | `sgi.cron` |
+| `addons/qb_calidad_mediciones/models/coa.py` | `sgi.cron` |
 | `addons/qb_costeo_sgi/models/cotizacion.py` | `sgi.activity.role`, `sgi.approval.subject`, `sgi.deliverable`, `sgi.process.activity` |
 | `addons/qb_costeo_sgi/models/shipment.py` | `sgi.dev.shipment` |
 | `addons/qb_flujo_efectivo/models/flujo_motor.py` | `sgi.sales.budget`, `sgi.sales.budget.line` |
