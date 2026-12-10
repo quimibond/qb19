@@ -13,6 +13,9 @@ from . import libro as lector
 
 TIPOS = [('rama', "Rama"), ('inspeccion', "Revisión de tela acabada")]
 
+# Contexto de las escrituras masivas de la lectura: ni nota de creación, ni seguidores, ni seguimiento de cambios.
+SIN_CHATTER = {'mail_create_nolog': True, 'mail_create_nosubscribe': True, 'mail_notrack': True,
+               'tracking_disable': True}
 
 class QbCalidadVolcado(models.AbstractModel):
     _name = 'qb.calidad.volcado'
@@ -143,6 +146,9 @@ class QbCalidadVolcado(models.AbstractModel):
         ``existentes``: inspecciones que ya salieron de este libro (se corrigen, y las que ya no están en el libro
         se borran); ``ref_base``: prefijo único del libro para ``qb_libro_ref``; ``vals_origen``: campos que ligan
         la inspección con su libro (``{'qb_hoja_id': …}`` o ``{'qb_drive_libro_id': …}``)."""
+        # 1.0.7: sin notas ni seguidores en el chatter: cada inspección creada dejaba «Inspección creada» de
+        # OdooBot (235 mil mensajes en main tras tres lecturas).
+        self = self.with_context(**SIN_CHATTER)
         caracteristicas, rollos = lector.leer_captura(celdas)
         Check = self.env['quality.check'].sudo()
         por_ref = {c.qb_libro_ref: c for c in existentes}

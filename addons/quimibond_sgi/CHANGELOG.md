@@ -31,6 +31,14 @@ Revisión del SGI por persona (Jose, 9-dic): la firma electrónica es donde la g
 
 - `migrations/19.0.57.211.0/post-migrate.py` corre `_sgi_conectar()` otra vez y luego `_sgi_auto_close()`. Idempotente.
 
+## 19.0.57.210.2 — 2026-12-10
+
+### Corregido
+
+- PPAP, elemento 1: con fichas técnicas anteriores a la 2.33.0 (sin estado de ficha, como en producción) llenar o
+  crear un PPAP tronaba al leer `estado`. Ahora el elemento queda Pendiente con la nota para que el equipo confirme
+  que la ficha está vigente.
+
 ## 19.0.57.210.1 — 2026-12-10
 
 ### Corregido
