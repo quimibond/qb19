@@ -117,8 +117,16 @@ class QbCalidadVolcado(models.AbstractModel):
         """Lote del rollo: por el nombre del rollo final (lote) o por la orden y el número de rollo."""
         texto = str(rollo.get('rollo') or '').strip()
         orden = self.env['mrp.production']
-        if rollo.get('orden'):
-            orden = orden.sudo().search([('name', '=', str(rollo['orden']).strip())], limit=1)
+        # 1.0.6: el lote por nombre solo del mismo artículo. El «# ROLLO» del libro es casi siempre el número de rollo
+        # («1», «2»): sin filtrar, tomaba el lote «1» de otro producto (43 mil mediciones con lote ajeno en main).
+        producto = self.env['product.product'].browse(self.env.context.get('qb_volcado_producto'))
+        productos = self._qb_productos_rollo(producto) if producto else producto
+        if rollo.get('orden') and productos:
+            # 1.0.8: la orden solo del mismo artículo (o su par con «I»). Hay órdenes que se llaman «1» a «5» de otros
+            # productos: ligar la medición a una de ellas hacía tronar quality_mrp («… no se encuentra en la orden de
+            # producción 1») y se caía la lectura de toda la carpeta.
+            orden = orden.sudo().search([('name', '=', str(rollo['orden']).strip()),
+                                         ('product_id', 'in', productos.ids)], limit=1)
         if not texto:
             return self.env['stock.lot'], orden
         final = self.env['mrp.rollo.final'].sudo() if 'mrp.rollo.final' in self.env else None
@@ -128,15 +136,14 @@ class QbCalidadVolcado(models.AbstractModel):
             if num is not None:
                 rollo_final = final.search(['|', ('production_id', '=', orden.id), ('production_m_id', '=', orden.id),
                                             ('secuencia', '=', int(num))], limit=1)
-        # 1.0.6: el lote por nombre solo del mismo artículo. El «# ROLLO» del libro es casi siempre el número de rollo
-        # («1», «2»): sin filtrar, tomaba el lote «1» de otro producto (43 mil mediciones con lote ajeno en main).
-        producto = self.env['product.product'].browse(self.env.context.get('qb_volcado_producto'))
         lote = rollo_final.lot_id if rollo_final else self.env['stock.lot']
-        if not lote and producto:
+        if not lote and productos:
             lote = self.env['stock.lot'].sudo().search(
-                [('name', '=', texto), ('product_id', 'in', self._qb_productos_rollo(producto).ids)], limit=1)
+                [('name', '=', texto), ('product_id', 'in', productos.ids)], limit=1)
         if rollo_final and not orden:
             orden = rollo_final.production_m_id or rollo_final.production_id
+            if orden and productos and orden.product_id not in productos:
+                orden = self.env['mrp.production']
         return lote, orden
 
     @api.model

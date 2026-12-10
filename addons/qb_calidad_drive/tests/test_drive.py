@@ -198,3 +198,29 @@ class TestLeerDrive(TransactionCase):
             libro.action_leer()
         self.assertFalse(libro.modificado_leido, "Queda para la siguiente pasada en segundo plano")
         self.assertEqual(libro.estado, 'leido', "No se leyó en la petición")
+
+    def test_12_orden_de_otro_producto_y_libro_con_error_no_detiene(self):
+        """1.0.8: la «# ORDEN» del libro solo liga una orden del mismo artículo, y un libro que truena queda en
+        «Error» sin detener a los demás."""
+        otro = self.env['product.product'].create({'name': 'Otro OP', 'default_code': 'PF998OTRO', 'type': 'consu'})
+        op = self.env['mrp.production'].create({'product_id': otro.id, 'product_qty': 1})
+        op.name = 'ORD-PRUEBA-1'
+        celdas = _captura('WJ997DRIVE')
+        celdas[8][5] = 'ORD-PRUEBA-1'
+        Libro = type(self.env['qb.calidad.drive.libro'])
+        original = Libro._qb_volcar
+
+        def volcar(libro, c):
+            if libro.file_id == 'malo':
+                raise ValueError("libro roto")
+            return original(libro, c)
+
+        with patch.object(Libro, '_qb_volcar', volcar):
+            libros = self._leer([self._archivo('a', 'WJ997 RAMA'), self._archivo('malo', 'WJ996 RAMA')],
+                                {'a': celdas, 'malo': _captura('WJ996DRIVE')})
+        bueno = libros.filtered(lambda lib: lib.file_id == 'a')
+        malo = libros.filtered(lambda lib: lib.file_id == 'malo')
+        self.assertEqual(bueno.estado, 'leido')
+        self.assertFalse(bueno.check_ids.mapped('production_id'), "La orden es de otro producto")
+        self.assertEqual(malo.estado, 'error')
+        self.assertIn('libro roto', malo.motivo)

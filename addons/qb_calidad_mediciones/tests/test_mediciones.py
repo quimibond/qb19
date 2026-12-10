@@ -47,6 +47,8 @@ class TestMediciones(TransactionCase):
             'tracking': 'lot'})
         cls.lote = cls.env['stock.lot'].create({'name': '30001 J2', 'product_id': cls.producto.id})
         cls.otro_lote = cls.env['stock.lot'].create({'name': '300011 J2', 'product_id': cls.producto.id})
+        # Lote de carga de inventario con el mismo nombre que el «# ROLLO» del libro: no debe tomarse (1.0.5).
+        cls.lote_numero = cls.env['stock.lot'].create({'name': '1', 'product_id': cls.producto.id})
         cls.carpeta = cls.env['qb.calidad.drive.carpeta'].create({
             'name': 'Prueba inspección', 'folder_id': 'carpeta-medicion', 'tipo': 'inspeccion'})
         cls.env['ir.config_parameter'].sudo().set_param(
