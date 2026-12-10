@@ -162,7 +162,7 @@
             <p class="o_view_nocontent_smiling_face">Aún no hay mediciones de los libros de Calidad</p>
             <p>Cada noche se calcula, por artículo, característica y etapa, el Cpk de las mediciones de los libros de
                 Rama e Inspección de los últimos meses, y la especificación del libro contra la ficha técnica de
-                acabado. «Recalcular» lo hace en el momento.</p>
+                acabado. «Recalcular» lo lanza en segundo plano (unos minutos).</p>
         </field>
     </record>
 </odoo>
