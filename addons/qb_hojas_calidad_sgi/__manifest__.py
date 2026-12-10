@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Quimibond - Libros de calidad al SGI (mediciones para PPAP)',
-    'version': '19.0.1.0.0',
+    'version': '19.0.1.1.0',
     'license': 'OPL-1',
     'category': 'Manufacturing/Quality',
     'summary': 'Lee los libros de Revisión de tela acabada y pasa cada medición por rollo a Calidad '
