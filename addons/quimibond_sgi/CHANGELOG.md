@@ -14,6 +14,57 @@ Secciones posibles dentro de una entrada: Agregado, Cambiado, Corregido,
 Retirado, Seguridad, Migración, Datos de producción.
 
 
+## 19.0.57.209.0 — 2026-12-10
+
+Revisión del log de producción (Jose, 9-dic): los procesos automáticos del SGI llevaban semanas fallando
+cada noche y solo quedaba en el log del servidor, que nadie lee. Se corrigen las fallas y se agrega la
+protección para que la siguiente se vea el mismo día.
+
+### Corregido
+
+- **Medición semanal de cumplimiento** (1,855 errores en 53 noches, «no se pudo medir la semana de …»): una
+  actividad con entrada medible y sin salida con modelo tronaba en `_sgi_week_counts`
+  (`'NoneType' object has no attribute 'browse'`). Unas 35 actividades se quedaban sin su cifra semanal.
+- **Ligas entre actividades que ya no sirven** («Invalid field sgi.dev.shipment.sgi_dyd_task_id», y parecidos
+  en C1 y C6.13): «Se liga con la salida por» apuntaba a campos que ya no existen o que son texto. La liga se
+  valida antes de usarla (`sgi.activity.input._sgi_match_ok`): si no lleva de la salida a la entrada, esa
+  entrada no se mide y la actividad no truena. Lo mismo con una «fecha de vencimiento» que ya no existe.
+
+- **Órdenes de compra que no abrían** (27 veces): si la orden tenía una solicitud de firma que la persona
+  no puede leer, Odoo rechazaba el campo «Solicitudes de firma». La lista ahora lleva solo las que puede
+  leer; el conteo y «Firmado» cuentan todas.
+- **Procesos que no abrían** (10 veces): «Módulos de Odoo conectados» exigía permiso de lectura sobre el
+  catálogo de modelos; quien no lo tiene ve la lista vacía.
+- **Asistente de aprobaciones con un usuario que no es administrador de Odoo**: el estado de la aprobación
+  leía el nombre técnico del modelo del documento y Odoo lo negaba («no puede acceder a Modelos»). Lo detectó
+  la batería completa en el build de la rama (`TestAprobacionesAsistente.test_02`). Se lee con permisos del
+  sistema, también en `quimibond_sgi_studio`.
+- **Pruebas**: `TestPpapImport.test_01` comparaba una lista de «falsos» como si fuera vacía (siempre fallaba);
+  `SGI_KB_VERSION` de Conocimiento se quedó en 1.2.32 cuando el manifest pasó a 1.2.33.
+- **Requisición con renglones sin producto** (10 veces): «Crear órdenes de compra» tronaba dentro de Odoo;
+  ahora dice qué renglón corregir.
+
+### Agregado
+
+- **Fallas de procesos automáticos** (`sgi.cron.failure`, SGI → Configuración → Fallas de procesos
+  automáticos): cada paso de un cron que falla queda en una fila por proceso, registro y tipo de error, con
+  el error, cuántas veces y desde cuándo. La escriben `sgi.cron._sgi_step` y `_sgi_for_each` (todos los crons
+  del SGI pasan por ahí), la medición de actividades, la medición semanal, la sincronización de aprobaciones
+  y el recálculo de mediciones de indicadores. Se archiva sola a los 3 días sin repetirse (parámetro
+  `quimibond_sgi.failure_quiet_days`) y se reabre si vuelve.
+- **Cron diario «SGI: Fallas de procesos automáticos»**: revisa las fórmulas de los indicadores contra los
+  modelos y campos de hoy (un campo que una actualización quita, como el de VE-03, se registra ese día),
+  archiva lo que ya no se repite y deja un aviso por semana al Administrador del SGI mientras haya fallas
+  abiertas; el aviso se cierra solo cuando no queda ninguna.
+- **Faltante «Liga con la salida que ya no sirve»** (`bad_match`) en Faltantes de especificación, para que
+  MAST corrija la liga de la entrada.
+
+### Datos de producción
+
+- Al desplegar, las ligas viejas de C1 (`sgi_dyd_task_id`, `sgi_dyd_picking_ids`, `sgi_production_ids`,
+  `sgi_control_plan_id`, `sgi_dev_review_date`, `sgi_dev_approved_date`) dejan de tronar y aparecen como
+  faltante; corregirlas es captura en la actividad, no código.
+
 ## 19.0.57.208.1 — 2026-12-10
 
 ### Corregido

@@ -449,6 +449,9 @@
               action="sgi_format_map_action" sequence="60"/>
     <menuitem id="menu_sgi_config_alert_sources" name="Fuentes de NC automáticas" parent="menu_sgi_config"
               action="sgi_alert_source_action" sequence="70"/>
+    <!-- 57.209.0: lo que antes solo quedaba en el log del servidor. -->
+    <menuitem id="menu_sgi_config_cron_failures" name="Fallas de procesos automáticos" parent="menu_sgi_config"
+              action="sgi_cron_failure_action" sequence="72"/>
     <!-- Sale al satélite automotriz (decisión 5) conservando su res_id;
          mientras, al final para no empatar secuencia (E-013). -->
     <menuitem id="menu_sgi_config_ppap_elements" name="Elementos PPAP" parent="menu_sgi_config"

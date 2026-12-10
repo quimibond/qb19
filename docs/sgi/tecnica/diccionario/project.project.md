@@ -4,9 +4,9 @@
 
 Modelo de otra app que el SGI extiende.
 
-Archivos: `addons/quimibond_sgi/models/sgi_dev_analysis.py`, `addons/quimibond_sgi/models/sgi_dev_board.py`, `addons/quimibond_sgi/models/sgi_dev_buttons.py`, `addons/quimibond_sgi/models/sgi_dev_change.py`, `addons/quimibond_sgi/models/sgi_dev_characteristic.py`, `addons/quimibond_sgi/models/sgi_dev_coa.py`, `addons/quimibond_sgi/models/sgi_dev_customer.py`, `addons/quimibond_sgi/models/sgi_dev_dossier.py`, `addons/quimibond_sgi/models/sgi_dev_escalation.py`, `addons/quimibond_sgi/models/sgi_dev_fabric_sheet.py`, `addons/quimibond_sgi/models/sgi_dev_measure.py`, `addons/quimibond_sgi/models/sgi_dev_pilot.py`, `addons/quimibond_sgi/models/sgi_dev_process.py`, `addons/quimibond_sgi/models/sgi_dev_process_sheet.py`, `addons/quimibond_sgi/models/sgi_dev_product.py`, `addons/quimibond_sgi/models/sgi_dev_product_base.py`, `addons/quimibond_sgi/models/sgi_dev_product_proceso.py`, `addons/quimibond_sgi/models/sgi_dev_product_regen.py`, `addons/quimibond_sgi/models/sgi_dev_project.py`, `addons/quimibond_sgi/models/sgi_dev_release_specs.py`, `addons/quimibond_sgi/models/sgi_dev_request.py`, `addons/quimibond_sgi/models/sgi_dev_review_notice.py`, `addons/quimibond_sgi/models/sgi_dev_sample.py`, `addons/quimibond_sgi/models/sgi_dev_shipment.py`, `addons/quimibond_sgi/models/sgi_dev_start.py`, `addons/quimibond_sgi/models/sgi_dev_start_approval.py`, `addons/quimibond_sgi/models/sgi_dev_tech_sheet.py`, `addons/quimibond_sgi/models/sgi_improvement.py`.
+Archivos: `addons/quimibond_sgi/models/sgi_dev_analysis.py`, `addons/quimibond_sgi/models/sgi_dev_board.py`, `addons/quimibond_sgi/models/sgi_dev_buttons.py`, `addons/quimibond_sgi/models/sgi_dev_change.py`, `addons/quimibond_sgi/models/sgi_dev_characteristic.py`, `addons/quimibond_sgi/models/sgi_dev_coa.py`, `addons/quimibond_sgi/models/sgi_dev_customer.py`, `addons/quimibond_sgi/models/sgi_dev_dossier.py`, `addons/quimibond_sgi/models/sgi_dev_escalation.py`, `addons/quimibond_sgi/models/sgi_dev_fabric_sheet.py`, `addons/quimibond_sgi/models/sgi_dev_measure.py`, `addons/quimibond_sgi/models/sgi_dev_pilot.py`, `addons/quimibond_sgi/models/sgi_dev_process.py`, `addons/quimibond_sgi/models/sgi_dev_process_sheet.py`, `addons/quimibond_sgi/models/sgi_dev_product.py`, `addons/quimibond_sgi/models/sgi_dev_product_base.py`, `addons/quimibond_sgi/models/sgi_dev_product_proceso.py`, `addons/quimibond_sgi/models/sgi_dev_product_regen.py`, `addons/quimibond_sgi/models/sgi_dev_project.py`, `addons/quimibond_sgi/models/sgi_dev_release_specs.py`, `addons/quimibond_sgi/models/sgi_dev_request.py`, `addons/quimibond_sgi/models/sgi_dev_review_notice.py`, `addons/quimibond_sgi/models/sgi_dev_sample.py`, `addons/quimibond_sgi/models/sgi_dev_shipment.py`, `addons/quimibond_sgi/models/sgi_dev_start.py`, `addons/quimibond_sgi/models/sgi_dev_start_approval.py`, `addons/quimibond_sgi/models/sgi_dev_tech_sheet.py`, `addons/quimibond_sgi/models/sgi_improvement.py`, `addons/quimibond_sgi/models/sgi_ppap_auto.py`.
 
-## Campos (147)
+## Campos (149)
 
 | Campo | Tipo | Etiqueta | Ayuda | Req. | Relación | Cálculo | Grupos | Dónde |
 |---|---|---|---|---|---|---|---|---|
@@ -26,22 +26,22 @@ Archivos: `addons/quimibond_sgi/models/sgi_dev_analysis.py`, `addons/quimibond_s
 | `sgi_dev_change_request_ids` | One2many | Solicitudes de modificación | Cada cambio que pide el cliente o que no dio el resultado esperado: causa, 5 porqués, solución y fases afectadas. Al firmarla Dirección de Operaciones se abre la revisión siguiente y se vuelve a la muestra; los cambios a la especificación quedan en la bitácora. |  | `sgi.dev.change.request` |  |  | `addons/quimibond_sgi/models/sgi_dev_change.py:171` |
 | `sgi_dev_coa_count` | Integer |  |  |  |  | compute `_compute_sgi_dev_coa_count`, sin guardar |  | `addons/quimibond_sgi/models/sgi_dev_coa.py:226` |
 | `sgi_dev_coa_ids` | One2many | Reportes de conformidad |  |  | `sgi.dev.coa` |  |  | `addons/quimibond_sgi/models/sgi_dev_coa.py:225` |
-| `sgi_dev_code_acabado_code` | Char | Código acabado | Código propuesto del acabado (J). |  |  | compute `_compute_sgi_dev_codes`, sin guardar |  | `addons/quimibond_sgi/models/sgi_dev_product.py:196` |
-| `sgi_dev_code_acabado_id` | Many2one | Acabado (15-16) | Posiciones 15 y 16, opcionales: el acabado especial. |  | `ficha.tecnica.clave.codigo` |  |  | `addons/quimibond_sgi/models/sgi_dev_product.py:185` |
-| `sgi_dev_code_ancho` | Integer | Ancho acabado (12-14, cm) | Posiciones 12 a 14 del acabado: ancho de tela abierta en cm. Se toma de la tabla. |  |  |  |  | `addons/quimibond_sgi/models/sgi_dev_product.py:179` |
-| `sgi_dev_code_ancho_crudo` | Integer | Ancho crudo (cm) | Ancho de tela cruda en cm: posiciones 12 a 14 del crudo y del teñido. |  |  |  |  | `addons/quimibond_sgi/models/sgi_dev_product.py:182` |
-| `sgi_dev_code_color_id` | Many2one | Color (10-11) | Posiciones 10 y 11: color del producto terminado. |  | `ficha.tecnica.clave.codigo` |  |  | `addons/quimibond_sgi/models/sgi_dev_product.py:176` |
-| `sgi_dev_code_composicion_id` | Many2one | Composición (1) | Posición 1 del código: la composición de la tela. |  | `ficha.tecnica.clave.codigo` |  |  | `addons/quimibond_sgi/models/sgi_dev_product.py:153` |
-| `sgi_dev_code_crudo` | Char | Código crudo | Código propuesto del crudo (H). |  |  | compute `_compute_sgi_dev_codes`, sin guardar |  | `addons/quimibond_sgi/models/sgi_dev_product.py:192` |
-| `sgi_dev_code_dibujo_id` | Many2one | Dibujo (2) | Posición 2 del código: el dibujo o ligamento. |  | `ficha.tecnica.clave.codigo` |  |  | `addons/quimibond_sgi/models/sgi_dev_product.py:156` |
-| `sgi_dev_code_galga` | Integer | Galga (7-8) | Galga de la máquina (14, 16, 18…); el código lleva su rango. Se toma de la tabla. |  |  |  |  | `addons/quimibond_sgi/models/sgi_dev_product.py:164` |
-| `sgi_dev_code_galga_digits` | Integer | Dígitos de galga (7-8) | Posiciones 7 y 8 del código: un número dentro del rango de la galga (galga 18 = 21 a 30). Se propone el primero del rango; con artículo base se usan los dígitos del base. |  |  | compute `_compute_sgi_dev_code_galga_digits`, guardado |  | `addons/quimibond_sgi/models/sgi_dev_product.py:170` |
-| `sgi_dev_code_galga_range` | Char | Rango de la galga |  |  |  | compute `_compute_sgi_dev_code_galga_range`, sin guardar |  | `addons/quimibond_sgi/models/sgi_dev_product.py:175` |
-| `sgi_dev_code_hilo_id` | Many2one | Tipo de hilo (6) | Posición 6: hilo natural, preteñido o reciclado. |  | `ficha.tecnica.clave.codigo` |  |  | `addons/quimibond_sgi/models/sgi_dev_product.py:161` |
-| `sgi_dev_code_peso` | Integer | Peso (3-5, g/m²) | Posiciones 3 a 5: masa por unidad de área en g/m². Se toma de la tabla. |  |  |  |  | `addons/quimibond_sgi/models/sgi_dev_product.py:159` |
+| `sgi_dev_code_acabado_code` | Char | Código acabado | Código propuesto del acabado (J). |  |  | compute `_compute_sgi_dev_codes`, sin guardar |  | `addons/quimibond_sgi/models/sgi_dev_product.py:202` |
+| `sgi_dev_code_acabado_id` | Many2one | Acabado (15-16) | Posiciones 15 y 16, opcionales: el acabado especial. |  | `ficha.tecnica.clave.codigo` |  |  | `addons/quimibond_sgi/models/sgi_dev_product.py:191` |
+| `sgi_dev_code_ancho` | Integer | Ancho acabado (12-14, cm) | Posiciones 12 a 14 del acabado: ancho de tela abierta en cm. Se toma de la tabla. |  |  |  |  | `addons/quimibond_sgi/models/sgi_dev_product.py:185` |
+| `sgi_dev_code_ancho_crudo` | Integer | Ancho crudo (cm) | Ancho de tela cruda en cm: posiciones 12 a 14 del crudo y del teñido. |  |  |  |  | `addons/quimibond_sgi/models/sgi_dev_product.py:188` |
+| `sgi_dev_code_color_id` | Many2one | Color (10-11) | Posiciones 10 y 11: color del producto terminado. |  | `ficha.tecnica.clave.codigo` |  |  | `addons/quimibond_sgi/models/sgi_dev_product.py:182` |
+| `sgi_dev_code_composicion_id` | Many2one | Composición (1) | Posición 1 del código: la composición de la tela. |  | `ficha.tecnica.clave.codigo` |  |  | `addons/quimibond_sgi/models/sgi_dev_product.py:159` |
+| `sgi_dev_code_crudo` | Char | Código crudo | Código propuesto del crudo (H). |  |  | compute `_compute_sgi_dev_codes`, sin guardar |  | `addons/quimibond_sgi/models/sgi_dev_product.py:198` |
+| `sgi_dev_code_dibujo_id` | Many2one | Dibujo (2) | Posición 2 del código: el dibujo o ligamento. |  | `ficha.tecnica.clave.codigo` |  |  | `addons/quimibond_sgi/models/sgi_dev_product.py:162` |
+| `sgi_dev_code_galga` | Integer | Galga (7-8) | Galga de la máquina (14, 16, 18…); el código lleva su rango. Se toma de la tabla. |  |  |  |  | `addons/quimibond_sgi/models/sgi_dev_product.py:170` |
+| `sgi_dev_code_galga_digits` | Integer | Dígitos de galga (7-8) | Posiciones 7 y 8 del código: un número dentro del rango de la galga (galga 18 = 21 a 30). Se propone el primero del rango; con artículo base se usan los dígitos del base. |  |  | compute `_compute_sgi_dev_code_galga_digits`, guardado |  | `addons/quimibond_sgi/models/sgi_dev_product.py:176` |
+| `sgi_dev_code_galga_range` | Char | Rango de la galga |  |  |  | compute `_compute_sgi_dev_code_galga_range`, sin guardar |  | `addons/quimibond_sgi/models/sgi_dev_product.py:181` |
+| `sgi_dev_code_hilo_id` | Many2one | Tipo de hilo (6) | Posición 6: hilo natural, preteñido o reciclado. |  | `ficha.tecnica.clave.codigo` |  |  | `addons/quimibond_sgi/models/sgi_dev_product.py:167` |
+| `sgi_dev_code_peso` | Integer | Peso (3-5, g/m²) | Posiciones 3 a 5: masa por unidad de área en g/m². Se toma de la tabla. |  |  |  |  | `addons/quimibond_sgi/models/sgi_dev_product.py:165` |
 | `sgi_dev_code_proceso_code` | Char | Código acabado en kg | Código propuesto del acabado en kg: el del acabado con la «I» al frente (DAT P-D02-01, posición 1 = kilogramos). |  |  | compute `_compute_sgi_dev_code_proceso`, sin guardar |  | `addons/quimibond_sgi/models/sgi_dev_product_proceso.py:39` |
-| `sgi_dev_code_tenido` | Boolean | Lleva teñido | Si la ruta tiene teñido se crea también el artículo I. Se propone cuando el color no es natural. |  |  | compute `_compute_sgi_dev_code_tenido`, guardado |  | `addons/quimibond_sgi/models/sgi_dev_product.py:188` |
-| `sgi_dev_code_tenido_code` | Char | Código teñido | Código propuesto del teñido (I). |  |  | compute `_compute_sgi_dev_codes`, sin guardar |  | `addons/quimibond_sgi/models/sgi_dev_product.py:194` |
+| `sgi_dev_code_tenido` | Boolean | Lleva teñido | Si la ruta tiene teñido se crea también el artículo I. Se propone cuando el color no es natural. |  |  | compute `_compute_sgi_dev_code_tenido`, guardado |  | `addons/quimibond_sgi/models/sgi_dev_product.py:194` |
+| `sgi_dev_code_tenido_code` | Char | Código teñido | Código propuesto del teñido (I). |  |  | compute `_compute_sgi_dev_codes`, sin guardar |  | `addons/quimibond_sgi/models/sgi_dev_product.py:200` |
 | `sgi_dev_consumption_annual` | Float | Consumo anual | Consumo anual estimado, en la unidad elegida. |  |  |  |  | `addons/quimibond_sgi/models/sgi_dev_project.py:297` |
 | `sgi_dev_consumption_annual_m` | Float | Consumo anual (m) | Consumo anual en metros (las yardas se convierten; en kg queda vacío). |  |  | compute `_compute_sgi_dev_consumption`, guardado |  | `addons/quimibond_sgi/models/sgi_dev_project.py:304` |
 | `sgi_dev_consumption_annual_yd` | Float | Consumo anual (yd) | Consumo anual en yardas (los metros se convierten; en kg queda vacío). |  |  | compute `_compute_sgi_dev_consumption`, guardado |  | `addons/quimibond_sgi/models/sgi_dev_project.py:307` |
@@ -58,8 +58,8 @@ Archivos: `addons/quimibond_sgi/models/sgi_dev_analysis.py`, `addons/quimibond_s
 | `sgi_dev_customer_approved_at` | Datetime | Aprobación del cliente registrada el |  |  |  |  |  | `addons/quimibond_sgi/models/sgi_dev_customer.py:34` |
 | `sgi_dev_customer_approved_by_id` | Many2one | Registró |  |  | `res.users` |  |  | `addons/quimibond_sgi/models/sgi_dev_customer.py:35` |
 | `sgi_dev_customer_property` | Selection | Propiedad del cliente recibida | Qué entregó el cliente para el desarrollo (muestra, especificación, ambas o nada). Es propiedad del cliente y se resguarda. |  |  |  |  | `addons/quimibond_sgi/models/sgi_dev_request.py:58` |
-| `sgi_dev_customer_spec_count` | Integer |  |  |  |  | compute `_compute_sgi_dev_doc_counts`, sin guardar |  | `addons/quimibond_sgi/models/sgi_dev_tech_sheet.py:334` |
-| `sgi_dev_customer_spec_ids` | One2many | Especificaciones del producto |  |  | `sgi.dev.customer.spec` |  |  | `addons/quimibond_sgi/models/sgi_dev_tech_sheet.py:332` |
+| `sgi_dev_customer_spec_count` | Integer |  |  |  |  | compute `_compute_sgi_dev_doc_counts`, sin guardar |  | `addons/quimibond_sgi/models/sgi_dev_tech_sheet.py:338` |
+| `sgi_dev_customer_spec_ids` | One2many | Especificaciones del producto |  |  | `sgi.dev.customer.spec` |  |  | `addons/quimibond_sgi/models/sgi_dev_tech_sheet.py:336` |
 | `sgi_dev_customer_status` | Selection | Cliente actual o prospecto | Actual si el cliente tiene pedidos de venta confirmados; prospecto si no. |  |  | compute `_compute_sgi_dev_customer_status`, sin guardar |  | `addons/quimibond_sgi/models/sgi_dev_project.py:287` |
 | `sgi_dev_date` | Date | Fecha de solicitud | Fecha en que se recibió la solicitud de desarrollo. |  |  |  |  | `addons/quimibond_sgi/models/sgi_dev_request.py:38` |
 | `sgi_dev_deviation_count` | Integer | Fuera del control interno | Renglones cuya corrida cumple al cliente pero sale del margen interno: se embarca con aviso a Calidad y a Diseño de Procesos. |  |  | compute `_compute_sgi_dev_counts`, guardado |  | `addons/quimibond_sgi/models/sgi_dev_request.py:71` |
@@ -104,12 +104,12 @@ Archivos: `addons/quimibond_sgi/models/sgi_dev_analysis.py`, `addons/quimibond_s
 | `sgi_dev_pilot_count` | Integer |  |  |  |  | compute `_compute_sgi_dev_pilot_count`, sin guardar |  | `addons/quimibond_sgi/models/sgi_dev_pilot.py:340` |
 | `sgi_dev_pilot_ids` | One2many | Pilotajes |  |  | `sgi.dev.pilot` |  |  | `addons/quimibond_sgi/models/sgi_dev_pilot.py:339` |
 | `sgi_dev_prepared_by_id` | Many2one | Elaboró (Diseño y Desarrollo) | Persona de Diseño y Desarrollo que elaboró la solicitud. |  | `res.users` |  |  | `addons/quimibond_sgi/models/sgi_dev_request.py:78` |
-| `sgi_dev_product_crudo_id` | Many2one | Artículo crudo | Artículo crudo (H) del desarrollo. |  | `product.product` |  |  | `addons/quimibond_sgi/models/sgi_dev_product.py:198` |
+| `sgi_dev_product_crudo_id` | Many2one | Artículo crudo | Artículo crudo (H) del desarrollo. |  | `product.product` |  |  | `addons/quimibond_sgi/models/sgi_dev_product.py:204` |
 | `sgi_dev_product_id` | Many2one | Artículo en desarrollo | Artículo generado para el desarrollo (lo crea el generador de código). Su referencia interna forma parte del nombre del proyecto. |  | `product.product` |  |  | `addons/quimibond_sgi/models/sgi_dev_project.py:267` |
 | `sgi_dev_product_name` | Char | Producto pedido | Cómo llama el cliente al producto mientras no hay código de artículo. Forma parte del nombre del proyecto. |  |  |  |  | `addons/quimibond_sgi/models/sgi_dev_project.py:264` |
 | `sgi_dev_product_proceso_id` | Many2one | Artículo acabado en kg | Acabado en kg del desarrollo: sale de rama pesado y entra a la Clasificación final, que lo pasa a metros; también es el que se vende en kg. |  | `product.product` |  |  | `addons/quimibond_sgi/models/sgi_dev_product_proceso.py:42` |
-| `sgi_dev_product_tenido_id` | Many2one | Artículo teñido | Artículo teñido (I) del desarrollo. |  | `product.product` |  |  | `addons/quimibond_sgi/models/sgi_dev_product.py:200` |
-| `sgi_dev_product_tmpl_ids` | One2many | Artículos del desarrollo |  |  | `product.template` |  |  | `addons/quimibond_sgi/models/sgi_dev_product.py:151` |
+| `sgi_dev_product_tenido_id` | Many2one | Artículo teñido | Artículo teñido (I) del desarrollo. |  | `product.product` |  |  | `addons/quimibond_sgi/models/sgi_dev_product.py:206` |
+| `sgi_dev_product_tmpl_ids` | One2many | Artículos del desarrollo |  |  | `product.template` |  |  | `addons/quimibond_sgi/models/sgi_dev_product.py:157` |
 | `sgi_dev_program` | Char | Programa | Programa o plataforma del cliente para el que es el producto (nombre). |  |  |  |  | `addons/quimibond_sgi/models/sgi_dev_project.py:290` |
 | `sgi_dev_program_years` | Float | Tiempo de programa (años) | Cuántos años durará el programa del cliente. |  |  |  |  | `addons/quimibond_sgi/models/sgi_dev_project.py:295` |
 | `sgi_dev_removed_line_keys` | Char | Renglones del tipo borrados a propósito |  |  |  |  |  | `addons/quimibond_sgi/models/sgi_dev_request.py:102` |
@@ -123,7 +123,7 @@ Archivos: `addons/quimibond_sgi/models/sgi_dev_analysis.py`, `addons/quimibond_s
 | `sgi_dev_review_note` | Char | Motivo del regreso | Qué falta cuando Ventas regresa el análisis. |  |  |  |  | `addons/quimibond_sgi/models/sgi_dev_analysis.py:342` |
 | `sgi_dev_review_state` | Selection | Revisión de Ventas | Ventas aprueba juntos el análisis de Diseño de Producto y la factibilidad de Diseño de Procesos. Sin aprobación no se cotiza. |  |  |  |  | `addons/quimibond_sgi/models/sgi_dev_analysis.py:336` |
 | `sgi_dev_reviewed_by_id` | Many2one | Revisó |  |  | `res.users` |  |  | `addons/quimibond_sgi/models/sgi_dev_analysis.py:340` |
-| `sgi_dev_revision` | Integer | Revisión | Revisión del desarrollo. Sube con «Subir revisión» cuando el cliente ajusta lo que pidió; cada cambio queda en la bitácora. |  |  |  |  | `addons/quimibond_sgi/models/sgi_dev_project.py:270` |
+| `sgi_dev_revision` | Integer | Revisión | Revisión del desarrollo. Se sube con «Subir revisión» cuando el cliente ajusta lo que pidió; cada cambio queda en la bitácora. |  |  |  |  | `addons/quimibond_sgi/models/sgi_dev_project.py:270` |
 | `sgi_dev_revision_ids` | One2many | Bitácora de revisiones |  |  | `sgi.dev.revision` |  |  | `addons/quimibond_sgi/models/sgi_dev_project.py:273` |
 | `sgi_dev_route_count` | Integer | Operaciones de la ruta |  |  |  | compute `_compute_sgi_dev_route_html`, sin guardar |  | `addons/quimibond_sgi/models/sgi_dev_dossier.py:24` |
 | `sgi_dev_route_html` | Html | Ruta del producto |  |  |  | compute `_compute_sgi_dev_route_html`, sin guardar |  | `addons/quimibond_sgi/models/sgi_dev_dossier.py:23` |
@@ -133,8 +133,8 @@ Archivos: `addons/quimibond_sgi/models/sgi_dev_analysis.py`, `addons/quimibond_s
 | `sgi_dev_sample_kg` | Float | Cantidad de la muestra (kg) | Cantidad de muestra pedida, en kilogramos. |  |  |  |  | `addons/quimibond_sgi/models/sgi_dev_request.py:45` |
 | `sgi_dev_sample_m` | Float | Cantidad de la muestra (m) | Cantidad de muestra pedida, en metros. |  |  |  |  | `addons/quimibond_sgi/models/sgi_dev_request.py:43` |
 | `sgi_dev_sample_received` | Date | Muestra recibida | Fecha en que llegó la muestra física del cliente (a nombre de Ventas). |  |  |  |  | `addons/quimibond_sgi/models/sgi_dev_project.py:324` |
-| `sgi_dev_shipment_count` | Integer |  |  |  |  | compute `_compute_sgi_dev_shipment_count`, sin guardar |  | `addons/quimibond_sgi/models/sgi_dev_shipment.py:443` |
-| `sgi_dev_shipment_ids` | One2many | Envíos de muestra |  |  | `sgi.dev.shipment` |  |  | `addons/quimibond_sgi/models/sgi_dev_shipment.py:442` |
+| `sgi_dev_shipment_count` | Integer |  |  |  |  | compute `_compute_sgi_dev_shipment_count`, sin guardar |  | `addons/quimibond_sgi/models/sgi_dev_shipment.py:446` |
+| `sgi_dev_shipment_ids` | One2many | Envíos de muestra |  |  | `sgi.dev.shipment` |  |  | `addons/quimibond_sgi/models/sgi_dev_shipment.py:445` |
 | `sgi_dev_spec` | Text | Especificación del cliente |  |  |  |  |  | `addons/quimibond_sgi/models/sgi_dev_request.py:42` |
 | `sgi_dev_spec_number` | Char | Número de especificación | Número o clave de la especificación del cliente. |  |  |  |  | `addons/quimibond_sgi/models/sgi_dev_project.py:321` |
 | `sgi_dev_stage_key` | Char | Clave de la etapa | Clave interna de la etapa de avance del desarrollo (solicitud, analisis…). |  |  | compute `_compute_sgi_dev_stage_key`, sin guardar |  | `addons/quimibond_sgi/models/sgi_dev_project.py:260` |
@@ -147,9 +147,9 @@ Archivos: `addons/quimibond_sgi/models/sgi_dev_analysis.py`, `addons/quimibond_s
 | `sgi_dev_start_approval_sent_by_id` | Many2one | La envió |  |  | `res.users` |  |  | `addons/quimibond_sgi/models/sgi_dev_start_approval.py:187` |
 | `sgi_dev_target_price` | Monetary | Precio objetivo |  |  |  |  |  | `addons/quimibond_sgi/models/sgi_dev_request.py:52` |
 | `sgi_dev_team_id` | Many2one | Equipo de ventas | Equipo de ventas que atiende la solicitud (Industrial, Confección…). |  | `crm.team` |  |  | `addons/quimibond_sgi/models/sgi_dev_project.py:283` |
-| `sgi_dev_tech_sheet_count` | Integer |  |  |  |  | compute `_compute_sgi_dev_doc_counts`, sin guardar |  | `addons/quimibond_sgi/models/sgi_dev_tech_sheet.py:331` |
-| `sgi_dev_tech_sheet_ids` | One2many | Fichas técnicas internas |  |  | `sgi.dev.tech.sheet` |  |  | `addons/quimibond_sgi/models/sgi_dev_tech_sheet.py:330` |
-| `sgi_dev_tejido_id` | Many2one | Crudo de tejido | Opcional: el crudo (tejido) existente que usará el desarrollo. Vacío: el del artículo base, o el que ya consume el acabado si su código existe. «Generar» y «Regenerar artículos» lo ligan y arman el teñido con su código. |  | `product.product` |  |  | `addons/quimibond_sgi/models/sgi_dev_product.py:203` |
+| `sgi_dev_tech_sheet_count` | Integer |  |  |  |  | compute `_compute_sgi_dev_doc_counts`, sin guardar |  | `addons/quimibond_sgi/models/sgi_dev_tech_sheet.py:335` |
+| `sgi_dev_tech_sheet_ids` | One2many | Fichas técnicas internas |  |  | `sgi.dev.tech.sheet` |  |  | `addons/quimibond_sgi/models/sgi_dev_tech_sheet.py:334` |
+| `sgi_dev_tejido_id` | Many2one | Crudo de tejido | Opcional: el crudo (tejido) existente que usará el desarrollo. Vacío: el del artículo base, o el que ya consume el acabado si su código existe. «Generar» y «Regenerar artículos» lo ligan y arman el teñido con su código. |  | `product.product` |  |  | `addons/quimibond_sgi/models/sgi_dev_product.py:209` |
 | `sgi_dev_type` | Selection | Tipo de desarrollo | Tipo de desarrollo que se solicita; define qué datos pide la solicitud. |  |  |  |  | `addons/quimibond_sgi/models/sgi_dev_request.py:34` |
 | `sgi_dev_use` | Text | Descripción y uso del producto |  |  |  |  |  | `addons/quimibond_sgi/models/sgi_dev_request.py:41` |
 | `sgi_dev_volume` | Float | Volumen estimado | Volumen mensual que el cliente estima comprar si el desarrollo se aprueba. |  |  |  |  | `addons/quimibond_sgi/models/sgi_dev_request.py:47` |
@@ -157,8 +157,10 @@ Archivos: `addons/quimibond_sgi/models/sgi_dev_analysis.py`, `addons/quimibond_s
 | `sgi_ft_folio` | Char | Folio FT | Folio del desarrollo (FT-039-2026). Lo asigna la secuencia al pasar a «Muestra»; un folio histórico se puede capturar a mano. |  |  |  |  | `addons/quimibond_sgi/models/sgi_dev_project.py:257` |
 | `sgi_is_ft` | Boolean | Desarrollo de producto | El proyecto es un desarrollo de producto (procedimiento C1): habilita las pestañas de desarrollo, el folio FT, las etapas de avance y las mediciones del SGI. Las plantillas de Diseño y Desarrollo ya lo traen marcado. |  |  |  |  | `addons/quimibond_sgi/models/sgi_dev_request.py:29` |
 | `sgi_is_improvement` | Boolean | Proyecto de mejora SGI |  |  |  |  |  | `addons/quimibond_sgi/models/sgi_improvement.py:9` |
+| `sgi_ppap_count` | Integer | PPAP del desarrollo |  |  |  | compute `_compute_sgi_ppap_count`, sin guardar |  | `addons/quimibond_sgi/models/sgi_ppap_auto.py:805` |
+| `sgi_ppap_ids` | One2many | PPAP |  |  | `sgi.ppap` |  |  | `addons/quimibond_sgi/models/sgi_ppap_auto.py:804` |
 
-## Métodos públicos (56)
+## Métodos públicos (57)
 
 | Método | Qué hace (docstring) |
 |---|---|
@@ -212,6 +214,7 @@ Archivos: `addons/quimibond_sgi/models/sgi_dev_analysis.py`, `addons/quimibond_s
 | `action_sgi_dev_view_mos` | — |
 | `action_sgi_dev_view_requisitions` | — |
 | `action_sgi_dev_view_tasks` | — |
+| `action_sgi_view_ppap` | — |
 | `action_view_tasks` | La tarjeta de un desarrollo abre su ficha. Con ``sgi_dev_force_tasks`` (botón de la ficha, enlaces «Tareas») se abren las tareas como siempre. |
 | `create` | — |
 | `cron_sgi_dev_mp_wait` | — |

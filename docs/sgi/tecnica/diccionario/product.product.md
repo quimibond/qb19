@@ -12,9 +12,9 @@ Archivos: `addons/quimibond_sgi/models/sgi_dev_product.py`, `addons/quimibond_sg
 
 | Campo | Tipo | Etiqueta | Ayuda | Req. | Relación | Cálculo | Grupos | Dónde |
 |---|---|---|---|---|---|---|---|---|
-| `sgi_can_sign` | Boolean |  |  |  |  | related `product_tmpl_id.sgi_can_sign`, sin guardar |  | `addons/quimibond_sgi/models/sgi_sign_record.py:111` |
+| `sgi_can_sign` | Boolean |  |  |  |  | related `product_tmpl_id.sgi_can_sign`, sin guardar |  | `addons/quimibond_sgi/models/sgi_sign_record.py:114` |
 | `sgi_ppap_count` | Integer | PPAP |  |  |  | compute `_compute_sgi_ppap_count`, sin guardar |  | `addons/quimibond_sgi/models/sgi_ppap.py:271` |
-| `sgi_sign_count` | Integer |  |  |  |  | related `product_tmpl_id.sgi_sign_count`, sin guardar |  | `addons/quimibond_sgi/models/sgi_sign_record.py:110` |
+| `sgi_sign_count` | Integer |  |  |  |  | related `product_tmpl_id.sgi_sign_count`, sin guardar |  | `addons/quimibond_sgi/models/sgi_sign_record.py:113` |
 
 ## Métodos públicos (5)
 

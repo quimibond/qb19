@@ -55,7 +55,7 @@ class TestPpapImport(TransactionCase):
         ppaps = self.env['sgi.ppap'].search([('partner_id', '=', self.partner.id)], order='date_submitted')
         self.assertEqual(ppaps.mapped('state'), ['aprobado', 'enviado'])
         self.assertTrue(all(ppaps.mapped('sgi_is_history')))
-        self.assertFalse(ppaps.mapped('sgi_filled_at'), "Un antecedente no se llena desde Odoo")
+        self.assertFalse(any(ppaps.mapped('sgi_filled_at')), "Un antecedente no se llena desde Odoo")
         self.assertFalse(self.env['sgi.fmea'].search([('product_tmpl_id', '=', self.tela.product_tmpl_id.id)]),
                          "Ni crea AMEF")
         self.assertTrue(self.partner.sgi_requires_ppap)
