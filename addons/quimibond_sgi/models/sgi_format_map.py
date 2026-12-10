@@ -557,15 +557,6 @@ class SgiFormatMap(models.Model):
         maps.search([('document_alt_id', 'in', old_docs.ids)]).write(
             {'document_alt_id': new_doc.id})
 
-    @api.model
-    def _revision_of(self, code):
-        """Compatibilidad: revisión del documento vigente con esa clave (o con
-        esa clave anterior). El código del SGI ya no busca por texto: usa el
-        documento ligado al mapeo (``sgi_live_parts``)."""
-        doc = self.env['documents.document'].sudo()._sgi_find_by_code(code)
-        return doc.sgi_revision_label if doc else False
-
-
 class SgiConfig(models.AbstractModel):
     """Utilidades de configuración del SGI (siembra idempotente)."""
     _name = 'sgi.config'

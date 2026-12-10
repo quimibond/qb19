@@ -14,6 +14,17 @@ Secciones posibles dentro de una entrada: Agregado, Cambiado, Corregido,
 Retirado, Seguridad, Migración, Datos de producción.
 
 
+## 19.0.57.210.0 — 2026-12-10
+
+Búsqueda de código sin uso y repetido (Jose, 10-dic). De 2,941 campos y todos los métodos del SGI, sin
+referencia en el repositorio ni en las vistas de producción quedaron solo estos.
+
+### Retirado
+- Métodos que nadie llama (ni código, ni vistas, ni datos): `_sgi_product` de las fichas de proceso,
+  `sgi.dev.coa.action_open_lines`, `sgi.format.map._revision_of` (compatibilidad de antes de
+  `sgi_live_parts`), `sgi.my.pending._sgi_summary`, `_sgi_pending_by_employee`,
+  `action_mp_instruction` de la pantalla de Mi procedimiento y `sgi.ppap.element.action_sgi_open_source`.
+
 ## 19.0.57.209.0 — 2026-12-10
 
 Revisión del log de producción (Jose, 9-dic): los procesos automáticos del SGI llevaban semanas fallando

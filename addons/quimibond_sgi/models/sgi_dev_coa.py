@@ -166,12 +166,6 @@ class SgiDevCoa(models.Model):
         self.ensure_one()
         return self.env.ref('quimibond_sgi.action_report_dev_coa').report_action(self)
 
-    def action_open_lines(self):
-        self.ensure_one()
-        return {'type': 'ir.actions.act_window', 'res_model': 'sgi.dev.coa.line', 'view_mode': 'list',
-                'domain': [('coa_id', '=', self.id)], 'target': 'current', 'name': self.name}
-
-
 class SgiDevCoaLine(models.Model):
     _name = 'sgi.dev.coa.line'
     _description = "Renglón del reporte de conformidad"

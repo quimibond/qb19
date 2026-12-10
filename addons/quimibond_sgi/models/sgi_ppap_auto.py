@@ -764,14 +764,6 @@ class SgiPpapElementAuto(models.Model):
     source_note = fields.Char(string="De dónde sale",
                               help="Qué encontró Odoo para este elemento y por qué quedó listo o pendiente.")
 
-    def action_sgi_open_source(self):
-        self.ensure_one()
-        if not self.source_ref:
-            return False
-        return {'type': 'ir.actions.act_window', 'res_model': self.source_ref._name,
-                'res_id': self.source_ref.id, 'view_mode': 'form', 'target': 'current'}
-
-
 class ResPartnerPpapLevel(models.Model):
     _inherit = 'res.partner'
 

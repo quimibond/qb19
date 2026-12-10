@@ -28,9 +28,8 @@ Archivos: `addons/quimibond_sgi/models/sgi_ppap.py`, `addons/quimibond_sgi/model
 | `submission` | Selection | S/R | Según el nivel AIAG del expediente: S se presenta al cliente y bloquea el envío si está pendiente; R se retiene en planta a disposición. Editable por elemento (p. ej. nivel 4). | sí |  |  |  | `addons/quimibond_sgi/models/sgi_ppap.py:298` |
 | `template_id` | Many2one | Elemento (catálogo) |  |  | `sgi.ppap.element.template` |  |  | `addons/quimibond_sgi/models/sgi_ppap.py:289` |
 
-## Métodos públicos (2)
+## Métodos públicos (1)
 
 | Método | Qué hace (docstring) |
 |---|---|
-| `action_sgi_open_source` | — |
 | `unlink` | — |
