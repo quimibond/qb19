@@ -74,8 +74,10 @@
                                 <group>
                                     <field name="motivo_manual" invisible="weighing_mode != 'manual'"
                                            required="weighing_mode == 'manual'"/>
-                                    <field name="metros" required="clasificacion != 'DESP'"/>
-                                    <field name="metros_teoricos" invisible="not metros_teoricos"/>
+                                    <field name="metros" required="clasificacion != 'DESP'" invisible="clasificacion == 'DESP'"/>
+                                    <field name="metros_teoricos" invisible="not metros_teoricos"
+                                           string="Metros (calculados con el rendimiento)" readonly="1"
+                                           force_save="1"/>
                                     <field name="no_empalmes" invisible="clasificacion == 'DESP'"/>
                                 </group>
                                 <group>

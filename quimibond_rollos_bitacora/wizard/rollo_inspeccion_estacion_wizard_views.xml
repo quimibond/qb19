@@ -39,9 +39,9 @@
                         </group>
                         <group>
                             <field name="cliente_id" options="{'no_create': True, 'no_open': True}"
-                                   required="tabla_existe" invisible="not tabla_existe"/>
+                                   required="tabla_existe and clasificacion == 'PQ'" invisible="not tabla_existe"/>
                             <field name="metraje_id" options="{'no_create': True, 'no_open': True}"
-                                   required="metraje_requerido" invisible="not metraje_ids"/>
+                                   required="metraje_requerido and clasificacion == 'PQ'" invisible="not metraje_ids"/>
                             <field name="metraje_info" invisible="not metraje_info"/>
                         </group>
                         <div class="alert alert-danger" role="alert" invisible="not tara_faltante">

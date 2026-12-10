@@ -2738,3 +2738,55 @@ class TestInspeccionEstacion(TransactionCase):
         self._cerrar_bano(orden_kg)
         self.assertEqual(orden_kg.state, 'done')
         self.assertTrue(any('merma' in (m.body or '').lower() for m in orden_kg.message_ids))
+
+    def test_99_la_tabla_del_cliente_solo_aplica_a_rollos_pq(self):
+        """3.34.3: en FE y Segunda no se valida la tabla del cliente (ni se pide cliente, renglón o motivo)."""
+        orden_m, orden_kg, wo, rollos = self._bano((50.0, 40.0))
+        cliente = self._cliente()
+        self._renglon('500 ± 50', max_emp=2, partner=cliente)
+        self._renglon('300 ± 30', partner=cliente)  # dos renglones: en PQ habría que elegir
+        orden_kg.cliente_rollo_id = cliente
+        for calidad in ('FE', 'SEGUNDA'):
+            wiz = self._base_wiz(orden_kg, wo, kg_bruto=10.5, metros=900.0, no_empalmes=7, clasificacion=calidad,
+                                 defecto_ids=[Command.set(self.defecto.ids)])
+            self.assertFalse(wiz.avisos_tabla)
+            self.assertIn('solo aplica a rollos PQ', wiz.metraje_info)
+            wiz.action_confirmar()
+        sin_cliente = self._base_wiz(orden_kg, wo, kg_bruto=10.5, metros=900.0, clasificacion='SEGUNDA', cliente_id=False,
+                                     defecto_ids=[Command.set(self.defecto.ids)])
+        sin_cliente.action_confirmar()
+        self.assertFalse(any(orden_kg.rollo_final_kg_ids.mapped('motivo_excepcion')))
+        # En PQ sigue validando.
+        pq = self._base_wiz(orden_kg, wo, kg_bruto=10.5, metros=900.0)
+        with self.assertRaises(UserError):
+            pq.action_confirmar()
+
+    def test_99b_defectos_en_pq_son_de_referencia(self):
+        """3.34.3: un PQ puede llevar defectos leves; se guardan, no cambian la clasificación y no van al lote."""
+        orden_m, orden_kg, wo, rollos = self._bano((50.0,))
+        self._base_wiz(orden_kg, wo, metros=560.0, defecto_ids=[Command.set(self.defecto.ids)]).action_confirmar()
+        final = orden_kg.rollo_final_kg_ids
+        self.assertEqual(final.clasificacion, 'PQ')
+        self.assertEqual(final.defecto_ids, self.defecto)
+        self.assertTrue(final.siglas_defectos)
+        self.assertFalse(final.lot_id.siglas_defectos_rollo, 'En PQ las siglas no van al lote')
+        sin = self._base_wiz(orden_kg, wo, metros=560.0)  # y sin defectos sigue sin pedirlos
+        sin.action_confirmar()
+
+    def test_99c_tramo_de_desperdicio_calcula_los_metros_con_el_rendimiento(self):
+        """3.34.3: en Desperdicio los metros no se capturan: kg netos × rendimiento de tela acabada."""
+        orden_m, orden_kg, wo, rollos = self._bano((50.0,))
+        Wizard = type(self.env['rollo.tramos.etiquetar.wizard'])
+        with patch.object(Wizard, '_rendimiento_acabado', return_value=11.8):
+            self._etiquetar_tramo(orden_kg, wo, 2.0, 'DESP', con_tara=False, metros=999.0)
+            tramo = orden_kg.rollo_final_kg_ids.filtered('es_tramos')
+            self.assertAlmostEqual(tramo.metros, 2.0 * 11.8, places=2, msg='Ignora lo tecleado: usa el rendimiento')
+            fe = self._etiquetar_tramo(orden_kg, wo, 3.0, 'FE', con_tara=False, metros=33.0)
+            self.assertAlmostEqual(
+                orden_kg.rollo_final_kg_ids.filtered(lambda r: r.es_tramos and r.clasificacion == 'FE').metros, 33.0)
+            self.assertFalse(fe.alertas and 'DESP' in fe.alertas)
+        # Sin rendimiento en la ficha: queda en 0 y no bloquea.
+        orden_m2, orden_kg2, wo2, _r = self._bano((50.0,))
+        with patch.object(Wizard, '_rendimiento_acabado', return_value=0.0):
+            self._etiquetar_tramo(orden_kg2, wo2, 2.0, 'DESP', con_tara=False, metros=0.0)
+        self.assertEqual(orden_kg2.rollo_final_kg_ids.filtered('es_tramos').metros, 0.0)

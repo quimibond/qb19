@@ -44,7 +44,8 @@ class RolloTramosEtiquetarWizard(models.TransientModel):
     motivo_manual = fields.Char('Motivo de la captura manual', default=lambda self: motivo_por_defecto(self))
     weighing_mode = fields.Selection(default=lambda self: modo_por_defecto(self))
     metros = fields.Float('Metros del tramo', digits=(12, 2),
-                          help='Los captura el operador. El Desperdicio puede ir sin metros.')
+                          help='Los captura el operador en FE y Segunda. En Desperdicio no se capturan: se calculan con kg netos '
+                               '× rendimiento de tela acabada de la ficha (3.34.3).')
     no_empalmes = fields.Integer('No. de empalmes')
     defecto_ids = fields.Many2many('calidad.defecto.tela', 'rollo_tramos_etiquetar_defecto_rel', 'wizard_id', 'defecto_id',
                                    'Defectos', domain="[('tipo_tela', '=', 'tejido_acabado')]")
@@ -98,10 +99,12 @@ class RolloTramosEtiquetarWizard(models.TransientModel):
         for wiz in self:
             wiz.metros_teoricos = 0.0
             wiz.alertas = False
-            if wiz.kg_neto <= 0 or wiz.clasificacion == 'DESP':
+            if wiz.kg_neto <= 0:
                 continue
             rendimiento = wiz._rendimiento_acabado()
             wiz.metros_teoricos = wiz.kg_neto * rendimiento if rendimiento else 0.0
+            if wiz.clasificacion == 'DESP':
+                continue  # 3.34.3: el Desperdicio no captura metros; se calculan (metros_teoricos), sin alerta.
             if wiz.metros_teoricos and wiz.metros and abs(wiz.metros - wiz.metros_teoricos) > wiz.metros_teoricos * limite / 100.0:
                 wiz.alertas = _('%(m).2f m contra %(t).2f m teóricos (%(kg).2f kg × %(r).4f m/kg de la ficha): revisa los '
                                 'metros o el peso.', m=wiz.metros, t=wiz.metros_teoricos, kg=wiz.kg_neto, r=rendimiento)
@@ -125,7 +128,7 @@ class RolloTramosEtiquetarWizard(models.TransientModel):
                               t=self.tara_kg))
         if self.weighing_mode == 'manual' and not (self.motivo_manual or '').strip():
             raise UserError(_('Captura el motivo de la captura manual del peso.'))
-        if self.metros <= 0 and self.clasificacion != 'DESP':  # el Desperdicio puede ir sin metros (3.6.2)
+        if self.metros <= 0 and self.clasificacion != 'DESP':  # el Desperdicio no captura metros (3.34.3)
             raise UserError(_('Captura los metros del tramo.'))
         if not self.defecto_ids:
             raise UserError(_('Captura al menos un defecto: un tramo de %s necesita la causa.',
@@ -169,7 +172,8 @@ class RolloTramosEtiquetarWizard(models.TransientModel):
             'kg_neto': self.kg_neto,
             'captura_manual': self.weighing_mode == 'manual',
             'motivo_manual': (self.motivo_manual or False) if self.weighing_mode == 'manual' else False,
-            'metros': max(self.metros, 0.0),
+            # 3.34.3: en Desperdicio los metros son los teóricos (kg netos × rendimiento de la ficha; 0 si no hay rendimiento).
+            'metros': max(self.metros_teoricos if self.clasificacion == 'DESP' else self.metros, 0.0),
             'no_empalmes': self.no_empalmes,
             'clasificacion': self.clasificacion,
             'defecto_ids': [(6, 0, self.defecto_ids.ids)],

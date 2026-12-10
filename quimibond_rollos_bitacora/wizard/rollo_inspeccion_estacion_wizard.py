@@ -47,7 +47,9 @@ class RolloInspeccionEstacionWizard(models.TransientModel):
     no_empalmes = fields.Integer('No. de empalmes')
     clasificacion = fields.Selection(CLASIFICACIONES_CAPTURA, 'Calidad')
     defecto_ids = fields.Many2many('calidad.defecto.tela', 'rollo_insp_estacion_defecto_rel', 'wizard_id', 'defecto_id',
-                                   'Defectos', domain="[('tipo_tela', '=', 'tejido_acabado')]")
+                                   'Defectos', domain="[('tipo_tela', '=', 'tejido_acabado')]",
+                                   help='FE y Segunda: obligatorios (la causa de la calidad). PQ: opcionales, defectos leves o '
+                                        'menores solo de referencia; no cambian la clasificación.')
 
     orden_m_id = fields.Many2one('mrp.production', 'Orden (m)', compute='_compute_lote')
     lote_name = fields.Char('Lote del rollo final', compute='_compute_lote')
@@ -140,9 +142,15 @@ class RolloInspeccionEstacionWizard(models.TransientModel):
             elegido = wiz.production_id.cliente_metraje_id
             wiz.metraje_id = elegido if elegido in renglones else (renglones if len(renglones) == 1 else False)
 
-    @api.depends('metraje_id', 'metros', 'no_empalmes', 'cliente_id', 'tabla_existe', 'metraje_ids')
+    @api.depends('metraje_id', 'metros', 'no_empalmes', 'cliente_id', 'tabla_existe', 'metraje_ids', 'clasificacion')
     def _compute_metraje_info(self):
         for wiz in self:
+            if wiz.clasificacion in ('FE', 'SEGUNDA'):
+                # 3.34.3: la tabla del cliente (metros y empalmes) solo se exige en rollos PQ.
+                wiz.metraje_info = _('La tabla del cliente solo aplica a rollos PQ: en %s no se valida.',
+                                     dict(CLASIFICACIONES).get(wiz.clasificacion))
+                wiz.avisos_tabla = False
+                continue
             if wiz.metraje_id:
                 wiz.metraje_info = wiz.metraje_id._resumen()
             elif wiz.cliente_id and wiz.tabla_existe and not wiz.metraje_ids:
@@ -210,13 +218,15 @@ class RolloInspeccionEstacionWizard(models.TransientModel):
             raise UserError(_('Captura el motivo de la captura manual del peso.'))
         if self.metros <= 0:
             raise UserError(_('Captura los metros del rollo final.'))
-        if self.tabla_existe and not self.cliente_id:
+        # 3.34.3: la tabla del cliente solo se valida en rollos PQ (FE y Segunda no se comparan contra el estándar).
+        valida_tabla = self.clasificacion == 'PQ'
+        if valida_tabla and self.tabla_existe and not self.cliente_id:
             raise UserError(_('El artículo %s tiene tabla de metraje por cliente: elige el cliente de esta orden.',
                               self.product_id.display_name))
-        if len(self.metraje_ids) > 1 and not self.metraje_id:
+        if valida_tabla and len(self.metraje_ids) > 1 and not self.metraje_id:
             raise UserError(_('El cliente %s tiene varios renglones para este artículo en la tabla de metraje: elige el '
                               'de esta orden.', self.cliente_id.display_name))
-        if self.avisos_tabla and not (self.confirma_excepcion and (self.motivo_excepcion or '').strip()):
+        if valida_tabla and self.avisos_tabla and not (self.confirma_excepcion and (self.motivo_excepcion or '').strip()):
             raise UserError(_(
                 '%s\nRevisa los metros y los empalmes; si procede así, marca «Sí, registrar fuera de la tabla», escribe '
                 'el motivo y registra de nuevo.', self.avisos_tabla))
@@ -252,7 +262,7 @@ class RolloInspeccionEstacionWizard(models.TransientModel):
         secuencia = Final._siguiente_secuencia(orden_m, orden)
         ahora = fields.Datetime.now()
         operador = ' - '.join(filter(None, [self.empleado_numero, emp.name or False]))
-        excepcion = (self.motivo_excepcion or '').strip() if (self.avisos_tabla and self.confirma_excepcion) else False
+        excepcion = (self.motivo_excepcion or '').strip() if (self.clasificacion == 'PQ' and self.avisos_tabla and self.confirma_excepcion) else False
         rollo = Final.create({
             'name': Final._nombre_lote(orden_m, secuencia, orden),
             'secuencia': secuencia,
