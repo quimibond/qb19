@@ -1869,3 +1869,7 @@ del 16). Pago del 15 de diciembre de 2026: del 23 de noviembre al 7 de diciembre
   descontando el recibo por sus fechas; a la lista solo pasan FALTAS, HE, DOM y FESTIVO.
 * `migrations/19.0.1.53.0`: las listas existentes reciben su «Incidencias desde» y las
   quincenales no pasadas a recibos, el corte nuevo.
+
+**1.53.1:** la migración escribe por SQL. En producción la del 1.53.0 falló (10-dic-2026): hay listas
+semanales viejas con el corte fuera de su semana y el `write` de «Incidencias desde» disparaba la
+validación del corte.
