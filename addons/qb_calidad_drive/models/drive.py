@@ -295,7 +295,18 @@ class QbCalidadDriveLibro(models.Model):
                 libro.write({'estado': 'en_odoo', 'motivo': _("El artículo ya se captura en un libro de Odoo: "
                                                               "este deja de leerse y conserva sus mediciones.")})
                 continue
-            libro._qb_volcar(celdas)
+            # 1.0.8: un libro que truena queda en «Error» con su motivo y los demás siguen (antes se caía la carpeta
+            # entera y la relectura no avanzaba).
+            try:
+                with self.env.cr.savepoint():
+                    libro._qb_volcar(celdas)
+            except Exception as exc:  # noqa: BLE001 — se anota en el libro y sigue con el siguiente
+                _logger.exception("No se pudo leer el libro de Drive %s", libro.id)
+                libro.write({'estado': 'error', 'motivo': _("Error al leer: %s", exc), 'leido_el': fields.Datetime.now(),
+                             'modificado_leido': libro.modificado_drive, 'lectura': False})
+                if guardar:
+                    self.env.cr.commit()
+                continue
             leidos += 1
             if guardar:
                 self.env.cr.commit()
