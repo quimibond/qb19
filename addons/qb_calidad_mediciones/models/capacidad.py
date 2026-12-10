@@ -96,8 +96,16 @@ class QbCalidadCapacidad(models.Model):
 
     @api.model
     def action_qb_recalcular(self):
-        self._qb_recalcular()
-        return {'type': 'ir.actions.client', 'tag': 'soft_reload'}
+        """En segundo plano (1.0.5): con decenas de miles de mediciones el cálculo pasa del tiempo de una petición de
+        Odoo.sh. Lanza la acción planificada y avisa."""
+        cron = self.env.ref('qb_calidad_mediciones.cron_capacidad', raise_if_not_found=False)
+        if not cron:
+            self._qb_recalcular()
+            return {'type': 'ir.actions.client', 'tag': 'soft_reload'}
+        cron.sudo()._trigger()
+        return {'type': 'ir.actions.client', 'tag': 'display_notification', 'params': {
+            'type': 'info', 'title': "Capacidad (Cpk) y ficha",
+            'message': "Se está calculando en segundo plano; tarda unos minutos. Vuelva a abrir la lista para verlo."}}
 
     @api.model
     def cron_qb_recalcular(self):

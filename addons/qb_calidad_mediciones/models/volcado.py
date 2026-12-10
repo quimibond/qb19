@@ -53,6 +53,11 @@ class QbCalidadVolcado(models.AbstractModel):
     def _qb_rollo(self, rollo):
         lote, orden = super()._qb_rollo(rollo)
         producto = self.env['product.product'].browse(self.env.context.get('qb_volcado_producto'))
+        # Un lote que se llama solo con un número («1», «2») no es el del rollo: son lotes de carga de inventario
+        # (producción tiene 111, uno por artículo) y el «# ROLLO» del libro es el número de rollo de la orden. En main
+        # ligaba 8,500 mediciones de órdenes distintas al lote «1». Se descarta y manda la orden del libro.
+        if lote and all(nombre.strip().isdigit() for nombre in lote.mapped('name')):
+            lote = self.env['stock.lot']
         if not lote and rollo.get('orden') and producto:
             lote = self._qb_lote_por_orden(rollo['orden'], producto)
         return lote, orden
