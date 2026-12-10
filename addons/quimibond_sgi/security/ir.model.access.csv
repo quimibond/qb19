@@ -404,3 +404,6 @@ access_sgi_ppap_import_line_sgi,sgi.ppap.import.line.sgi,model_sgi_ppap_import_l
 access_sgi_ppap_import_line_quality,sgi.ppap.import.line.quality,model_sgi_ppap_import_line,quality.group_quality_user,1,1,1,1
 access_sgi_cron_failure_manager,sgi.cron.failure.manager,model_sgi_cron_failure,group_sgi_manager,1,0,0,0
 access_sgi_cron_failure_admin,sgi.cron.failure.admin,model_sgi_cron_failure,group_sgi_admin,1,1,0,1
+access_sgi_ppap_sample_user,sgi.ppap.sample.user,model_sgi_ppap_sample,group_sgi_user,1,1,1,1
+access_sgi_ppap_sample_quality,sgi.ppap.sample.quality,model_sgi_ppap_sample,quality.group_quality_user,1,1,1,1
+access_sgi_ppap_sample_auditor,sgi.ppap.sample.auditor,model_sgi_ppap_sample,group_sgi_auditor,1,0,0,0

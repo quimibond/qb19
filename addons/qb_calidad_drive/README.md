@@ -48,6 +48,18 @@ Cuando Calidad empiece a capturar un artículo en los libros de Odoo de `quimibo
 medición, el libro de Drive queda en «Se captura en Odoo», deja de leerse y conserva lo que ya pasó. El cambio es por
 artículo y no duplica rollos.
 
+## En el PPAP (1.0.5)
+
+* **Tabla de 10 rollos** (elementos 9 y 10, SGI 57.210.0): un rollo es una columna del libro; si el producto tiene
+  mediciones de Revisión de tela acabada, la tabla sale de ellas y no de Rama; la especificación es la del libro tal
+  como la escribió Calidad y el lote, la orden del libro si `qb_calidad_mediciones` está instalado.
+* **Plan de control desde los libros**: si el producto no tiene plan, «Actualizar desde Odoo» del PPAP arma uno en
+  **borrador** con los puntos que salieron de sus libros (Rama e Inspección). Nunca vigente solo: Calidad completa
+  criticidad, equipo de medición y plan de reacción, y lo libera. El criterio de muestreo va en la nota del plan desde
+  el parámetro `qb_calidad_drive.plan_muestreo` (vacío: «por definir»).
+* Desde 1.0.4 la acción planificada no usa `registry.in_test_mode()`, que Odoo 19 ya no trae (1.0.2 y 1.0.3 fallaban
+  antes de leer).
+
 ## Dónde se ve
 
 * Calidad → **Libros de Calidad en Drive**: cada libro con su artículo, estado, motivo, última lectura y botón a sus
