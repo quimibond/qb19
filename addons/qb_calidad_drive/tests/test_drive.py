@@ -4,6 +4,8 @@ from unittest.mock import patch
 
 from odoo.tests import TransactionCase, tagged
 
+from odoo.addons.qb_calidad_drive.models import drive
+
 
 def _captura(articulo, peso_g='50'):
     filas = [[''] * 8 for _ in range(12)]
@@ -37,11 +39,13 @@ class TestLeerDrive(TransactionCase):
                                                           'type': 'consu'})
         cls.carpeta = cls.env['qb.calidad.drive.carpeta'].create({'name': 'Prueba', 'folder_id': 'carpeta-prueba',
                                                                   'tipo': 'rama'})
+        # Las carpetas reales (datos del módulo) no entran a la prueba de la acción planificada.
+        cls.env['qb.calidad.drive.carpeta'].search([('id', '!=', cls.carpeta.id)]).active = False
 
     def _leer(self, archivos, hojas):
         with patch.object(type(self.env['qb.calidad.drive.carpeta']), '_qb_cliente',
                           lambda s: _Cliente(archivos, hojas)):
-            self.carpeta._qb_leer()
+            self.carpeta._qb_leer(forzar=False)
         return self.env['qb.calidad.drive.libro'].with_context(active_test=False).search(
             [('carpeta_id', '=', self.carpeta.id)])
 
@@ -100,3 +104,64 @@ class TestLeerDrive(TransactionCase):
             'reason': 'recertificacion'})
         stats = {st['name']: st for st in ppap._sgi_production_stats()}
         self.assertEqual(stats['PESO · RAMA']['n'], 2)
+
+    def test_06_por_lotes_y_sigue_en_segundo_plano(self):
+        """1.0.1: el botón lee un lote y deja lo demás a la acción planificada (Odoo.sh corta una petición larga y
+        Google limita las lecturas por minuto)."""
+        otros = [self.env['product.product'].create({'name': 'Tela lote %s' % i, 'default_code': 'WJ99%sLOTE' % i,
+                                                     'type': 'consu'}) for i in range(3)]
+        archivos = [self._archivo('l%s' % i, 'WJ99%s RAMA' % i) for i in range(3)]
+        hojas = {'l%s' % i: _captura(p.default_code) for i, p in enumerate(otros)}
+        Cron = self.env.ref('qb_calidad_drive.cron_leer_drive')
+        antes = self.env['ir.cron.trigger'].search_count([('cron_id', '=', Cron.id)])
+        with patch.object(drive, 'LOTE', 2), patch.object(type(self.env['qb.calidad.drive.carpeta']), '_qb_cliente',
+                                                           lambda s: _Cliente(archivos, hojas)):
+            self.carpeta.action_leer()  # 1.0.2: solo registra los libros y lanza la acción planificada
+            libros = self.carpeta.with_context(active_test=False).libro_ids
+            self.assertEqual(set(libros.mapped('estado')), {'pendiente'})
+            self.assertGreater(self.env['ir.cron.trigger'].search_count([('cron_id', '=', Cron.id)]), antes)
+            self.env['qb.calidad.drive.carpeta'].cron_qb_leer_drive()
+            self.assertEqual(sorted(libros.mapped('estado')), ['leido', 'leido', 'pendiente'])
+            self.env['qb.calidad.drive.carpeta'].cron_qb_leer_drive()
+            self.assertEqual(set(libros.mapped('estado')), {'leido'})
+
+    def test_07_error_sin_cambios_no_se_reintenta_en_cada_pasada(self):
+        libro = self._leer([self._archivo('a', 'XX RAMA')], {'a': _captura('NO-EXISTE-EN-ODOO')})
+        self.assertEqual(libro.estado, 'error')
+        self.assertFalse(libro._qb_por_leer())
+
+    def test_08_limite_de_un_solo_lado(self):
+        """1.0.3: «MIN 40» se guarda como mínima 40 y máxima 0 (sin máximo) y aprueba con 40 o más."""
+        Volcado = self.env['qb.calidad.volcado']
+        punto = self.env['quality.point'].new({'tolerance_min': 40.0, 'tolerance_max': 0.0})
+        self.assertEqual(Volcado._qb_limites(punto), (40.0, None))
+        punto = self.env['quality.point'].new({'tolerance_min': -3.0, 'tolerance_max': 3.0})
+        self.assertEqual(Volcado._qb_limites(punto), (-3.0, 3.0))
+        punto = self.env['quality.point'].new({'tolerance_min': 0.0, 'tolerance_max': 0.0})
+        self.assertEqual(Volcado._qb_limites(punto), (None, None))
+
+    def test_09_ppap_tabla_de_rollos_y_plan_de_control(self):
+        """1.0.5: la tabla de 10 rollos lee las columnas del libro y, sin plan, se arma uno en borrador."""
+        self._leer([self._archivo('a', 'WJ997 RAMA')], {'a': _captura('WJ997DRIVE')})
+        tmpl = self.producto.product_tmpl_id
+        self.assertFalse(tmpl.sgi_control_plan_id)
+        partner = self.env['res.partner'].create({'name': 'CLIENTE TABLA DRIVE', 'is_company': True})
+        ppap = self.env['sgi.ppap'].create({'partner_id': partner.id, 'product_tmpl_id': tmpl.id, 'level': '3',
+                                            'reason': 'recertificacion'})
+        plan = tmpl.sgi_control_plan_id
+        self.assertTrue(plan, "Se arma el plan desde los libros")
+        self.assertEqual(plan.state, 'borrador', "Nunca vigente solo: Calidad lo libera")
+        self.assertEqual(plan.point_ids.mapped('sgi_characteristic'), ['PESO · RAMA'])
+        self.assertIn('por definir', plan.notes)
+        el7 = ppap.element_ids.filtered(lambda e: e.template_id.sequence == 7)
+        self.assertEqual(el7.state, 'pendiente')
+        fila = ppap.sample_ids
+        self.assertEqual(len(fila), 1)
+        self.assertEqual(fila.spec, '38 +5/-3', "La especificación como la escribió Calidad")
+        self.assertEqual((fila.n, fila.measured[:2]), (2, 'xx'))
+        self.assertAlmostEqual(fila.v1, 40.0)
+        self.assertAlmostEqual(fila.v2, 50.0)
+        self.assertEqual(fila.result, 'no_ok')
+        # Un segundo llenado no arma otro plan.
+        ppap.action_sgi_fill()
+        self.assertEqual(self.env['sgi.control.plan'].search_count([('product_tmpl_ids', 'in', tmpl.ids)]), 1)

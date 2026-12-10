@@ -224,9 +224,19 @@ def numero(texto):
 
 
 def especificacion(texto):
-    """«38 +5/-3» → (38, 35, 43); «0.6 +0.05/-0.05» → (0.6, 0.55, 0.65). Lo que no sea nominal con tolerancia arriba
-    y abajo (p. ej. «MÁX -3») → (None, None, None): no se adivina el sentido del límite."""
-    t = str(texto or '').replace(' ', '').replace(',', '.')
+    """«38 +5/-3» → (38, 35, 43); «0.6 +0.05/-0.05» → (0.6, 0.55, 0.65); «1.65 +/-0.03» → (1.65, 1.62, 1.68).
+
+    Límites de un solo lado, por valor absoluto (decisión de Dirección, 10-dic-2026): «MÁX -3» → (None, -3, 3), el
+    encogimiento aprueba si es de 3 % o menos hacia cualquier lado; «MIN 40» → (None, 40, None), aprueba con 40 o
+    más. Lo demás (p. ej. «170 +/-», sin número de tolerancia) → (None, None, None): no se adivina."""
+    t = _sin_acentos(str(texto or '')).upper().replace(' ', '').replace(',', '.')
+    m = re.match(r'^MAX(?:IMO)?\.?:?(-?\d+(?:\.\d+)?)%?$', t)
+    if m:
+        x = abs(float(m.group(1)))
+        return None, -x, x
+    m = re.match(r'^MIN(?:IMO)?\.?:?(\d+(?:\.\d+)?)%?$', t)
+    if m:
+        return None, float(m.group(1)), None
     m = re.match(r'^(-?\d+(?:\.\d+)?)\+(\d+(?:\.\d+)?)/-(\d+(?:\.\d+)?)$', t)
     if not m:
         m2 = re.match(r'^(-?\d+(?:\.\d+)?)(?:\+/-|±)(\d+(?:\.\d+)?)$', t)
@@ -236,6 +246,10 @@ def especificacion(texto):
         return nom, round(nom - tol, 10), round(nom + tol, 10)
     nom, mas, menos = float(m.group(1)), float(m.group(2)), float(m.group(3))
     return nom, round(nom - menos, 10), round(nom + mas, 10)
+
+
+def _sin_acentos(texto):
+    return unicodedata.normalize('NFKD', texto).encode('ascii', 'ignore').decode()
 
 
 def fecha(texto):

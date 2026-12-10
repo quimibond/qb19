@@ -8,9 +8,9 @@ Expediente PPAP (P-C15) de un producto para un cliente, con sus elementos y la d
 
 Orden: `folio desc`.
 
-Archivos: `addons/quimibond_sgi/models/sgi_ppap.py`, `addons/quimibond_sgi/models/sgi_links.py`, `addons/quimibond_sgi/models/sgi_ppap_auto.py`, `addons/quimibond_sgi/models/sgi_ppap_import.py`, `addons/quimibond_sgi_plm/models/mrp_eco.py`.
+Archivos: `addons/quimibond_sgi/models/sgi_ppap.py`, `addons/quimibond_sgi/models/sgi_links.py`, `addons/quimibond_sgi/models/sgi_ppap_auto.py`, `addons/quimibond_sgi/models/sgi_ppap_import.py`, `addons/quimibond_sgi/models/sgi_ppap_sample.py`, `addons/quimibond_sgi_plm/models/mrp_eco.py`.
 
-## Campos (35)
+## Campos (39)
 
 | Campo | Tipo | Etiqueta | Ayuda | Req. | Relación | Cálculo | Grupos | Dónde |
 |---|---|---|---|---|---|---|---|---|
@@ -41,6 +41,10 @@ Archivos: `addons/quimibond_sgi/models/sgi_ppap.py`, `addons/quimibond_sgi/model
 | `psw_supplier_code` | Char | Código de proveedor | El código que el cliente le dio a Quimibond. Sale del cliente si está vacío. |  |  |  |  | `addons/quimibond_sgi/models/sgi_ppap_auto.py:111` |
 | `reason` | Selection | Motivo | Por qué se hace el PPAP. | sí |  |  |  | `addons/quimibond_sgi/models/sgi_ppap.py:65` |
 | `safety_regulatory` | Boolean | Requisito de seguridad o regulatorio | La parte tiene requisitos de seguridad o regulatorios del cliente. |  |  |  |  | `addons/quimibond_sgi/models/sgi_ppap_auto.py:98` |
+| `sample_blank` | Char | Rollos sin medición | Columnas de la tabla en las que esa característica no se midió. |  |  | compute `_compute_sample_blank`, sin guardar |  | `addons/quimibond_sgi/models/sgi_ppap_sample.py:67` |
+| `sample_ids` | One2many | Tabla de 10 rollos |  |  | `sgi.ppap.sample` |  |  | `addons/quimibond_sgi/models/sgi_ppap_sample.py:64` |
+| `sample_lots` | Char | Lotes de la tabla | Lotes u órdenes de los 10 rollos de la tabla. |  |  |  |  | `addons/quimibond_sgi/models/sgi_ppap_sample.py:65` |
+| `sample_period` | Char | Periodo de la tabla | Meses en que se midieron los 10 rollos. |  |  |  |  | `addons/quimibond_sgi/models/sgi_ppap_sample.py:66` |
 | `sgi_filled_at` | Datetime | Actualizado desde Odoo el |  |  |  |  |  | `addons/quimibond_sgi/models/sgi_ppap_auto.py:127` |
 | `sgi_import_ref` | Char | Referencia del listado |  |  |  |  |  | `addons/quimibond_sgi/models/sgi_ppap_import.py:262` |
 | `sgi_is_history` | Boolean | Antecedente | PPAP emitido antes de Odoo, cargado del listado de Calidad F-P-C14-01. No se llena desde Odoo. |  |  |  |  | `addons/quimibond_sgi/models/sgi_ppap_import.py:259` |

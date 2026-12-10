@@ -48,6 +48,10 @@ class QbCalidadVolcado(models.AbstractModel):
         candidatos = Point.search([('product_ids', 'in', producto.ids), ('test_type_id', '=', test_type.id)])
         punto = candidatos.filtered(
             lambda p: lector._norm(p.sgi_characteristic or p.title or p.name) == clave)[:1]
+        if punto and car['minimo'] is not None and not (punto.tolerance_min or punto.tolerance_max) and \
+                'Creado al leer el libro' in (punto.note or ''):
+            # 1.0.3: los puntos que este módulo creó sin tolerancia («MÁX -3», «MIN 40») la toman del libro.
+            punto.write({'tolerance_min': car['minimo'], 'tolerance_max': car['maximo'] or 0.0})
         if not punto:
             picking_type = self.env['stock.picking.type'].sudo().search(
                 [('code', '=', 'mrp_operation'), ('company_id', 'in', (producto.company_id or self.env.company).ids)],
@@ -65,10 +69,23 @@ class QbCalidadVolcado(models.AbstractModel):
                           libro=origen, tipo=dict(TIPOS).get(tipo, ''), m=car['metodo'] or '-', s=car['spec'] or '-'),
             }
             if car['minimo'] is not None:
-                vals.update(norm=car['nominal'], tolerance_min=car['minimo'], tolerance_max=car['maximo'])
+                vals.update(norm=car['nominal'] or 0.0, tolerance_min=car['minimo'], tolerance_max=car['maximo'] or 0.0)
             punto = Point.create(vals)
         cache[clave] = punto
         return punto
+
+    @api.model
+    def _qb_limites(self, punto):
+        """(límite inferior, límite superior) del punto; None del lado que no tiene. Sin tolerancia: (None, None).
+
+        Un mínimo sin máximo («MIN 40») se guarda en el punto como tolerancia mínima 40 y máxima 0: una máxima menor
+        que la mínima quiere decir «sin máximo». Úselo en lugar de leer ``tolerance_min``/``tolerance_max`` directo."""
+        lo, hi = punto.tolerance_min, punto.tolerance_max
+        if not (lo or hi):
+            return None, None
+        if hi < lo:
+            return lo, None
+        return lo, hi
 
     @api.model
     def _qb_rollo(self, rollo):
@@ -104,6 +121,7 @@ class QbCalidadVolcado(models.AbstractModel):
         por_ref = {c.qb_libro_ref: c for c in existentes}
         vistos, puntos, sin_lote, sin_tol = set(), {}, 0, set()
         creados = cambiados = 0
+        nuevos = []
         for rollo in rollos:
             lote, orden = self._qb_rollo(rollo)
             if rollo.get('rollo') and not lote:
@@ -117,8 +135,9 @@ class QbCalidadVolcado(models.AbstractModel):
                 vistos.add(ref)
                 punto = self._qb_punto(producto, car, tipo, origen, puntos)
                 valor = round(sum(medidas) / len(medidas), 6)
-                if punto.tolerance_min or punto.tolerance_max:
-                    estado = 'pass' if punto.tolerance_min <= valor <= punto.tolerance_max else 'fail'
+                lie, lse = self._qb_limites(punto)
+                if lie is not None or lse is not None:
+                    estado = 'pass' if (lie is None or valor >= lie) and (lse is None or valor <= lse) else 'fail'
                 else:
                     estado = 'none'
                     sin_tol.add(car['nombre'])
@@ -138,8 +157,10 @@ class QbCalidadVolcado(models.AbstractModel):
                             test_type_id=punto.test_type_id.id, team_id=punto.team_id.id,
                             company_id=producto.company_id.id or self.env.company.id, title=punto.title,
                             qb_libro_ref=ref)
-                Check.create(vals)
+                nuevos.append(vals)
                 creados += 1
+        if nuevos:
+            Check.create(nuevos)  # en un solo create: un libro de Inspección trae miles de mediciones
         borrar = Check.browse([c.id for r, c in por_ref.items() if r not in vistos])
         borrados = len(borrar)
         borrar.unlink()

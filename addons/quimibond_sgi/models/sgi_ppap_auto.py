@@ -561,14 +561,18 @@ class SgiPpapAuto(models.Model):
         if prec and prec.digits < 4:
             prec.sudo().digits = 4
 
+    def _sgi_dev_no_conforme(self, project, dimensional):
+        """¿La corrida del desarrollo tiene resultados no conformes que producción no debe tapar?"""
+        return bool(self.reason != 'recertificacion' and self._sgi_result_lines(project, dimensional).filtered(
+            lambda l: l.run_result == 'no_conforme'))
+
     def _sgi_prod_fallback(self, found, dimensional, project=None):
         """Si el desarrollo no da resultados, los de producción (mediciones de los puntos de control)."""
         if found and found[1]:
             return found
-        # 57.210.0: un resultado no conforme de la corrida del desarrollo no se tapa con las mediciones de
+        # 57.211.0: un resultado no conforme de la corrida del desarrollo no se tapa con las mediciones de
         # producción (salía «Listo» con la nota de producción). Solo la revalidación se dictamina con producción.
-        if self.reason != 'recertificacion' and self._sgi_result_lines(project, dimensional).filtered(
-                lambda l: l.run_result == 'no_conforme'):
+        if self._sgi_dev_no_conforme(project, dimensional):
             return found
         stats = [st for st in self._sgi_production_stats() if st['dimensional'] == dimensional]
         if not stats:
@@ -636,6 +640,7 @@ class SgiPpapAuto(models.Model):
             'material': self._sgi_result_lines(project, False),
             'pilot': pilot,
             'production': self._sgi_production_stats() if not pilot else [],
+            'samples': self.sample_ids if 'sample_ids' in self._fields else [],
             'msa': msa,
             'result_labels': result_labels,
             'sub_labels': sub_labels,

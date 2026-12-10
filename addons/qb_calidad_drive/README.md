@@ -30,10 +30,16 @@ sus subcarpetas, y se leen las hojas de cálculo que cambiaron en Drive desde la
 * El producto es el de la clave del encabezado, o la misma clave con «I» al frente. Sin producto, el libro queda en
   «Error» con el motivo.
 * Las mediciones se pasan con el mismo código que los libros de Odoo (`models/volcado.py` y `models/libro.py`):
-  promedio de repeticiones, lote del rollo si existe, dictamen contra la especificación del libro («MÁX x» no se
-  dictamina), puntos «Bajo pedido» creados con la especificación del libro si no existen, y Rama en puntos propios
+  promedio de repeticiones, lote del rollo si existe, dictamen contra la especificación del libro (desde 1.0.3 «MÁX -3» se lee por valor absoluto, entre −3 y 3, y «MIN 40» como 40 o más; un mínimo sin máximo queda en el punto como tolerancia mínima 40 y máxima 0 y se lee con `qb.calidad.volcado._qb_limites`; sin número, como «170 +/-», no se dictamina), puntos «Bajo pedido» creados con la especificación del libro si no existen, y Rama en puntos propios
   «X · RAMA». Una celda que cambia se corrige y una que se borra quita su inspección en la siguiente lectura.
 * Un archivo que ya no está en la carpeta se archiva con sus mediciones.
+* **En segundo plano y por lotes** (1.0.1 y 1.0.2): cada pasada baja a lo más 20 libros por carpeta, primero los
+  nunca leídos, guarda cada libro al terminarlo y deja de pasar mediciones a los 2 minutos; la acción planificada se
+  vuelve a lanzar cada minuto hasta terminar. «Leer ahora» solo registra los libros de la carpeta y lanza la acción
+  planificada en ese momento: un libro de Inspección trae miles de mediciones y no cabe en una petición de la
+  pantalla. Leer ~90 libros en una sola petición topaba con el límite de tiempo de Odoo.sh (y se deshacía todo) y con
+  el de Google (unas 60 lecturas de Sheets por minuto). Un libro con error que no cambió en Drive se reintenta cada
+  hora, no en cada pasada.
 
 ## De Drive a los libros de Odoo
 
@@ -41,6 +47,18 @@ Cuando Calidad empiece a capturar un artículo en los libros de Odoo de `quimibo
 `qb_hojas_calidad_sgi` (1.2.0) lo detecta: en cuanto un libro de Odoo del mismo tipo y artículo pasa su primera
 medición, el libro de Drive queda en «Se captura en Odoo», deja de leerse y conserva lo que ya pasó. El cambio es por
 artículo y no duplica rollos.
+
+## En el PPAP (1.0.5)
+
+* **Tabla de 10 rollos** (elementos 9 y 10, SGI 57.210.0): un rollo es una columna del libro; si el producto tiene
+  mediciones de Revisión de tela acabada, la tabla sale de ellas y no de Rama; la especificación es la del libro tal
+  como la escribió Calidad y el lote, la orden del libro si `qb_calidad_mediciones` está instalado.
+* **Plan de control desde los libros**: si el producto no tiene plan, «Actualizar desde Odoo» del PPAP arma uno en
+  **borrador** con los puntos que salieron de sus libros (Rama e Inspección). Nunca vigente solo: Calidad completa
+  criticidad, equipo de medición y plan de reacción, y lo libera. El criterio de muestreo va en la nota del plan desde
+  el parámetro `qb_calidad_drive.plan_muestreo` (vacío: «por definir»).
+* Desde 1.0.4 la acción planificada no usa `registry.in_test_mode()`, que Odoo 19 ya no trae (1.0.2 y 1.0.3 fallaban
+  antes de leer).
 
 ## Dónde se ve
 

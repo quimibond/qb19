@@ -51,7 +51,8 @@ class TestPasarMediciones(TransactionCase):
         peso2 = checks.filtered(lambda c: c.qb_libro_ref.endswith('columna G · PESO'))
         self.assertEqual(peso2.quality_state, 'fail')
         enc = checks.filtered(lambda c: 'ENCOGIMIENTO' in c.qb_libro_ref)
-        self.assertEqual(enc.quality_state, 'none')  # «MÁX -3»: no se adivina el límite
+        self.assertEqual(enc.quality_state, 'pass')  # «MÁX -3» por valor absoluto: -1.5 encoge menos de 3 %
+        self.assertEqual((enc.point_id.tolerance_min, enc.point_id.tolerance_max), (-3.0, 3.0))
         punto = peso1.point_id
         self.assertEqual(punto.measure_frequency_type, 'on_demand')
         self.assertEqual((punto.tolerance_min, punto.tolerance_max), (35.0, 43.0))

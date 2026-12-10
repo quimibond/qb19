@@ -2,7 +2,7 @@
 
 # Modelo de datos del SGI
 
-Modelos que definen el núcleo y sus satélites (182) y modelos de otras apps que extienden (57). El detalle de cada uno está en `diccionario/`.
+Modelos que definen el núcleo y sus satélites (183) y modelos de otras apps que extienden (57). El detalle de cada uno está en `diccionario/`.
 
 ## Modelos propios
 
@@ -166,11 +166,12 @@ Modelos que definen el núcleo y sus satélites (182) y modelos de otras apps qu
 | [`sgi.pin`](diccionario/sgi.pin.md) | Validación del PIN del empleado (checklist y SGI en planta) | Validación del PIN del empleado (checklist y SGI en planta). No guarda registros. | AbstractModel | 0 | `addons/quimibond_sgi/models/sgi_pin.py` |
 | [`sgi.pin.signature.mixin`](diccionario/sgi.pin.signature.mixin.md) | Firma con PIN en una tableta de planta | Firma con PIN en una tableta de planta: la tableta y la hora. Cada modelo dice quién firmó con ``_sgi_pin_employee``. | AbstractModel | 3 | `addons/quimibond_sgi/models/sgi_pin.py` |
 | [`sgi.policy`](diccionario/sgi.policy.md) | Política integral del SGI | Política integral del SGI con sus objetivos. Solo una vigente; «Generar acuses» la difunde con firma a los puestos del documento controlado donde se publica. | Model | 8 | `addons/quimibond_sgi/models/sgi_policy.py` |
-| [`sgi.ppap`](diccionario/sgi.ppap.md) | PPAP - Proceso de Aprobación de Partes de Producción (P-C15) | Expediente PPAP (P-C15) de un producto para un cliente, con sus elementos y la decisión del cliente. | Model | 35 | `addons/quimibond_sgi/models/sgi_ppap.py` |
+| [`sgi.ppap`](diccionario/sgi.ppap.md) | PPAP - Proceso de Aprobación de Partes de Producción (P-C15) | Expediente PPAP (P-C15) de un producto para un cliente, con sus elementos y la decisión del cliente. | Model | 39 | `addons/quimibond_sgi/models/sgi_ppap.py` |
 | [`sgi.ppap.element`](diccionario/sgi.ppap.element.md) | Elemento de un PPAP | Elemento de un PPAP con su documento, AMEF o plan de control y su estado. | Model | 13 | `addons/quimibond_sgi/models/sgi_ppap.py` |
 | [`sgi.ppap.element.template`](diccionario/sgi.ppap.element.template.md) | Elemento PPAP (catálogo AIAG) | Catálogo de elementos PPAP (AIAG); ``is_psw`` marca la carta de garantía. | Model | 4 | `addons/quimibond_sgi/models/sgi_ppap.py` |
 | [`sgi.ppap.import`](diccionario/sgi.ppap.import.md) | Importar el listado de PPAP de Calidad (F-P-C14-01) | — | TransientModel | 5 | `addons/quimibond_sgi/models/sgi_ppap_import.py` |
 | [`sgi.ppap.import.line`](diccionario/sgi.ppap.import.line.md) | Renglón del listado de PPAP | — | TransientModel | 15 | `addons/quimibond_sgi/models/sgi_ppap_import.py` |
+| [`sgi.ppap.sample`](diccionario/sgi.ppap.sample.md) | PPAP: tabla de 10 rollos (elementos 9 y 10) | — | Model | 20 | `addons/quimibond_sgi/models/sgi_ppap_sample.py` |
 | [`sgi.process`](diccionario/sgi.process.md) | Proceso SGI | Proceso del SGI: dueño, etapas, actividades, entradas y salidas, documentos, indicadores, riesgos y semáforo. Es dato: se captura o se carga, no viene en el módulo. | Model | 81 | `addons/quimibond_sgi/models/sgi_process.py` |
 | [`sgi.process.activity`](diccionario/sgi.process.activity.md) | Actividad del procedimiento | Actividad (numeral) del Desarrollo del procedimiento (sección 4). | Model | 96 | `addons/quimibond_sgi/models/sgi_process_procedure.py` |
 | [`sgi.process.flow`](diccionario/sgi.process.flow.md) | Flujo entre procesos SGI | Flujo entre dos procesos: qué pasa de uno a otro y, si es un documento de Odoo, de qué modelo. | Model | 8 | `addons/quimibond_sgi/models/sgi_process.py` |
@@ -253,4 +254,4 @@ Modelos que definen el núcleo y sus satélites (182) y modelos de otras apps qu
 | [`survey.survey`](diccionario/survey.survey.md) | 3 | `addons/quimibond_sgi/models/sgi_competence_grant.py` |
 | [`survey.user_input`](diccionario/survey.user_input.md) | 0 | `addons/quimibond_sgi/models/sgi_competence_grant.py` |
 
-Modelos propios sin docstring de clase: 28 de 182.
+Modelos propios sin docstring de clase: 29 de 183.
