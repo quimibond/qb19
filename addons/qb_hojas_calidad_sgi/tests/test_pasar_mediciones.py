@@ -45,12 +45,12 @@ class TestPasarMediciones(TransactionCase):
         self.hoja._qb_pasar_mediciones(forzar=True)
         checks = self._checks()
         self.assertEqual(len(checks), 3)  # rollo 1: peso y encogimiento; rollo 2: peso
-        peso1 = checks.filtered(lambda c: c.qb_hoja_ref.endswith('columna F · PESO'))
+        peso1 = checks.filtered(lambda c: c.qb_libro_ref.endswith('columna F · PESO'))
         self.assertAlmostEqual(peso1.measure, 40.0)  # promedio de 39 y 41
         self.assertEqual(peso1.quality_state, 'pass')
-        peso2 = checks.filtered(lambda c: c.qb_hoja_ref.endswith('columna G · PESO'))
+        peso2 = checks.filtered(lambda c: c.qb_libro_ref.endswith('columna G · PESO'))
         self.assertEqual(peso2.quality_state, 'fail')
-        enc = checks.filtered(lambda c: 'ENCOGIMIENTO' in c.qb_hoja_ref)
+        enc = checks.filtered(lambda c: 'ENCOGIMIENTO' in c.qb_libro_ref)
         self.assertEqual(enc.quality_state, 'none')  # «MÁX -3»: no se adivina el límite
         punto = peso1.point_id
         self.assertEqual(punto.measure_frequency_type, 'on_demand')
@@ -67,7 +67,7 @@ class TestPasarMediciones(TransactionCase):
         self.hoja._qb_pasar_mediciones()
         checks = self._checks()
         self.assertEqual(len(checks), 2)
-        self.assertEqual(checks.filtered(lambda c: c.qb_hoja_ref.endswith('columna G · PESO')).quality_state, 'pass')
+        self.assertEqual(checks.filtered(lambda c: c.qb_libro_ref.endswith('columna G · PESO')).quality_state, 'pass')
 
     def test_03_sin_cambios_no_relee(self):
         self.hoja._qb_pasar_mediciones(forzar=True)
@@ -103,9 +103,33 @@ class TestLibroRama(TransactionCase):
                                                        'type': 'consu'})
         rama, insp = self._hoja('rama', producto), self._hoja('inspeccion', producto)
         self.env['mrp.hoja.calidad'].cron_qb_pasar_mediciones()
-        peso_rama = rama.qb_check_ids.filtered(lambda c: c.qb_hoja_ref.endswith('columna F · PESO'))
-        peso_insp = insp.qb_check_ids.filtered(lambda c: c.qb_hoja_ref.endswith('columna F · PESO'))
+        peso_rama = rama.qb_check_ids.filtered(lambda c: c.qb_libro_ref.endswith('columna F · PESO'))
+        peso_insp = insp.qb_check_ids.filtered(lambda c: c.qb_libro_ref.endswith('columna F · PESO'))
         self.assertEqual(len(rama.qb_check_ids), 3)
         self.assertEqual(peso_rama.point_id.sgi_characteristic, 'PESO · RAMA')
         self.assertEqual(peso_insp.point_id.sgi_characteristic, 'PESO')
         self.assertNotEqual(peso_rama.point_id, peso_insp.point_id)
+
+
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi', 'qb_hojas_calidad_sgi')
+class TestDriveAOdoo(TransactionCase):
+    """1.2.0: cuando un artículo ya se captura en un libro de Odoo, su libro de Google Drive deja de leerse."""
+
+    def test_libro_de_drive_pasa_a_odoo(self):
+        producto = self.env['product.product'].create({'name': 'Tela prueba cambio', 'default_code': 'WJ996CAMBIO',
+                                                       'type': 'consu'})
+        carpeta = self.env['qb.calidad.drive.carpeta'].create({'name': 'Prueba', 'folder_id': 'carpeta-cambio',
+                                                               'tipo': 'inspeccion'})
+        libro = self.env['qb.calidad.drive.libro'].create({'name': 'WJ996 INSPECCION', 'file_id': 'x-cambio',
+                                                           'carpeta_id': carpeta.id, 'articulo': 'WJ996CAMBIO'})
+        self.assertFalse(libro._qb_en_odoo())
+        doc = self.env['documents.document'].create({
+            'name': 'libro cambio', 'handler': 'spreadsheet', 'mimetype': 'application/o-spreadsheet',
+            'spreadsheet_data': json.dumps(_captura())})
+        plantilla = self.env['mrp.hoja.calidad.plantilla'].create({
+            'articulo': producto.default_code, 'tipo': 'inspeccion', 'plantilla_id': doc.id})
+        hoja = self.env['mrp.hoja.calidad'].create({'plantilla_id': plantilla.id, 'documento_id': doc.id,
+                                                    'numero': 1})
+        self.assertFalse(libro._qb_en_odoo())  # libro de Odoo sin mediciones: Drive sigue
+        hoja._qb_pasar_mediciones(forzar=True)
+        self.assertTrue(libro._qb_en_odoo())

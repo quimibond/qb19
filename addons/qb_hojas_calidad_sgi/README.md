@@ -31,6 +31,12 @@ El PPAP (elementos 9, 10 y 11 en una revalidación) ya lee esas inspecciones: re
 fuera de tolerancia y Cpk con 25 mediciones o más. Calidad las ve también en Calidad → Inspecciones (lista, pivote,
 gráfica).
 
+**Desde 1.2.0** el código que pasa la hoja a inspecciones (`volcado.py`) y el lector (`libro.py`) viven en
+`qb_calidad_drive`, que lee los mismos libros cuando Calidad los tiene en Google Drive. Este puente además le avisa a
+Drive cuándo un artículo ya se captura en Odoo: en cuanto un libro de Odoo del mismo tipo y artículo pasa mediciones,
+el libro de Drive deja de leerse (conserva lo que ya pasó). La celda del libro pasó de `qb_hoja_ref` a `qb_libro_ref`
+(la migración la copia).
+
 ## Dónde se ve
 
 Calidad → Laboratorio tela acabada → **Libros y mediciones**: cada libro con la última lectura, cuántas mediciones
@@ -38,7 +44,7 @@ pasó, qué no pudo leer y el botón «Pasar mediciones ahora».
 
 ## Cómo lee la hoja de cálculo
 
-Odoo Spreadsheet guarda un JSON base más las revisiones de cada usuario. `models/libro.py` (Python puro, con pruebas en
+Odoo Spreadsheet guarda un JSON base más las revisiones de cada usuario. `qb_calidad_drive/models/libro.py` (Python puro, con pruebas en
 `tests_puros/hojas_calidad`) aplica las revisiones vigentes (captura, borrado, deshacer y rehacer, insertar y quitar
 renglones o columnas, mover rangos) y lee el contenido tecleado; las fórmulas no cuentan como medición. Un comando que no
 interpreta queda anotado en la lectura del libro.
