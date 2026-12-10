@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <!-- Las carpetas de Calidad que mandó Jose el 9-dic-2026. Sin la llave de la cuenta de servicio, la lectura
+         solo anota que falta. -->
+    <record id="carpeta_rama" model="qb.calidad.drive.carpeta">
+        <field name="name">Libros de Rama (Calidad)</field>
+        <field name="folder_id">1GSPCK-67rM7jscgRcX5oyft6htNRsfAR</field>
+        <field name="tipo">rama</field>
+    </record>
+    <record id="carpeta_inspeccion" model="qb.calidad.drive.carpeta">
+        <field name="name">Libros de Inspección (Calidad)</field>
+        <field name="folder_id">1TYy4lhIhJKK4BUSzSFNol2ggiDilEFET</field>
+        <field name="tipo">inspeccion</field>
+    </record>
+</odoo>

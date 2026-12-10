@@ -1,0 +1,102 @@
+# -*- coding: utf-8 -*-
+"""Lectura de una carpeta de Drive con un cliente de prueba (sin red). Mediciones inventadas para la prueba."""
+from unittest.mock import patch
+
+from odoo.tests import TransactionCase, tagged
+
+
+def _captura(articulo, peso_g='50'):
+    filas = [[''] * 8 for _ in range(12)]
+    for (c, r), v in {(0, 0): 'ARTICULO', (1, 0): articulo,
+                      (0, 2): 'PESO', (1, 2): 'gr/m2', (2, 2): 'MT001', (3, 2): '38 +5/-3', (4, 2): 1, (4, 3): 2,
+                      (0, 7): 'DATOS', (2, 7): 'FECHA', (4, 7): 1, (2, 8): '# ORDEN', (2, 9): '# ROLLO',
+                      (5, 2): 39, (5, 3): 41, (5, 7): 46000, (5, 9): 'NO-EXISTE-0001',
+                      (6, 2): peso_g, (6, 7): 46001}.items():
+        filas[r][c] = v
+    return filas
+
+
+class _Cliente:
+    def __init__(self, archivos, hojas):
+        self.archivos, self.hojas = archivos, hojas
+
+    def listar(self, folder_id):
+        return list(self.archivos)
+
+    def valores(self, file_id, hoja):
+        return self.hojas.get(file_id)
+
+
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi', 'qb_calidad_drive')
+class TestLeerDrive(TransactionCase):
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.producto = cls.env['product.product'].create({'name': 'Tela prueba Drive', 'default_code': 'WJ997DRIVE',
+                                                          'type': 'consu'})
+        cls.carpeta = cls.env['qb.calidad.drive.carpeta'].create({'name': 'Prueba', 'folder_id': 'carpeta-prueba',
+                                                                  'tipo': 'rama'})
+
+    def _leer(self, archivos, hojas):
+        with patch.object(type(self.env['qb.calidad.drive.carpeta']), '_qb_cliente',
+                          lambda s: _Cliente(archivos, hojas)):
+            self.carpeta._qb_leer()
+        return self.env['qb.calidad.drive.libro'].with_context(active_test=False).search(
+            [('carpeta_id', '=', self.carpeta.id)])
+
+    def _archivo(self, fid, nombre, t='2026-12-01T10:00:00.000Z'):
+        return {'id': fid, 'name': nombre, 'mimeType': 'application/vnd.google-apps.spreadsheet',
+                'modifiedTime': t, 'ruta': ''}
+
+    def test_01_lee_principal_omite_base_y_copias(self):
+        libros = self._leer(
+            [self._archivo('a', 'WJ997-175 RAMA.'), self._archivo('b', 'BASE RAMA'),
+             self._archivo('c', 'WJ997-175 RAMA (1)')],
+            {'a': _captura('WJ997DRIVE'), 'b': _captura('WJ997DRIVE'), 'c': _captura('WJ997DRIVE')})
+        a = libros.filtered(lambda lib: lib.file_id == 'a')
+        self.assertEqual(a.estado, 'leido')
+        self.assertEqual(a.product_id, self.producto)
+        self.assertEqual(len(a.check_ids), 2)
+        peso = a.check_ids.filtered(lambda c: c.qb_libro_ref.endswith('columna F · PESO'))
+        self.assertAlmostEqual(peso.measure, 40.0)
+        self.assertEqual(peso.point_id.sgi_characteristic, 'PESO · RAMA')
+        self.assertEqual(peso.point_id.measure_frequency_type, 'on_demand')
+        self.assertEqual(a.check_ids.filtered(lambda c: 'columna G' in c.qb_libro_ref).quality_state, 'fail')
+        self.assertEqual(set((libros - a).mapped('estado')), {'omitido'})
+        self.assertFalse((libros - a).check_ids)
+
+    def test_02_mismo_articulo_gana_el_mas_reciente(self):
+        libros = self._leer(
+            [self._archivo('a', 'WJ997 RAMA', '2026-11-01T10:00:00Z'),
+             self._archivo('b', 'WJ997 RAMA NUEVO', '2026-12-05T10:00:00Z')],
+            {'a': _captura('WJ997DRIVE'), 'b': _captura('WJ997DRIVE')})
+        a, b = (libros.filtered(lambda lib, f=f: lib.file_id == f) for f in ('a', 'b'))
+        self.assertEqual((a.estado, b.estado), ('omitido', 'leido'))
+        self.assertFalse(a.check_ids)
+        self.assertEqual(len(b.check_ids), 2)
+
+    def test_03_sin_cambios_no_relee_y_cambio_corrige(self):
+        archivos = [self._archivo('a', 'WJ997 RAMA')]
+        libro = self._leer(archivos, {'a': _captura('WJ997DRIVE')})
+        leido = libro.leido_el
+        self._leer(archivos, {'a': _captura('WJ997DRIVE', peso_g='40')})
+        self.assertEqual(libro.leido_el, leido)  # misma versión de Drive: no se baja otra vez
+        self._leer([self._archivo('a', 'WJ997 RAMA', '2026-12-09T10:00:00Z')], {'a': _captura('WJ997DRIVE', '40')})
+        self.assertEqual(libro.check_ids.filtered(lambda c: 'columna G' in c.qb_libro_ref).quality_state, 'pass')
+
+    def test_04_sin_producto_y_archivo_quitado(self):
+        libro = self._leer([self._archivo('a', 'XX RAMA')], {'a': _captura('NO-EXISTE-EN-ODOO')})
+        self.assertEqual(libro.estado, 'error')
+        self.assertIn('NO-EXISTE-EN-ODOO', libro.motivo)
+        self._leer([], {})
+        self.assertFalse(libro.active)
+
+    def test_05_ppap_ve_las_mediciones_de_drive(self):
+        self._leer([self._archivo('a', 'WJ997 RAMA')], {'a': _captura('WJ997DRIVE')})
+        partner = self.env['res.partner'].create({'name': 'CLIENTE DRIVE', 'is_company': True})
+        ppap = self.env['sgi.ppap'].with_context(sgi_ppap_no_fill=True).create({
+            'partner_id': partner.id, 'product_tmpl_id': self.producto.product_tmpl_id.id, 'level': '3',
+            'reason': 'recertificacion'})
+        stats = {st['name']: st for st in ppap._sgi_production_stats()}
+        self.assertEqual(stats['PESO · RAMA']['n'], 2)

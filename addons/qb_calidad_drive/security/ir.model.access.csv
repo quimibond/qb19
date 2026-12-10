@@ -1,0 +1,5 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_qb_calidad_drive_carpeta_user,carpeta usuario,model_qb_calidad_drive_carpeta,quality.group_quality_user,1,0,0,0
+access_qb_calidad_drive_carpeta_manager,carpeta gerente,model_qb_calidad_drive_carpeta,quality.group_quality_manager,1,1,1,1
+access_qb_calidad_drive_libro_user,libro usuario,model_qb_calidad_drive_libro,quality.group_quality_user,1,0,0,0
+access_qb_calidad_drive_libro_manager,libro gerente,model_qb_calidad_drive_libro,quality.group_quality_manager,1,1,1,1
