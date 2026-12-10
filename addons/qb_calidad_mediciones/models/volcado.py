@@ -10,6 +10,7 @@ from datetime import date
 from odoo import api, fields, models
 
 from odoo.addons.qb_calidad_drive.models import libro as lector
+from odoo.addons.qb_calidad_drive.models.volcado import SIN_CHATTER
 
 from . import calculos
 
@@ -58,7 +59,7 @@ class QbCalidadVolcado(models.AbstractModel):
 
     @api.model
     def _qb_volcar(self, celdas, producto, tipo, origen, ref_base, existentes, vals_origen):
-        este = self.with_context(qb_volcado_producto=producto.id, qb_lotes_cache={})
+        este = self.with_context(qb_volcado_producto=producto.id, qb_lotes_cache={}, **SIN_CHATTER)
         partes = super(QbCalidadVolcado, este)._qb_volcar(
             celdas, producto, tipo, origen, ref_base, existentes, vals_origen)
         este._qb_completar_datos(celdas, tipo, ref_base)

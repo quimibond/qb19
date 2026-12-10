@@ -32,7 +32,8 @@ Al pasar un libro se revisan sus mediciones con **fecha del libro** («FECHA» d
 `qb_calidad_mediciones.alertas_desde` hasta hoy (se pone sola con la fecha de instalación: el historial no avisa;
 vaciarlo apaga los avisos). Un rollo sin fecha en el libro (o con una que no se entiende) no avisa ni entra a la carta
 ni al tablero de capacidad: su fecha de medición sería la de la lectura (en main, 10-dic-2026, eso abrió ~10,500 avisos
-de todo el historial; 1.0.3 los borra y vuelve a leer):
+de todo el historial; 1.0.3 los borra y vuelve a leer). Desde 1.0.4 los datos del rollo se escriben sin notas en el
+chatter de la inspección:
 
 * **Fuera de especificación**: un rollo cuyo promedio cae fuera de la tolerancia del libro.
 * **Fuera de control** (manual SPC de AIAG, carta de individuales con todos los rollos del punto, mínimo 20): un rollo

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Quimibond - Libros de Calidad en Google Drive (mediciones para PPAP)',
-    'version': '19.0.1.0.6',
+    'version': '19.0.1.0.7',
     'license': 'OPL-1',
     'category': 'Manufacturing/Quality',
     'summary': 'Lee cada hora los libros de Rama y de Revisión de tela acabada que Calidad lleva en Google Drive y '
