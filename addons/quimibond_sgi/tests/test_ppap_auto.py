@@ -206,6 +206,30 @@ class TestPpapAuto(TransactionCase):
         self.assertIn('Ppk', el11.source_note)
         ppap.action_sgi_build_package()
 
+    def test_15_no_conforme_del_desarrollo_no_se_tapa_con_produccion(self):
+        """57.210.0: la corrida del desarrollo salió fuera de especificación; las mediciones de producción
+        dentro de tolerancia no dejan «Listo» el elemento 9 (sí en una revalidación)."""
+        dev = self._dev()
+        dev.sgi_dev_line_ids.filtered(lambda l: l.caracteristica_id == self.car_masa).write(
+            {'run_1': 175.0, 'run_2': 176.0, 'run_3': 174.0})
+        masa = dev.sgi_dev_line_ids.filtered(lambda l: l.caracteristica_id == self.car_masa)
+        self.assertEqual(masa.run_result, 'no_conforme')
+        team = self.env['quality.alert.team'].create({'name': 'Calidad PPAP 15'})
+        point = self.env['quality.point'].create({
+            'title': 'Masa por unidad de área', 'sgi_characteristic': 'Masa', 'team_id': team.id,
+            'test_type_id': self.env.ref('quality_control.test_type_measure').id,
+            'product_ids': [(4, self.tela.id)], 'tolerance_min': 140.0, 'tolerance_max': 160.0,
+            'picking_type_ids': [(4, self.env.ref('stock.picking_type_in').id)]})
+        for i in range(5):
+            self.env['quality.check'].create({'point_id': point.id, 'team_id': team.id, 'product_id': self.tela.id,
+                                              'measure': 149.0 + (i % 3), 'quality_state': 'pass'})
+        nuevo = self._ppap()
+        el9 = self._el(nuevo, 9)
+        self.assertEqual(el9.state, 'pendiente', el9.source_note)
+        self.assertIn('no conformes', el9.source_note)
+        reval = self._ppap(reason='recertificacion')
+        self.assertEqual(self._el(reval, 9).state, 'listo', "La revalidación se dictamina con producción")
+
     def test_14_precision_de_calidad_a_cuatro_decimales(self):
         self.env['sgi.ppap']._sgi_quality_precision()
         self.assertGreaterEqual(self.env.ref('quality.decimal_quality').digits, 4)

@@ -19,6 +19,15 @@ Retirado, Seguridad, Migración, Datos de producción.
 Búsqueda de código sin uso y repetido (Jose, 10-dic). De 2,941 campos y todos los métodos del SGI, sin
 referencia en el repositorio ni en las vistas de producción quedaron solo estos.
 
+Revisión de lo nuevo de PPAP y AMEF (Jose, 10-dic).
+
+### Corregido
+- PPAP, elementos 9 y 10: un resultado **no conforme** de la corrida del desarrollo ya no queda «Listo» porque
+  haya mediciones de producción dentro de tolerancia. Solo la revalidación se dictamina con producción.
+- Revalidación anual de PPAP: si el PPAP de una parte no se puede crear, las demás partes se revalidan igual y
+  la falla queda en «Fallas de procesos automáticos» (antes una sola falla deshacía toda la corrida de la noche).
+- Paquete PPAP: un anexo PDF sin contenido ya no detiene «Generar paquete».
+
 ### Retirado
 - Métodos que nadie llama (ni código, ni vistas, ni datos): `_sgi_product` de las fichas de proceso,
   `sgi.dev.coa.action_open_lines`, `sgi.format.map._revision_of` (compatibilidad de antes de

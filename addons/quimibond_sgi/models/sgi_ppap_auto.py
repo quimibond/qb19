@@ -460,11 +460,12 @@ class SgiPpapAuto(models.Model):
 
     # 9. Resultados dimensionales
     def _sgi_source_09(self, project):
-        return self._sgi_prod_fallback(self._sgi_results_found(project, True, "dimensiones"), True)
+        return self._sgi_prod_fallback(self._sgi_results_found(project, True, "dimensiones"), True, project)
 
     # 10. Material y desempeño
     def _sgi_source_10(self, project):
-        found = self._sgi_prod_fallback(self._sgi_results_found(project, False, "material y desempeño"), False)
+        found = self._sgi_prod_fallback(self._sgi_results_found(project, False, "material y desempeño"), False,
+                                        project)
         coas = project.sgi_dev_coa_ids.filtered(lambda c: c.state == 'emitido') if project else None
         if coas and found[1]:
             coa = coas.sorted('id')[-1]
@@ -560,9 +561,14 @@ class SgiPpapAuto(models.Model):
         if prec and prec.digits < 4:
             prec.sudo().digits = 4
 
-    def _sgi_prod_fallback(self, found, dimensional):
+    def _sgi_prod_fallback(self, found, dimensional, project=None):
         """Si el desarrollo no da resultados, los de producción (mediciones de los puntos de control)."""
         if found and found[1]:
+            return found
+        # 57.210.0: un resultado no conforme de la corrida del desarrollo no se tapa con las mediciones de
+        # producción (salía «Listo» con la nota de producción). Solo la revalidación se dictamina con producción.
+        if self.reason != 'recertificacion' and self._sgi_result_lines(project, dimensional).filtered(
+                lambda l: l.run_result == 'no_conforme'):
             return found
         stats = [st for st in self._sgi_production_stats() if st['dimensional'] == dimensional]
         if not stats:
@@ -703,7 +709,7 @@ class SgiPpapAuto(models.Model):
         }
         out, seen = [], set()
         for element in self.sudo().element_ids.sorted('sequence'):
-            for anexo in element.attachment_ids.filtered(lambda a: a.mimetype == 'application/pdf'):
+            for anexo in element.attachment_ids.filtered(lambda a: a.mimetype == 'application/pdf' and a.datas):
                 out.append(("%02d %s - %s" % (element.sequence, element.name, anexo.name), base64.b64decode(anexo.datas)))
             rec = element.source_ref
             if self.sgi_process_confidential and element.template_id.sequence in (5, 6, 7):

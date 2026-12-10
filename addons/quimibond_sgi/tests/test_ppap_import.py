@@ -6,6 +6,8 @@ from datetime import datetime
 
 from dateutil.relativedelta import relativedelta
 
+from unittest.mock import patch
+
 from odoo import fields
 from odoo.tests import TransactionCase, tagged
 
@@ -80,3 +82,30 @@ class TestPpapImport(TransactionCase):
         self.assertEqual(created.reason, 'recertificacion')
         self.assertEqual(created.sgi_revalidation_of_id, old)
         self.assertFalse(self.env['sgi.ppap'].cron_sgi_ppap_revalidation(), "No se repite con una abierta")
+
+    def test_03_una_parte_que_falla_no_detiene_la_revalidacion(self):
+        """57.210.0: si el PPAP de una parte no se puede crear, las demás se crean y la falla queda registrada."""
+        self.partner.write({'sgi_requires_ppap': True, 'sgi_ppap_level': '3'})
+        otra = self.env['product.product'].create({'name': 'tela listado 2', 'default_code': 'WJ998LISTADO',
+                                                   'type': 'consu'})
+        today = fields.Date.today()
+        Ppap = self.env['sgi.ppap'].with_context(sgi_ppap_no_fill=True)
+        viejos = Ppap.create([{
+            'partner_id': self.partner.id, 'product_tmpl_id': tmpl.id, 'level': '3', 'reason': 'solicitud_cliente',
+            'state': 'aprobado', 'sgi_is_history': True, 'date_submitted': today - relativedelta(months=12),
+            'date_decision': today - relativedelta(months=11, days=20),
+        } for tmpl in (self.tela.product_tmpl_id, otra.product_tmpl_id)])
+        mala = otra.product_tmpl_id
+        original = type(self.env['sgi.ppap'])._sgi_fill_from_odoo
+
+        def _fill(records, post=False):
+            if mala in records.product_tmpl_id:
+                raise ValueError("ruta rota de prueba")
+            return original(records, post=post)
+
+        antes = self.env['sgi.cron.failure'].search_count([])
+        with patch.object(type(self.env['sgi.ppap']), '_sgi_fill_from_odoo', _fill):
+            created = self.env['sgi.ppap'].cron_sgi_ppap_revalidation()
+        self.assertEqual(created.product_tmpl_id, self.tela.product_tmpl_id, "La parte sana sí se revalida")
+        self.assertEqual(self.env['sgi.cron.failure'].search_count([]), antes + 1)
+        self.assertEqual(len(viejos), 2)
