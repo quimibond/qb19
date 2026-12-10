@@ -13,6 +13,7 @@ Sacado de los `<menuitem>` del núcleo y los satélites, ordenado por secuencia 
   - **Planes de control** — `sgi.control.plan`
   - **AMEF** — `sgi.fmea`
   - **PPAP** — `sgi.ppap`
+  - **Importar listado de PPAP** — `sgi.ppap.import`
   - **Metrología**
     - **Equipos de medición** — `maintenance.equipment`
     - **Equipos de laboratorio** — `maintenance.equipment`
@@ -155,7 +156,7 @@ Sacado de los `<menuitem>` del núcleo y los satélites, ordenado por secuencia 
 - **SGI en planta** — `sgi_floor_kiosk_action`; grupos: quimibond_sgi.group_sgi_floor_tablet, quimibond_sgi.group_sgi_manager
 - **Valor del inventario por mes** — `sgi.inventory.value`; bajo `account.menu_finance_reports`
 
-## Acciones (142)
+## Acciones (143)
 
 | Acción | Tipo | Título | Modelo | Vistas | Ayuda de pantalla vacía | Archivo |
 |---|---|---|---|---|---|---|
@@ -273,6 +274,7 @@ Sacado de los `<menuitem>` del núcleo y los satélites, ordenado por secuencia 
 | `quimibond_sgi.sgi_policy_action` | act_window | Política integral | `sgi.policy` | list,sgi_diagram,form | sí | `addons/quimibond_sgi/views/sgi_policy_views.xml` |
 | `quimibond_sgi.sgi_ppap_action` | act_window | PPAP | `sgi.ppap` | list,form | sí | `addons/quimibond_sgi/views/sgi_ppap_views.xml` |
 | `quimibond_sgi.sgi_ppap_element_template_action` | act_window | Elementos PPAP | `sgi.ppap.element.template` | list | sí | `addons/quimibond_sgi/views/sgi_ppap_views.xml` |
+| `quimibond_sgi.sgi_ppap_import_action` | act_window | Importar listado de PPAP | `sgi.ppap.import` | form |  | `addons/quimibond_sgi/views/sgi_ppap_import_views.xml` |
 | `quimibond_sgi.sgi_process_action` | act_window | Mapa de procesos | `sgi.process` | sgi_diagram,kanban,list,hierarchy,form | sí | `addons/quimibond_sgi/views/sgi_process_views.xml` |
 | `quimibond_sgi.sgi_process_activity_action` | act_window | Actividades | `sgi.process.activity` | list,kanban,sgi_diagram,hierarchy,form | sí | `addons/quimibond_sgi/views/sgi_process_procedure_views.xml` |
 | `quimibond_sgi.sgi_process_flow_list_action` | act_window | Flujos entre procesos | `sgi.process.flow` | list,form | sí | `addons/quimibond_sgi/views/sgi_process_views.xml` |
@@ -302,7 +304,7 @@ Sacado de los `<menuitem>` del núcleo y los satélites, ordenado por secuencia 
 | `quimibond_sgi_mapa.sgi_mapa_load_wizard_action` | act_window | Cargar mapa de procesos | `sgi.mapa.load.wizard` | form |  | `addons/quimibond_sgi_mapa/views/sgi_mapa_views.xml` |
 | `quimibond_sgi_revisado.mrp_revision_log_action_pareto` | act_window | Pareto de defectos de revisado | `mrp.revision.log` | pivot,graph,list | sí | `addons/quimibond_sgi_revisado/views/mrp_revision_log_views.xml` |
 
-## Vistas por modelo (452; 82 heredan de otra vista, 0 de su propio módulo)
+## Vistas por modelo (453; 82 heredan de otra vista, 0 de su propio módulo)
 
 | Modelo | Vista | Tipo | Hereda de | Archivo |
 |---|---|---|---|---|
@@ -695,6 +697,7 @@ Sacado de los `<menuitem>` del núcleo y los satélites, ordenado por secuencia 
 | `sgi.ppap` | `quimibond_sgi.sgi_ppap_view_search` | search |  | `addons/quimibond_sgi/views/sgi_ppap_views.xml` |
 | `sgi.ppap.element.template` | `quimibond_sgi.sgi_ppap_element_template_view_list` | list |  | `addons/quimibond_sgi/views/sgi_ppap_views.xml` |
 | `sgi.ppap.element.template` | `quimibond_sgi.sgi_ppap_element_template_view_search` | search |  | `addons/quimibond_sgi/views/sgi_ppap_views.xml` |
+| `sgi.ppap.import` | `quimibond_sgi.sgi_ppap_import_view_form` | form |  | `addons/quimibond_sgi/views/sgi_ppap_import_views.xml` |
 | `sgi.process` | `quimibond_sgi.sgi_process_view_form` | form |  | `addons/quimibond_sgi/views/sgi_process_views.xml` |
 | `sgi.process` | `quimibond_sgi.sgi_process_view_hierarchy` | hierarchy |  | `addons/quimibond_sgi/views/sgi_hierarchy_views.xml` |
 | `sgi.process` | `quimibond_sgi.sgi_process_view_kanban` | kanban |  | `addons/quimibond_sgi/views/sgi_process_views.xml` |
