@@ -139,3 +139,29 @@ class TestLeerDrive(TransactionCase):
         self.assertEqual(Volcado._qb_limites(punto), (-3.0, 3.0))
         punto = self.env['quality.point'].new({'tolerance_min': 0.0, 'tolerance_max': 0.0})
         self.assertEqual(Volcado._qb_limites(punto), (None, None))
+
+    def test_09_ppap_tabla_de_rollos_y_plan_de_control(self):
+        """1.0.5: la tabla de 10 rollos lee las columnas del libro y, sin plan, se arma uno en borrador."""
+        self._leer([self._archivo('a', 'WJ997 RAMA')], {'a': _captura('WJ997DRIVE')})
+        tmpl = self.producto.product_tmpl_id
+        self.assertFalse(tmpl.sgi_control_plan_id)
+        partner = self.env['res.partner'].create({'name': 'CLIENTE TABLA DRIVE', 'is_company': True})
+        ppap = self.env['sgi.ppap'].create({'partner_id': partner.id, 'product_tmpl_id': tmpl.id, 'level': '3',
+                                            'reason': 'recertificacion'})
+        plan = tmpl.sgi_control_plan_id
+        self.assertTrue(plan, "Se arma el plan desde los libros")
+        self.assertEqual(plan.state, 'borrador', "Nunca vigente solo: Calidad lo libera")
+        self.assertEqual(plan.point_ids.mapped('sgi_characteristic'), ['PESO · RAMA'])
+        self.assertIn('por definir', plan.notes)
+        el7 = ppap.element_ids.filtered(lambda e: e.template_id.sequence == 7)
+        self.assertEqual(el7.state, 'pendiente')
+        fila = ppap.sample_ids
+        self.assertEqual(len(fila), 1)
+        self.assertEqual(fila.spec, '38 +5/-3', "La especificación como la escribió Calidad")
+        self.assertEqual((fila.n, fila.measured[:2]), (2, 'xx'))
+        self.assertAlmostEqual(fila.v1, 40.0)
+        self.assertAlmostEqual(fila.v2, 50.0)
+        self.assertEqual(fila.result, 'no_ok')
+        # Un segundo llenado no arma otro plan.
+        ppap.action_sgi_fill()
+        self.assertEqual(self.env['sgi.control.plan'].search_count([('product_tmpl_ids', 'in', tmpl.ids)]), 1)
