@@ -202,4 +202,10 @@ class TestPpapAuto(TransactionCase):
         stats = ppap._sgi_production_stats()
         self.assertTrue(stats[0]['dimensional'])
         self.assertGreater(stats[0]['cpk'], 1.33)
+        self.assertGreater(stats[0]['ppk'], 1.33)
+        self.assertIn('Ppk', el11.source_note)
         ppap.action_sgi_build_package()
+
+    def test_14_precision_de_calidad_a_cuatro_decimales(self):
+        self.env['sgi.ppap']._sgi_quality_precision()
+        self.assertGreaterEqual(self.env.ref('quality.decimal_quality').digits, 4)

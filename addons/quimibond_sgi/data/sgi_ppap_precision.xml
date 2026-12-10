@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- 57.208.0: «Quality Tests» a 4 decimales para el estudio de habilidad (espesor en mm). Corre en cada
+         actualización y solo sube la precisión. -->
+    <function model="sgi.ppap" name="_sgi_quality_precision"/>
+</odoo>

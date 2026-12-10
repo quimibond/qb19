@@ -28,6 +28,8 @@ from markupsafe import Markup
 from odoo import api, fields, models
 from odoo.exceptions import UserError
 
+from .sgi_capability import capacidad
+
 # Claves del catálogo de características (ficha técnica) que cuentan como resultados dimensionales
 # (elemento 9); las demás características medidas van a material y desempeño (elemento 10). Se cambia
 # con el parámetro del sistema ``quimibond_sgi.ppap_codigos_dimensionales`` (claves separadas por coma).
@@ -472,11 +474,15 @@ class SgiPpapAuto(models.Model):
     def _sgi_source_11(self, project):
         pilots = project.sgi_dev_pilot_ids if project else None
         if not pilots:
-            stats = [st for st in self._sgi_production_stats() if st['n'] >= SPC_MIN_N and st['cpk'] is not None]
+            # 57.208.0: el dictamen va con Ppk (AIAG PPAP 4a ed., estudios iniciales); se reportan Ppk y Cpk
+            # como en el estudio de habilidad de Calidad.
+            stats = [st for st in self._sgi_production_stats() if st['n'] >= SPC_MIN_N and st['ppk'] is not None]
             if stats:
-                low = [st for st in stats if st['cpk'] < SPC_MIN_CPK]
+                low = [st for st in stats if st['ppk'] < SPC_MIN_CPK]
                 note = "Producción de los últimos %d meses: %s." % (PROD_MONTHS, ", ".join(
-                    "%s Cpk %.2f (n=%d)" % (st['name'], st['cpk'], st['n']) for st in stats))
+                    "%s Ppk %.2f, Cpk %s (n=%d)" % (
+                        st['name'], st['ppk'], '%.2f' % st['cpk'] if st['cpk'] is not None else '—', st['n'])
+                    for st in stats))
                 return (None, False if low else 'listo', note + (" Debajo de %.2f: %s." % (
                     SPC_MIN_CPK, ", ".join(st['name'] for st in low)) if low else ""))
             return (None, False, "Sin pilotaje del desarrollo ni mediciones de producción en Odoo (puntos de "
@@ -493,8 +499,11 @@ class SgiPpapAuto(models.Model):
     # 57.206.0: en una revalidación los resultados salen de producción, no del desarrollo: las mediciones
     # de los puntos de control (quality.check con medida) de los lotes del producto.
     def _sgi_production_stats(self):
-        """[{name, unit, dimensional, n, mean, sd, min, max, lsl, usl, fails, cpk, lots}] por punto de control
-        con medida, de los últimos PROD_MONTHS meses. Sin mediciones, lista vacía."""
+        """[{name, unit, dimensional, n, mean, sd, sd_within, min, max, lsl, usl, fails, pp, ppk, cp, cpk,
+        lots}] por punto de control con medida, de los últimos PROD_MONTHS meses por fecha de control (sin ella, de alta).
+        57.208.0: como el estudio de habilidad de Calidad (``sgi_capability``): Pp/Ppk con la desviación
+        total y Cp/Cpk con la desviación dentro (rango móvil ÷ d2, en el orden en que se midió).
+        Sin mediciones, lista vacía."""
         self.ensure_one()
         variants = self._sgi_variants()
         if not variants:
@@ -502,7 +511,9 @@ class SgiPpapAuto(models.Model):
         since = fields.Datetime.now() - relativedelta(months=PROD_MONTHS)
         checks = self.env['quality.check'].search([
             ('product_id', 'in', variants.ids), ('test_type', '=', 'measure'),
-            ('quality_state', 'in', ('pass', 'fail')), ('create_date', '>=', since)])
+            ('quality_state', 'in', ('pass', 'fail')),
+            '|', ('control_date', '>=', since), '&', ('control_date', '=', False), ('create_date', '>=', since)],
+            order='control_date, create_date, id')
         words = [w.strip().lower() for w in self.env['ir.config_parameter'].sudo().get_param(
             'quimibond_sgi.ppap_palabras_dimensionales',
             'masa,peso,gramaje,ancho,espesor,densidad,hilos,rendimiento').split(',') if w.strip()]
@@ -510,25 +521,25 @@ class SgiPpapAuto(models.Model):
         for point in checks.point_id:
             mine = checks.filtered(lambda c: c.point_id == point)
             values = mine.mapped('measure')
-            n = len(values)
-            mean = sum(values) / n
-            sd = (sum((v - mean) ** 2 for v in values) / (n - 1)) ** 0.5 if n > 1 else 0.0
             lsl, usl = point.tolerance_min, point.tolerance_max
-            cpk = None
-            if n > 1 and sd and (lsl or usl):
-                sides = []
-                if usl:
-                    sides.append((usl - mean) / (3 * sd))
-                if lsl:
-                    sides.append((mean - lsl) / (3 * sd))
-                cpk = min(sides)
+            cap = capacidad(values, lsl or None, usl or None)
             name = point.sgi_characteristic or point.title or point.name
             out.append({'name': name, 'unit': point.norm_unit or '',
                         'dimensional': any(w in (name or '').lower() for w in words),
-                        'n': n, 'mean': mean, 'sd': sd, 'min': min(values), 'max': max(values),
+                        'n': cap['n'], 'mean': cap['media'], 'sd': cap['sd'] or 0.0,
+                        'sd_within': cap['sd_dentro'] or 0.0, 'min': min(values), 'max': max(values),
                         'lsl': lsl, 'usl': usl, 'fails': len(mine.filtered(lambda c: c.quality_state == 'fail')),
-                        'cpk': cpk, 'lots': ", ".join(mine.lot_ids.mapped('name')[:10])})
+                        'pp': cap['pp'], 'ppk': cap['ppk'], 'cp': cap['cp'], 'cpk': cap['cpk'],
+                        'lots': ", ".join(mine.lot_ids.mapped('name')[:10])})
         return out
+
+    @api.model
+    def _sgi_quality_precision(self):
+        """57.208.0: las mediciones de Calidad con 4 decimales. «Quality Tests» viene con 2 y redondeaba el
+        espesor (0.3975 mm → 0.40) y el estudio de habilidad salía mal. Solo sube, nunca baja."""
+        prec = self.env.ref('quality.decimal_quality', raise_if_not_found=False)
+        if prec and prec.digits < 4:
+            prec.sudo().digits = 4
 
     def _sgi_prod_fallback(self, found, dimensional):
         """Si el desarrollo no da resultados, los de producción (mediciones de los puntos de control)."""
