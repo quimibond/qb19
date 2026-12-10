@@ -34,6 +34,14 @@ Revisión de lo nuevo de PPAP y AMEF (Jose, 10-dic).
   `sgi_live_parts`), `sgi.my.pending._sgi_summary`, `_sgi_pending_by_employee`,
   `action_mp_instruction` de la pantalla de Mi procedimiento y `sgi.ppap.element.action_sgi_open_source`.
 
+## 19.0.57.210.1 — 2026-12-10
+
+### Corregido
+
+- Los resultados de producción (elementos 9 a 11) y la tabla de 10 rollos solo toman inspecciones con fecha de
+  control: una sin fecha ya no entra a la ventana de meses por su fecha de alta (en main, las mediciones de los
+  libros sin fecha caían como si fueran del día de la lectura).
+
 ## 19.0.57.210.0 — 2026-12-10
 
 Jose (10-dic): seguir automatizando el PPAP mientras se leen los libros de Calidad.

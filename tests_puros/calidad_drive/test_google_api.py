@@ -58,6 +58,14 @@ def test_articulo_con_acento_y_dos_puntos():
     assert g.articulo_del_libro({(0, 5): 'ARTICULO', (1, 5): 'X'}) is None
 
 
+def test_articulo_sin_etiqueta():
+    """Libros de Inspección sin «ARTICULO» en A1 (vacía o con la orden): la clave del primer renglón."""
+    assert g.articulo_del_libro({(2, 0): 'WC090Q11JNT168', (7, 0): 'PRODUCTORA DE NO TEJIDOS QUIMIBOND'}) == \
+        'WC090Q11JNT168'
+    assert g.articulo_del_libro({(0, 0): '20689-J', (2, 0): 'WJ060Q21JNT170'}) == 'WJ060Q21JNT170'
+    assert g.articulo_del_libro({(0, 0): 'PRODUCTORA', (2, 3): 'WJ060Q21JNT170'}) is None
+
+
 def test_libro_de_drive_pasa_por_el_lector():
     """Lo que baja de Sheets (números y fechas como número de serie) da los mismos rollos que el libro de Odoo."""
     filas = [[''] * 8 for _ in range(12)]
