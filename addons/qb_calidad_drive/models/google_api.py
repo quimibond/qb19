@@ -163,7 +163,18 @@ def articulo_del_libro(celdas):
                 valor = celdas.get((c2, r))
                 if valor and _norm(valor) != 'ARTICULO':
                     return valor.strip().upper()
+    # 1.0.6: varios libros de Inspección no traen la etiqueta «ARTICULO» (A1 vacía o con la orden, «20689-J»):
+    # la clave del renglón 1 con forma de clave de artículo («WC090Q11JNT168»).
+    for (c, r), texto in sorted(celdas.items(), key=lambda kv: (kv[0][1], kv[0][0])):
+        if r > 0:
+            break
+        valor = str(texto or '').strip().upper()
+        if _CLAVE.match(valor):
+            return valor
     return None
+
+
+_CLAVE = re.compile(r'^I?[A-Z]{1,3}\d{3}[A-Z]\d{2}[A-Z0-9]{3,}$')
 
 
 # Nombres que no son el libro principal de un artículo: plantillas, desarrollos y copias o versiones.

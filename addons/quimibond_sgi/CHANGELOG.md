@@ -31,6 +31,14 @@ Revisión del SGI por persona (Jose, 9-dic): la firma electrónica es donde la g
 
 - `migrations/19.0.57.211.0/post-migrate.py` corre `_sgi_conectar()` otra vez y luego `_sgi_auto_close()`. Idempotente.
 
+## 19.0.57.210.1 — 2026-12-10
+
+### Corregido
+
+- Los resultados de producción (elementos 9 a 11) y la tabla de 10 rollos solo toman inspecciones con fecha de
+  control: una sin fecha ya no entra a la ventana de meses por su fecha de alta (en main, las mediciones de los
+  libros sin fecha caían como si fueran del día de la lectura).
+
 ## 19.0.57.210.0 — 2026-12-10
 
 Jose (10-dic): seguir automatizando el PPAP mientras se leen los libros de Calidad.
