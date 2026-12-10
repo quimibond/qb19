@@ -36,6 +36,14 @@ Revisión de lo nuevo de PPAP y AMEF (Jose, 10-dic).
   `sgi_live_parts`), `sgi.my.pending._sgi_summary`, `_sgi_pending_by_employee`,
   `action_mp_instruction` de la pantalla de Mi procedimiento y `sgi.ppap.element.action_sgi_open_source`.
 
+## 19.0.57.210.2 — 2026-12-10
+
+### Corregido
+
+- PPAP, elemento 1: con fichas técnicas anteriores a la 2.33.0 (sin estado de ficha, como en producción) llenar o
+  crear un PPAP tronaba al leer `estado`. Ahora el elemento queda Pendiente con la nota para que el equipo confirme
+  que la ficha está vigente.
+
 ## 19.0.57.210.1 — 2026-12-10
 
 ### Corregido

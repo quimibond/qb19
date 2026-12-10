@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Quimibond - Aprovechar las mediciones de Calidad (Cpk, avisos, ficha, CoA, trazabilidad)',
-    'version': '19.0.1.0.2',
+    'version': '19.0.1.0.4',
     'license': 'OPL-1',
     'category': 'Manufacturing/Quality',
     'summary': 'Sobre las mediciones de los libros de Calidad: tablero de Cpk por artículo y cliente, avisos de '

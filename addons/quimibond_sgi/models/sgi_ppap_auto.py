@@ -289,6 +289,12 @@ class SgiPpapAuto(models.Model):
         sheet = self._sgi_find_finish_sheet()
         if sheet:
             n = len(sheet.spec_line_ids.filtered('in_customer_spec'))
+            if 'estado' not in sheet._fields:
+                # 57.210.2: la ficha tiene estado desde quimibond_ficha_tecnica_tela 2.33.0; en una base con una
+                # versión anterior no se sabe si está activa y el equipo lo confirma.
+                return (sheet, False, "Ficha de acabado %s con %d característica(s) del cliente: esta versión de "
+                                      "las fichas no tiene estado; confirme que está vigente y márquelo." % (
+                                          sheet.articulo, n))
             if sheet.estado == 'activa' and n:
                 return (sheet, 'listo', "Ficha de acabado %s activa con %d característica(s) del cliente." % (
                     sheet.articulo, n))

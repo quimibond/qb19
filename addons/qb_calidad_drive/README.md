@@ -57,6 +57,9 @@ artículo y no duplica rollos.
   **borrador** con los puntos que salieron de sus libros (Rama e Inspección). Nunca vigente solo: Calidad completa
   criticidad, equipo de medición y plan de reacción, y lo libera. El criterio de muestreo va en la nota del plan desde
   el parámetro `qb_calidad_drive.plan_muestreo` (vacío: «por definir»).
+* Desde 1.0.7 la lectura no deja notas ni seguidores en el chatter de cada inspección (antes, «creado» de OdooBot por
+  cada una: 235 mil mensajes en main) y «Leer ahora» del libro lo deja para la acción planificada en lugar de leerlo
+  dentro de la petición (un libro grande se cortaba por tiempo).
 * Desde 1.0.6 un libro sin la etiqueta «ARTICULO» toma la clave del primer renglón con forma de clave de artículo. El lote por el «# ROLLO» del libro solo se busca en el mismo artículo (o su par con «I»): antes el rollo
   «1» tomaba el lote «1» de cualquier producto. La fecha de control es la del libro y se escribe aparte, porque Odoo
   pone «ahora» al cambiar el dictamen; sin fecha o con fecha futura queda vacía (no entra a las ventanas del PPAP).

@@ -185,3 +185,16 @@ class TestLeerDrive(TransactionCase):
         self._leer([self._archivo('a', 'WJ997 RAMA', '2026-12-09T10:00:00Z')], {'a': _captura('WJ997DRIVE', '40')})
         self.assertEqual(g.quality_state, 'pass')
         self.assertEqual(g.control_date.date(), esperada, "Cambió el dictamen, no la fecha del rollo")
+
+    def test_11_sin_notas_y_leer_un_libro_en_segundo_plano(self):
+        """1.0.7: la lectura no deja notas en el chatter de cada inspección, y «Leer ahora» del libro no lee dentro
+        de la petición: lo deja para la acción planificada."""
+        libro = self._leer([self._archivo('a', 'WJ997 RAMA')], {'a': _captura('WJ997DRIVE')})
+        self.assertTrue(libro.check_ids)
+        self.assertFalse(self.env['mail.message'].search_count(
+            [('model', '=', 'quality.check'), ('res_id', 'in', libro.check_ids.ids)]))
+        with patch.object(type(self.env['qb.calidad.drive.carpeta']), '_qb_cliente',
+                          lambda s: _Cliente([], {})):
+            libro.action_leer()
+        self.assertFalse(libro.modificado_leido, "Queda para la siguiente pasada en segundo plano")
+        self.assertEqual(libro.estado, 'leido', "No se leyó en la petición")
