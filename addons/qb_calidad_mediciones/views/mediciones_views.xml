@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Mediciones de los libros: lista, carta (gráfica) y búsqueda propias, sin tocar las de Calidad. -->
+    <record id="qb_medicion_list" model="ir.ui.view">
+        <field name="name">quality.check.list.qb.mediciones</field>
+        <field name="model">quality.check</field>
+        <field name="priority">90</field>
+        <field name="arch" type="xml">
+            <list create="0" decoration-danger="quality_state == 'fail'">
+                <field name="control_date"/>
+                <field name="product_id"/>
+                <field name="point_id"/>
+                <field name="qb_etapa"/>
+                <field name="qb_orden_libro"/>
+                <field name="qb_rollo_libro"/>
+                <field name="lot_ids" widget="many2many_tags" optional="show"/>
+                <field name="measure"/>
+                <field name="norm_unit" optional="show"/>
+                <field name="qb_especificacion" optional="show"/>
+                <field name="quality_state"/>
+                <field name="qb_maquina_tejido" optional="hide"/>
+                <field name="qb_rama" optional="hide"/>
+                <field name="qb_operador_rama" optional="hide"/>
+                <field name="qb_laboratorista" optional="hide"/>
+                <field name="qb_hilo_lote" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="qb_medicion_graph" model="ir.ui.view">
+        <field name="name">quality.check.graph.qb.mediciones</field>
+        <field name="model">quality.check</field>
+        <field name="priority">90</field>
+        <field name="arch" type="xml">
+            <graph string="Mediciones" type="line">
+                <field name="control_date" interval="day"/>
+                <field name="measure" type="measure"/>
+            </graph>
+        </field>
+    </record>
+
+    <record id="qb_medicion_pivot" model="ir.ui.view">
+        <field name="name">quality.check.pivot.qb.mediciones</field>
+        <field name="model">quality.check</field>
+        <field name="priority">90</field>
+        <field name="arch" type="xml">
+            <pivot string="Mediciones">
+                <field name="qb_orden_libro" type="row"/>
+                <field name="point_id" type="col"/>
+                <field name="measure" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="qb_medicion_search" model="ir.ui.view">
+        <field name="name">quality.check.search.qb.mediciones</field>
+        <field name="model">quality.check</field>
+        <field name="priority">90</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="product_id"/>
+                <field name="point_id"/>
+                <field name="qb_orden_libro"/>
+                <field name="lot_ids"/>
+                <field name="qb_maquina_tejido"/>
+                <field name="qb_operador_rama"/>
+                <field name="qb_hilo_lote"/>
+                <filter name="qb_etapa_inspeccion" string="Inspección" domain="[('qb_etapa', '=', 'inspeccion')]"/>
+                <filter name="qb_etapa_rama" string="Rama" domain="[('qb_etapa', '=', 'rama')]"/>
+                <separator/>
+                <filter name="qb_fallidas" string="Fuera de especificación" domain="[('quality_state', '=', 'fail')]"/>
+                <filter name="qb_sin_lote" string="Sin lote" domain="[('lot_ids', '=', False)]"/>
+                <separator/>
+                <filter name="qb_fecha" string="Fecha" date="control_date"/>
+                <group>
+                    <filter name="qb_por_caracteristica" string="Característica" context="{'group_by': 'point_id'}"/>
+                    <filter name="qb_por_producto" string="Artículo" context="{'group_by': 'product_id'}"/>
+                    <filter name="qb_por_orden" string="Orden" context="{'group_by': 'qb_orden_libro'}"/>
+                    <filter name="qb_por_maquina" string="Máquina de tejido"
+                            context="{'group_by': 'qb_maquina_tejido'}"/>
+                    <filter name="qb_por_rama" string="Rama" context="{'group_by': 'qb_rama'}"/>
+                    <filter name="qb_por_operador" string="Operador de rama"
+                            context="{'group_by': 'qb_operador_rama'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="qb_medicion_action" model="ir.actions.act_window">
+        <field name="name">Mediciones de los libros</field>
+        <field name="res_model">quality.check</field>
+        <field name="view_mode">list,graph,pivot,form</field>
+        <field name="domain">[('qb_etapa', '!=', False)]</field>
+        <field name="context">{'create': False}</field>
+        <field name="search_view_id" ref="qb_medicion_search"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Aún no hay mediciones de los libros de Calidad</p>
+            <p>Cada rollo × característica de los libros de Rama e Inspección, con la orden, el lote, la máquina de
+                tejido, la rama, el operador y el hilo que anotó el laboratorio. La gráfica por fecha de una
+                característica es su carta de control.</p>
+        </field>
+    </record>
+
+    <record id="qb_medicion_action_list" model="ir.actions.act_window.view">
+        <field name="sequence">1</field>
+        <field name="view_mode">list</field>
+        <field name="view_id" ref="qb_medicion_list"/>
+        <field name="act_window_id" ref="qb_medicion_action"/>
+    </record>
+    <record id="qb_medicion_action_graph" model="ir.actions.act_window.view">
+        <field name="sequence">2</field>
+        <field name="view_mode">graph</field>
+        <field name="view_id" ref="qb_medicion_graph"/>
+        <field name="act_window_id" ref="qb_medicion_action"/>
+    </record>
+    <record id="qb_medicion_action_pivot" model="ir.actions.act_window.view">
+        <field name="sequence">3</field>
+        <field name="view_mode">pivot</field>
+        <field name="view_id" ref="qb_medicion_pivot"/>
+        <field name="act_window_id" ref="qb_medicion_action"/>
+    </record>
+
+    <menuitem id="menu_qb_capacidad" name="Capacidad (Cpk) y ficha" parent="quality_control.menu_quality_control"
+              action="qb_calidad_capacidad_action" sequence="42"/>
+    <menuitem id="menu_qb_mediciones" name="Mediciones de los libros" parent="quality_control.menu_quality_control"
+              action="qb_medicion_action" sequence="41"/>
+</odoo>
