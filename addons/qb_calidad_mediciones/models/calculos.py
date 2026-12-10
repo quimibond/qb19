@@ -77,20 +77,47 @@ def fuera_de_control(valores, revisar):
 
 
 # --------------------------------------------------------------------------------------------- certificado
+def limites(tolerancia_min, tolerancia_max):
+    """(LIE, LSE) del punto de control, con None del lado que no tiene; sin tolerancia, (None, None).
+
+    Misma regla que ``qb.calidad.volcado._qb_limites`` de qb_calidad_drive 1.0.3 (decisión de Jose, 10-dic-2026):
+    «MIN 40» se guarda como mínima 40 y máxima 0, y una máxima menor que la mínima quiere decir «sin máximo».
+    «MÁX -3» se guarda como −3 a 3 (valor absoluto)."""
+    lo, hi = tolerancia_min or 0.0, tolerancia_max or 0.0
+    if not (lo or hi):
+        return None, None
+    if hi < lo:
+        return lo, None
+    return lo, hi
+
+
+def texto_limites(lie, lse):
+    """«1.58 – 1.65», «≥ 40» o «≤ 3»; vacío sin límites."""
+    if lie is not None and lse is not None:
+        return '%g – %g' % (lie, lse)
+    if lie is not None:
+        return '≥ %g' % lie
+    if lse is not None:
+        return '≤ %g' % lse
+    return ''
+
+
 def resumen(valores, lie=None, lse=None):
     """{n, minimo, maximo, media, fuera, dictamen} de las mediciones de una característica en un lote.
 
-    ``dictamen``: 'conforme' si todas caen dentro de la tolerancia, 'no_conforme' si alguna no, 'sin_tolerancia' si el
-    libro no da tolerancia arriba y abajo (p. ej. «MÁX -3»): no se adivina el sentido del límite."""
+    ``dictamen``: 'conforme' si todas caen dentro de los límites que haya (uno o los dos, ver ``limites``),
+    'no_conforme' si alguna no, 'sin_tolerancia' si no hay ningún límite."""
     vals = [float(v) for v in valores]
     out = {'n': len(vals), 'minimo': min(vals) if vals else None, 'maximo': max(vals) if vals else None,
            'media': sum(vals) / len(vals) if vals else None, 'fuera': 0, 'dictamen': 'sin_tolerancia'}
     if not vals:
         out['dictamen'] = 'sin_datos'
         return out
-    if lie is None or lse is None or lie is False or lse is False or (not lie and not lse):
+    lie = None if lie is False else lie
+    lse = None if lse is False else lse
+    if lie is None and lse is None:
         return out
-    out['fuera'] = sum(1 for v in vals if v < lie or v > lse)
+    out['fuera'] = sum(1 for v in vals if (lie is not None and v < lie) or (lse is not None and v > lse))
     out['dictamen'] = 'no_conforme' if out['fuera'] else 'conforme'
     return out
 

@@ -60,14 +60,12 @@ class StockPicking(models.Model):
             for check in checks:
                 por_punto.setdefault(check.point_id, []).append(check)
             for punto, lista in sorted(por_punto.items(), key=lambda kv: kv[1][0].qb_libro_ref or ''):
-                tiene_tol = bool(punto.tolerance_min or punto.tolerance_max)
-                res = calculos.resumen([c.measure for c in lista], punto.tolerance_min if tiene_tol else None,
-                                       punto.tolerance_max if tiene_tol else None)
+                lie, lse = calculos.limites(punto.tolerance_min, punto.tolerance_max)
+                res = calculos.resumen([c.measure for c in lista], lie, lse)
                 res.update(caracteristica=punto.sgi_characteristic or punto.title or punto.name,
                            unidad=punto.norm_unit or lista[-1].norm_unit or '',
                            especificacion=next((c.qb_especificacion for c in reversed(lista) if c.qb_especificacion),
-                                               '') or ('%g – %g' % (punto.tolerance_min, punto.tolerance_max)
-                                                       if tiene_tol else ''),
+                                               '') or calculos.texto_limites(lie, lse),
                            texto=DICTAMEN[res['dictamen']])
                 g['caracteristicas'].append(res)
             if not g['caracteristicas']:

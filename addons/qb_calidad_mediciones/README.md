@@ -18,9 +18,13 @@ Pedido de Dirección (10-dic-2026, «Todas»), revisado contra los libros de Dri
 * Calidad → **Mediciones de los libros**: lista, carta (gráfica por fecha) y pivote, con filtros por etapa, fuera de
   especificación, sin lote y agrupaciones por característica, orden, máquina, rama y operador.
 
-Las mediciones que ya estaban antes de instalar se completan solas: al instalar (y al subir a 1.0.1, para main) se
+Las mediciones que ya estaban antes de instalar se completan solas: al instalar (y al subir a 1.0.2, para main) se
 marcan para volver a leer todos los libros de Drive ya leídos y la acción planificada de `qb_calidad_drive` los lee
 en segundo plano; la lectura corrige las mediciones existentes, no duplica (`hooks.py`, `releer_libros`).
+
+**Límites de un solo lado** (desde 1.0.2, decisión de Jose del 10-dic): «MÁX -3» se dictamina por valor absoluto
+(−3 a 3) y «MIN 40» se guarda como mínima 40 y máxima 0, que quiere decir «sin máximo» (`calculos.limites`, la misma
+regla que `qb_calidad_drive` 1.0.3). El CoA y el Cpk usan solo el límite que hay.
 
 ## 2. Avisos de proceso
 
