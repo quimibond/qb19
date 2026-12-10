@@ -84,3 +84,28 @@ class TestPasarMediciones(TransactionCase):
         stats = {st['name']: st for st in ppap._sgi_production_stats()}
         self.assertEqual(stats['PESO']['n'], 2)
         self.assertEqual(stats['PESO']['fails'], 1)
+
+
+@tagged('post_install', '-at_install', '-standard', 'qb_sgi', 'qb_hojas_calidad_sgi')
+class TestLibroRama(TransactionCase):
+    """1.1.0: el libro de Rama pasa sus mediciones a puntos propios («PESO · RAMA»), aparte de Inspección."""
+
+    def _hoja(self, tipo, producto):
+        doc = self.env['documents.document'].create({
+            'name': 'libro %s' % tipo, 'handler': 'spreadsheet', 'mimetype': 'application/o-spreadsheet',
+            'spreadsheet_data': json.dumps(_captura())})
+        plantilla = self.env['mrp.hoja.calidad.plantilla'].create({
+            'articulo': producto.default_code, 'tipo': tipo, 'plantilla_id': doc.id})
+        return self.env['mrp.hoja.calidad'].create({'plantilla_id': plantilla.id, 'documento_id': doc.id, 'numero': 1})
+
+    def test_rama_en_su_propio_punto(self):
+        producto = self.env['product.product'].create({'name': 'Tela prueba rama', 'default_code': 'WJ998RAMA',
+                                                       'type': 'consu'})
+        rama, insp = self._hoja('rama', producto), self._hoja('inspeccion', producto)
+        self.env['mrp.hoja.calidad'].cron_qb_pasar_mediciones()
+        peso_rama = rama.qb_check_ids.filtered(lambda c: c.qb_hoja_ref.endswith('columna F · PESO'))
+        peso_insp = insp.qb_check_ids.filtered(lambda c: c.qb_hoja_ref.endswith('columna F · PESO'))
+        self.assertEqual(len(rama.qb_check_ids), 3)
+        self.assertEqual(peso_rama.point_id.sgi_characteristic, 'PESO · RAMA')
+        self.assertEqual(peso_insp.point_id.sgi_characteristic, 'PESO')
+        self.assertNotEqual(peso_rama.point_id, peso_insp.point_id)

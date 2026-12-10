@@ -52,7 +52,8 @@ MANUAL_NOTES = {
 
 
 # Motivo del expediente → casilla de «Reason for submission» del PSW (AIAG 4a ed.).
-PROD_MONTHS = 6       # ventana de mediciones de producción para una revalidación
+PROD_MONTHS = 6       # ventana de mediciones de producción para una revalidación (parámetro PARAM_PROD_MONTHS)
+PARAM_PROD_MONTHS = 'quimibond_sgi.ppap_meses_produccion'
 SPC_MIN_N = 25        # mínimo de mediciones para reportar Cpk de producción
 SPC_MIN_CPK = 1.33    # Cpk mínimo de los estudios iniciales (AIAG PPAP 4a ed.)
 
@@ -476,15 +477,23 @@ class SgiPpapAuto(models.Model):
         if not pilots:
             # 57.208.0: el dictamen va con Ppk (AIAG PPAP 4a ed., estudios iniciales); se reportan Ppk y Cpk
             # como en el estudio de habilidad de Calidad.
-            stats = [st for st in self._sgi_production_stats() if st['n'] >= SPC_MIN_N and st['ppk'] is not None]
+            todas = self._sgi_production_stats()
+            stats = [st for st in todas if st['n'] >= SPC_MIN_N and st['ppk'] is not None]
             if stats:
                 low = [st for st in stats if st['ppk'] < SPC_MIN_CPK]
-                note = "Producción de los últimos %d meses: %s." % (PROD_MONTHS, ", ".join(
+                note = "Producción de los últimos %d meses: %s." % (self._sgi_prod_months(), ", ".join(
                     "%s Ppk %.2f, Cpk %s (n=%d)" % (
                         st['name'], st['ppk'], '%.2f' % st['cpk'] if st['cpk'] is not None else '—', st['n'])
                     for st in stats))
                 return (None, False if low else 'listo', note + (" Debajo de %.2f: %s." % (
                     SPC_MIN_CPK, ", ".join(st['name'] for st in low)) if low else ""))
+            if todas:
+                # 57.208.1: hay mediciones pero pocas en la ventana; decirlo, no «no hay».
+                return (None, False, "Producción de los últimos %d meses: %s. Menos de %d mediciones: no alcanza "
+                                     "para Cpk (amplíe la ventana con el parámetro %s o mida más rollos)." % (
+                                         self._sgi_prod_months(), ", ".join(
+                                             "%s n=%d" % (st['name'], st['n']) for st in todas),
+                                         SPC_MIN_N, PARAM_PROD_MONTHS))
             return (None, False, "Sin pilotaje del desarrollo ni mediciones de producción en Odoo (puntos de "
                                  "control con medida): no hay Cpk que jalar.")
         pilot = pilots.sorted(lambda p: (p.state == 'cerrado', p.id))[-1]
@@ -498,9 +507,19 @@ class SgiPpapAuto(models.Model):
 
     # 57.206.0: en una revalidación los resultados salen de producción, no del desarrollo: las mediciones
     # de los puntos de control (quality.check con medida) de los lotes del producto.
+    @api.model
+    def _sgi_prod_months(self):
+        """57.208.1: meses de producción que lee una revalidación (parámetro, 6 si no hay o no es número)."""
+        valor = self.env['ir.config_parameter'].sudo().get_param(PARAM_PROD_MONTHS, str(PROD_MONTHS))
+        try:
+            return max(1, int(valor))
+        except (TypeError, ValueError):
+            return PROD_MONTHS
+
     def _sgi_production_stats(self):
         """[{name, unit, dimensional, n, mean, sd, sd_within, min, max, lsl, usl, fails, pp, ppk, cp, cpk,
-        lots}] por punto de control con medida, de los últimos PROD_MONTHS meses por fecha de control (sin ella, de alta).
+        lots}] por punto de control con medida, de los últimos meses (``_sgi_prod_months``) por fecha de control
+        (sin ella, de alta).
         57.208.0: como el estudio de habilidad de Calidad (``sgi_capability``): Pp/Ppk con la desviación
         total y Cp/Cpk con la desviación dentro (rango móvil ÷ d2, en el orden en que se midió).
         Sin mediciones, lista vacía."""
@@ -508,7 +527,7 @@ class SgiPpapAuto(models.Model):
         variants = self._sgi_variants()
         if not variants:
             return []
-        since = fields.Datetime.now() - relativedelta(months=PROD_MONTHS)
+        since = fields.Datetime.now() - relativedelta(months=self._sgi_prod_months())
         checks = self.env['quality.check'].search([
             ('product_id', 'in', variants.ids), ('test_type', '=', 'measure'),
             ('quality_state', 'in', ('pass', 'fail')),
@@ -549,7 +568,7 @@ class SgiPpapAuto(models.Model):
         if not stats:
             return found
         fails = sum(st['fails'] for st in stats)
-        note = "Producción de los últimos %d meses: %s." % (PROD_MONTHS, ", ".join(
+        note = "Producción de los últimos %d meses: %s." % (self._sgi_prod_months(), ", ".join(
             "%s %d mediciones" % (st['name'], st['n']) for st in stats))
         if fails:
             return (None, False, note + " %d medición(es) fuera de tolerancia: explíquelas en el PSW." % fails)

@@ -6,8 +6,8 @@ columna por rollo.
 
 ## Qué hace
 
-Cada hora (acción planificada «Libros de calidad: pasar mediciones a Calidad») lee los libros de **Revisión de tela
-acabada** que cambiaron desde la última lectura (vigentes, y los cerrados que nunca se leyeron) y, de la hoja
+Cada hora (acción planificada «Libros de calidad: pasar mediciones a Calidad») lee los libros de **Rama** y de
+**Revisión de tela acabada** que cambiaron desde la última lectura (vigentes, y los cerrados que nunca se leyeron) y, de la hoja
 `CAPTURA LAB` (formato F-IT-P-C05-02-01):
 
 * cada **característica** (PESO, ESPESOR, ANCHO DE TELA, ELONGACION…) se liga a un **punto de control con medida**
@@ -20,6 +20,12 @@ acabada** que cambiaron desde la última lectura (vigentes, y los cerrados que n
 * se dictamina contra la tolerancia: «38 +5/-3» → aprobado entre 35 y 43. Una especificación sin tolerancia arriba y
   abajo («MÁX -3») **no se dictamina** (queda «Por realizar»): no se adivina el sentido del límite;
 * si una celda cambia o se borra en el libro, la inspección se corrige o se borra en la siguiente lectura.
+
+**Rama** (desde 1.1.0): el libro de Rama trae su propia `CAPTURA LAB` (rollos a la salida de la Rama, con su propia
+especificación). Va en puntos aparte, «PESO · RAMA», «ESPESOR · RAMA»…, para no mezclar dos etapas en un Cpk. De esos
+puntos sale el **estudio de habilidad** de Calidad: el formato F-IT-P-C14-02-01 de Eduardo Santiago (pestañas PESO,
+ESPESOR, ANCHO… del libro de Rama) calcula sobre esos mismos promedios por rollo; el SGI 57.208.0 da su mismo Pp/Ppk y
+Cp/Cpk. Si un libro de Rama no tiene `CAPTURA LAB` (solo condiciones de operación), la lectura lo dice y no pasa nada.
 
 El PPAP (elementos 9, 10 y 11 en una revalidación) ya lee esas inspecciones: resultados dimensionales y de material,
 fuera de tolerancia y Cpk con 25 mediciones o más. Calidad las ve también en Calidad → Inspecciones (lista, pivote,
@@ -39,7 +45,7 @@ interpreta queda anotado en la lectura del libro.
 
 ## Fuera de alcance (por ahora)
 
-* Libros de **Registro Rama**: su hoja es de condiciones de operación (temperaturas, velocidades), no del producto.
+* La hoja `CAPTURA PROCESO` de Rama (condiciones de operación: temperaturas, velocidades).
 * Fórmulas: solo cuenta lo tecleado.
 
 ## Pruebas
