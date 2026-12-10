@@ -7,7 +7,7 @@ from odoo import fields
 from odoo.tests import TransactionCase, tagged
 
 
-def _captura(articulo, orden, pesos):
+def _captura(articulo, orden, pesos, con_fecha=True):
     """CAPTURA LAB con PESO (38 +5/-3) en un rollo por columna desde la F, y los datos del rollo."""
     filas = [[''] * (5 + len(pesos)) for _ in range(16)]
     celdas = {(0, 0): 'ARTICULO', (1, 0): articulo,
@@ -17,7 +17,7 @@ def _captura(articulo, orden, pesos):
               (2, 13): 'HILO/ LOTE'}
     for i, peso in enumerate(pesos):
         col = 5 + i
-        celdas.update({(col, 2): peso, (col, 6): fields.Date.today().strftime('%d/%m/%Y'), (col, 7): orden, (col, 8): str(i + 1),
+        celdas.update({(col, 2): peso, (col, 6): fields.Date.today().strftime('%d/%m/%Y') if con_fecha else '', (col, 7): orden, (col, 8): str(i + 1),
                        (col, 9): '28', (col, 10): '2', (col, 11): 'OPERADOR PRUEBA', (col, 12): 'LAB PRUEBA',
                        (col, 13): '75/36 H*PRUEBA'})
     for (c, r), v in celdas.items():
@@ -54,11 +54,11 @@ class TestMediciones(TransactionCase):
         cls.env['ir.config_parameter'].sudo().set_param(
             'qb_calidad_mediciones.usuario_alertas', str(cls.env.ref('base.user_admin').id))
 
-    def _leer(self, pesos, orden='30001-J'):
+    def _leer(self, pesos, orden='30001-J', con_fecha=True):
         archivo = {'id': 'm1', 'name': 'WJ996 INSPECCION', 'mimeType': 'application/vnd.google-apps.spreadsheet',
                    'modifiedTime': fields.Datetime.now().strftime('%Y-%m-%dT%H:%M:%S.000Z'), 'ruta': ''}
         with patch.object(type(self.env['qb.calidad.drive.carpeta']), '_qb_cliente',
-                          lambda s: _Cliente([archivo], {'m1': _captura('WJ996MEDICION', orden, pesos)})):
+                          lambda s: _Cliente([archivo], {'m1': _captura('WJ996MEDICION', orden, pesos, con_fecha)})):
             self.carpeta._qb_leer(forzar=True)
         return self.env['quality.check'].search([('product_id', '=', self.producto.id), ('qb_etapa', '!=', False)],
                                                 order='id')
@@ -67,6 +67,7 @@ class TestMediciones(TransactionCase):
         checks = self._leer([39, 40])
         self.assertEqual(len(checks), 2)
         self.assertEqual(checks.lot_ids, self.lote)          # no confunde 300011 con 30001
+        self.assertEqual(checks[0].qb_fecha_libro, fields.Date.today())
         self.assertEqual(set(checks.mapped('qb_etapa')), {'inspeccion'})
         self.assertEqual(checks[0].qb_orden_libro, '30001-J')
         self.assertEqual(checks[0].qb_maquina_tejido, '28')
@@ -88,6 +89,14 @@ class TestMediciones(TransactionCase):
         self.assertEqual(self.env['mail.activity'].search_count([
             ('res_model', '=', 'quality.check'), ('sgi_cron_key', '=like', 'qb_fuera_spec:%'),
             ('res_id', 'in', checks.ids)]), 1)
+
+    def test_02b_sin_fecha_no_avisa(self):
+        # Sin «FECHA» la medición toma la fecha de la lectura: no debe avisar (main, 10-dic-2026: ~10,500 avisos).
+        checks = self._leer([39, 50], con_fecha=False)
+        self.assertFalse(checks.mapped('qb_fecha_libro'))
+        self.assertFalse(self.env['mail.activity'].search_count([
+            ('res_model', '=', 'quality.check'), ('res_id', 'in', checks.ids),
+            ('sgi_cron_key', '=like', 'qb_fuera_%')]))
 
     def test_03_tablero(self):
         self._leer([39, 40, 41, 40, 39])

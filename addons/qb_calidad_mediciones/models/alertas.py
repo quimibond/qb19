@@ -62,8 +62,9 @@ class QualityCheck(models.Model):
         desde = self._qb_alertas_desde()
         if not desde:
             return
+        # Por la fecha del libro: una medición sin fecha toma la de la lectura y avisaría de todo el historial.
         nuevos = self.sudo().search([('qb_libro_ref', '=like', ref_base + ' · columna %'),
-                                     ('control_date', '>=', fields.Datetime.to_datetime(desde))])
+                                     ('qb_fecha_libro', '>=', desde), ('qb_fecha_libro', '<=', sgi_today(self.env))])
         if not nuevos:
             return
         try:
@@ -75,7 +76,7 @@ class QualityCheck(models.Model):
 
     def _qb_avisar(self, tipo, titulo, detalle):
         """Un aviso por punto y orden (``tipo`` es la clave); ``self`` = las mediciones que lo disparan."""
-        primera = self.sorted(lambda c: (c.control_date or fields.Datetime.now(), c.id))[0]
+        primera = self.sorted(lambda c: (c.qb_fecha_libro or fields.Date.today(), c.id))[0]
         punto = primera.point_id
         grupo = primera._qb_grupo()
         hoy = sgi_today(self.env)
@@ -90,7 +91,7 @@ class QualityCheck(models.Model):
     @staticmethod
     def _qb_linea(check, extra=''):
         return "Rollo %s (%s): %.4g %s%s" % (
-            check.qb_rollo_libro or '-', fields.Date.to_string(check.control_date) if check.control_date else '-',
+            check.qb_rollo_libro or '-', fields.Date.to_string(check.qb_fecha_libro) if check.qb_fecha_libro else '-',
             check.measure, check.norm_unit or '', extra)
 
     def _qb_avisar_fuera_spec(self):
@@ -100,12 +101,12 @@ class QualityCheck(models.Model):
         for ids in grupos.values():
             checks = self.browse(ids)
             checks._qb_avisar('qb_fuera_spec', "Fuera de especificación",
-                              [self._qb_linea(c) for c in checks.sorted('control_date')])
+                              [self._qb_linea(c) for c in checks.sorted(lambda c: (c.qb_fecha_libro or fields.Date.today(), c.id))])
 
     def _qb_avisar_fuera_control(self):
         for punto in self.point_id:
-            serie = self.sudo().search([('point_id', '=', punto.id), ('measure', '!=', False)],
-                                       order='control_date, id')
+            serie = self.sudo().search([('point_id', '=', punto.id), ('measure', '!=', False),
+                                        ('qb_fecha_libro', '!=', False)], order='qb_fecha_libro, id')
             idx = {c.id: i for i, c in enumerate(serie)}
             revisar = [idx[c.id] for c in self if c.point_id == punto and c.id in idx]
             marcados = calculos.fuera_de_control(serie.mapped('measure'), revisar)
