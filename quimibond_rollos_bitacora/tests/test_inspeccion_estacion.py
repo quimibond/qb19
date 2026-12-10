@@ -927,11 +927,16 @@ class TestInspeccionEstacion(TransactionCase):
         self.assertIn('^FD%s^FS' % self.env['mrp.rollo.bitacora']._code128_zpl(final.name)[0], zpl)
         self.assertTrue(final.zpl_etiqueta.startswith('^XA^PW800^LL608'))  # la final se guarda igual
 
+        # 3.34.4: aunque el parámetro viejo diga «final», en OP-KG solo sale la etiqueta de Inspección.
         self.env['ir.config_parameter'].sudo().set_param('quimibond_rollos_bitacora.inspeccion_imprime', 'final')
         accion = Wizard.create(
             dict(valores, kg_bruto=40.6, metros=470.0, clasificacion='PQ',
                  defecto_ids=[])).action_confirmar()
-        self.assertEqual(accion['report_name'], 'quimibond_rollos_bitacora.report_etiqueta_rollo_final')
+        self.assertEqual(accion['report_name'], 'quimibond_rollos_bitacora.report_etiqueta_rollo_preliminar')
+        # La etiqueta final no está en el menú Imprimir del rollo; solo la de Inspección.
+        reporte_final = self.env.ref('quimibond_rollos_bitacora.action_report_etiqueta_rollo_final')
+        self.assertFalse(reporte_final.binding_model_id)
+        self.assertTrue(self.env.ref('quimibond_rollos_bitacora.action_report_etiqueta_rollo_preliminar').binding_model_id)
 
         # Los dos reportes, para varios rollos a la vez (Imprimir en la lista de rollos finales).
         finales = orden_kg.rollo_final_kg_ids

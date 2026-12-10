@@ -454,8 +454,9 @@ class MrpRolloFinal(models.Model):
 
     @api.model
     def _accion_al_confirmar(self):
-        """Qué etiqueta sale al confirmar un rollo en la revisadora: la preliminar (por defecto) o la final (parámetro `inspeccion_imprime` = `final`). La otra se imprime con su botón o desde Imprimir."""
-        return self.env['ir.config_parameter'].sudo().get_param(PARAM_INSPECCION_IMPRIME, 'preliminar')
+        """3.34.4: en la orden en kg (Inspección) solo sale la etiqueta de Inspección (preliminar); la final se imprime solo en la
+        orden en metros (OP-M). El parámetro `inspeccion_imprime` ya no se usa."""
+        return 'preliminar'
 
     def action_imprimir_etiqueta(self):
         if not all(self.mapped('zpl_etiqueta')):

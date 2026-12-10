@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Quimibond - Taras y Bitácora de Rollos (Tela Acabada)',
-    'version': '19.0.3.34.3',
+    'version': '19.0.3.34.4',
     'category': 'Manufacturing',
     'summary': 'Tabla de taras por producto y operación, bitácora de rollos y pesaje en Rama de la MO en kg',
     'description': """
@@ -72,6 +72,8 @@ Diseño técnico v5.4, §8, §9, §12.1 y §13.
   el desperdicio de un tramo es otra partida (su propio lote y etiqueta), aparte del desperdicio de Rama.
 * 3.34.3: la tabla del cliente (metros y empalmes) solo se valida en rollos PQ; los rollos PQ pueden llevar defectos leves
   solo de referencia; en los tramos de Desperdicio los metros no se capturan: se calculan con el rendimiento de la ficha.
+* 3.34.4: en la orden en kg (Inspección) solo se imprime la etiqueta de Inspección, también al reimprimir; la etiqueta final
+  solo se imprime en la orden en metros (OP-M). Se retira el ajuste «Etiqueta al confirmar en la revisadora».
 * 3.30.0: los rollos clasificados entran todos a Toluca/Stock/Liberación (sin transferencias 10 → 14/15/16/17); el lote de cada
   rollo guarda su clasificación y las siglas de sus defectos. Interruptor en Ajustes para volver al flujo anterior.
 """,

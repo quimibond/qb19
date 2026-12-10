@@ -303,9 +303,6 @@ class RolloInspeccionEstacionWizard(models.TransientModel):
                 a=self.avisos_tabla.replace('\n', ' '), mot=excepcion))
         orden._historial_pesaje(self.workcenter_id, rollo.name, self.kg_bruto, self.tara_kg, rollo.kg_neto, operador,
                                 fecha=ahora)
-        if Final._accion_al_confirmar() == 'final':
-            accion = rollo.action_imprimir_etiqueta()
-        else:
-            accion = rollo.action_imprimir_etiqueta_preliminar()
+        accion = rollo.action_imprimir_etiqueta_preliminar()  # 3.34.4: en OP-KG solo la etiqueta de Inspección
         accion.update({'close_on_report_download': True})
         return accion

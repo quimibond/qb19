@@ -32,8 +32,7 @@
         <field name="arch" type="xml">
             <form create="false" edit="false">
                 <header>
-                    <button name="action_imprimir_etiqueta_preliminar" type="object" string="Etiqueta preliminar"/>
-                    <button name="action_imprimir_etiqueta" type="object" string="Etiqueta final"/>
+                    <button name="action_imprimir_etiqueta_preliminar" type="object" string="Etiqueta de Inspección"/>
                     <button name="action_anular" type="object" string="Anular captura" groups="mrp.group_mrp_manager"
                             close="1"
                             invisible="estado != 'inspeccionado'"

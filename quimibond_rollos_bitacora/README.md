@@ -49,6 +49,14 @@ Diseño técnico v5.4 (§3.2, §8, §9, §10, §12, §13, §16). Entregas: **Ram
   (alerta contra los teóricos de la ficha). El Desperdicio se etiqueta DESPERDICIO TEJIDO y sus kg se suman al mismo lote mensual
   del desperdicio de Rama (`<baño>-<mm-aaaa>`), no a un lote por tramo (revierte esa parte de 3.33.0).
 
+## Una sola etiqueta en Inspección (3.34.4, 2026-12-10)
+
+- En la **orden en kg (OP-KG)** solo se imprime la **etiqueta de Inspección** (68 × 38 mm), al registrar y al reimprimir. Se quitó el
+  botón «Etiqueta final» de la pestaña Rollos de la orden en kg y del rollo final, y la etiqueta final ya no sale en el menú
+  Imprimir del rollo (la prueba de piso imprimió las dos al reimprimir).
+- La **etiqueta final** (76 × 102 mm) se imprime solo en la **orden en metros (OP-M)**, con el ícono de cada renglón de Empaque.
+- Se retira el ajuste «Etiqueta al confirmar en la revisadora» (`inspeccion_imprime`): ya no cambia nada. Sin migración.
+
 ## Ajustes menores tras la prueba en piso (3.34.3, 2026-12-09)
 
 - **La validación del estándar del cliente solo aplica a rollos PQ.** En FE y Segunda no se compara contra la tabla (metros ni
@@ -586,7 +594,7 @@ tamaño en Ajustes).
 | Preliminar de Inspección | Artículo, orden de trabajo, fecha y hora, centro de trabajo (la revisadora), **kg** y **metros** del rollo final, la **calidad** (PQ, FE, 2DA, DESP) en un recuadro y el código de barras del lote `M…`/`K…` |
 
 - **Qué sale al confirmar en la revisadora:** la preliminar (por defecto). En Ajustes («Etiqueta al confirmar en la
-  revisadora», parámetro `quimibond_rollos_bitacora.inspeccion_imprime`) se cambia a la final. La otra se imprime
+  revisadora», retirado en 3.34.4) se cambiaba a la final; hoy solo sale la de Inspección en OP-KG. La final se imprime
   con su botón en el rollo final, con los íconos de cada renglón en la pestaña Rollos de la orden, o desde Imprimir
   en la lista de rollos finales (varios a la vez). Las dos se guardan al confirmar.
 - La preliminar de Rama se reimprime con el ícono de su renglón en la pestaña Rollos.

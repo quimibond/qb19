@@ -31,8 +31,8 @@
         <field name="model">mrp.rollo.final</field>
         <field name="report_type">qweb-text</field>
         <field name="report_name">quimibond_rollos_bitacora.report_etiqueta_rollo_final</field>
-        <field name="binding_model_id" ref="model_mrp_rollo_final"/>
-        <field name="binding_type">report</field>
+        <!-- 3.34.4: la etiqueta final solo se imprime desde la orden en metros (OP-M), no desde el menú Imprimir del rollo. -->
+        <field name="binding_model_id" eval="False"/>
     </record>
 
     <template id="report_etiqueta_rollo_final">
