@@ -49,6 +49,16 @@ Diseño técnico v5.4 (§3.2, §8, §9, §10, §12, §13, §16). Entregas: **Ram
   (alerta contra los teóricos de la ficha). El Desperdicio se etiqueta DESPERDICIO TEJIDO y sus kg se suman al mismo lote mensual
   del desperdicio de Rama (`<baño>-<mm-aaaa>`), no a un lote por tramo (revierte esa parte de 3.33.0).
 
+## Ajustes menores tras la prueba en piso (3.34.3, 2026-12-09)
+
+- **La validación del estándar del cliente solo aplica a rollos PQ.** En FE y Segunda no se compara contra la tabla (metros ni
+  empalmes), no se pide cliente ni renglón y no hay excepción con motivo. La ventana lo dice en «Tabla del cliente».
+- **Defectos en PQ:** se pueden registrar defectos leves o menores, opcionales y solo de referencia. No cambian la
+  clasificación, no van a las siglas del lote ni a la etiqueta. En FE y Segunda siguen siendo obligatorios.
+- **Tramos de Desperdicio:** los metros no se capturan; se calculan como kg netos × rendimiento de tela acabada de la ficha (0 si
+  la ficha no tiene rendimiento) y se muestran como «Metros (calculados con el rendimiento)». En FE y Segunda se siguen capturando.
+- Sin migración. Pruebas nuevas: 99, 99b y 99c (166 en total).
+
 ## Tramos con su propio consecutivo y desperdicio aparte (3.34.2, 2026-12-09)
 
 - Los rollos de tramos (FE, Segunda y Desperdicio) se numeran **`<baño>-T001`, `T002`, …**, por baño, y **no gastan número de
