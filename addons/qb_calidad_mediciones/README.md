@@ -18,8 +18,9 @@ Pedido de Dirección (10-dic-2026, «Todas»), revisado contra los libros de Dri
 * Calidad → **Mediciones de los libros**: lista, carta (gráfica por fecha) y pivote, con filtros por etapa, fuera de
   especificación, sin lote y agrupaciones por característica, orden, máquina, rama y operador.
 
-Las mediciones que ya estaban antes de instalar se completan en la siguiente lectura de su libro (o «Leer ahora» en la
-carpeta, que lee todo).
+Las mediciones que ya estaban antes de instalar se completan solas: al instalar (y al subir a 1.0.1, para main) se
+marcan para volver a leer todos los libros de Drive ya leídos y la acción planificada de `qb_calidad_drive` los lee
+en segundo plano; la lectura corrige las mediciones existentes, no duplica (`hooks.py`, `releer_libros`).
 
 ## 2. Avisos de proceso
 
