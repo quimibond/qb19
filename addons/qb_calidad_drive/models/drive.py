@@ -326,12 +326,17 @@ class QbCalidadDriveLibro(models.Model):
                     'modificado_leido': self.modificado_drive, 'lectura': '\n'.join(partes)})
 
     def action_leer(self):
+        """1.0.7: el libro se vuelve a leer en segundo plano (como la carpeta): un libro grande de Inspección leído
+        dentro de la petición se cortaba por tiempo en Odoo.sh."""
         try:
-            cliente = self.env['qb.calidad.drive.carpeta']._qb_cliente()
+            self.env['qb.calidad.drive.carpeta']._qb_cliente()
         except google_api.ErrorGoogle as exc:
             raise UserError(str(exc)) from exc
-        self._qb_leer(cliente, forzar=True)
-        return True
+        self.write({'modificado_leido': False})
+        self.env['qb.calidad.drive.carpeta']._qb_seguir(minutos=0)
+        return {'type': 'ir.actions.client', 'tag': 'display_notification', 'params': {
+            'type': 'info', 'title': _("Libros de Calidad en Drive"),
+            'message': _("Se lee en segundo plano en uno o dos minutos. Actualice el libro para ver el resultado.")}}
 
     def action_ver_mediciones(self):
         self.ensure_one()

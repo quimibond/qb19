@@ -14,6 +14,14 @@ Secciones posibles dentro de una entrada: Agregado, Cambiado, Corregido,
 Retirado, Seguridad, Migración, Datos de producción.
 
 
+## 19.0.57.210.2 — 2026-12-10
+
+### Corregido
+
+- PPAP, elemento 1: con fichas técnicas anteriores a la 2.33.0 (sin estado de ficha, como en producción) llenar o
+  crear un PPAP tronaba al leer `estado`. Ahora el elemento queda Pendiente con la nota para que el equipo confirme
+  que la ficha está vigente.
+
 ## 19.0.57.210.1 — 2026-12-10
 
 ### Corregido

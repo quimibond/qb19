@@ -10,6 +10,7 @@ from datetime import date
 from odoo import api, fields, models
 
 from odoo.addons.qb_calidad_drive.models import libro as lector
+from odoo.addons.qb_calidad_drive.models.volcado import SIN_CHATTER
 
 from . import calculos
 
@@ -58,7 +59,7 @@ class QbCalidadVolcado(models.AbstractModel):
 
     @api.model
     def _qb_volcar(self, celdas, producto, tipo, origen, ref_base, existentes, vals_origen):
-        este = self.with_context(qb_volcado_producto=producto.id, qb_lotes_cache={})
+        este = self.with_context(qb_volcado_producto=producto.id, qb_lotes_cache={}, **SIN_CHATTER)
         partes = super(QbCalidadVolcado, este)._qb_volcar(
             celdas, producto, tipo, origen, ref_base, existentes, vals_origen)
         este._qb_completar_datos(celdas, tipo, ref_base)
@@ -70,7 +71,9 @@ class QbCalidadVolcado(models.AbstractModel):
         """Etapa, especificación y datos del rollo en las inspecciones que salieron de este libro."""
         caracteristicas, rollos = lector.leer_captura(celdas)
         specs = {car['nombre']: car['spec'] or False for car in caracteristicas}
-        checks = self.env['quality.check'].sudo().search([('qb_libro_ref', '=like', ref_base + ' · columna %')])
+        # Sin seguimiento ni notas en el chatter: son datos del libro, no cambios de una persona.
+        checks = self.env['quality.check'].sudo().with_context(tracking_disable=True, mail_notrack=True).search(
+            [('qb_libro_ref', '=like', ref_base + ' · columna %')])
         por_columna = {}
         for check in checks:
             columna, _sep, car = check.qb_libro_ref[len(ref_base) + len(' · columna '):].partition(' · ')

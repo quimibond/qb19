@@ -32,12 +32,17 @@ Al pasar un libro se revisan sus mediciones con **fecha del libro** («FECHA» d
 `qb_calidad_mediciones.alertas_desde` hasta hoy (se pone sola con la fecha de instalación: el historial no avisa;
 vaciarlo apaga los avisos). Un rollo sin fecha en el libro (o con una que no se entiende) no avisa ni entra a la carta
 ni al tablero de capacidad: su fecha de medición sería la de la lectura (en main, 10-dic-2026, eso abrió ~10,500 avisos
-de todo el historial; 1.0.3 los borra y vuelve a leer):
+de todo el historial; 1.0.3 los borra y vuelve a leer). Desde 1.0.4 los datos del rollo se escriben sin notas en el
+chatter de la inspección:
 
 * **Fuera de especificación**: un rollo cuyo promedio cae fuera de la tolerancia del libro.
 * **Fuera de control** (manual SPC de AIAG, carta de individuales con todos los rollos del punto, mínimo 20): un rollo
   fuera de la media ± 3 σ dentro (rango móvil ÷ 1.128, la misma σ del Cp/Cpk del SGI) o 7 seguidos del mismo lado de la
   media. Avisa aunque el rollo esté en especificación: el proceso cambió.
+
+**Sin correos**: los avisos (y el de «CoA listo para enviar») se crean sin el correo de «se le asignó una
+actividad»; quedan en la campana y en Mis pendientes. Como mucho **20 avisos nuevos por lectura de un libro**
+(`MAX_AVISOS_POR_LIBRO`); los demás salen en las lecturas siguientes.
 
 Un aviso (actividad) por característica y orden, en la primera medición que lo disparó, con clave del SGI para no
 repetirse. Va al usuario del parámetro `qb_calidad_mediciones.usuario_alertas` (id), si no al responsable del punto
@@ -70,8 +75,10 @@ En la salida a un cliente que exige CoA (`sgi_requires_coa` del SGI):
   libro, rollos, mínimo, máximo, promedio, resultado) con las mediciones de **Inspección** del lote y lo adjunta. Solo
   si **cada lote** tiene mediciones y **ninguna** característica con tolerancia sale no conforme; si no, dice qué falta
   y no adjunta nada. «MÁX x» sale con su especificación y sin dictamen.
-* Se intenta solo al validar la salida y cada noche con las salidas de los últimos 30 días que siguen pendientes
-  (parámetro `qb_calidad_mediciones.coa_automatico`, encendido). Desde la lista de salidas: Acción → «Generar CoA con
+* Se intenta solo **cada hora** (acción planificada, hasta 50 salidas por corrida) con las salidas hechas de los últimos
+  30 días, y nunca antes de `alertas_desde` (la fecha de instalación: lo de antes no genera CoA ni avisos solo), que
+  siguen pendientes (parámetro `qb_calidad_mediciones.coa_automatico`, encendido). Desde 1.0.4 **no** se
+  genera al validar la salida: el PDF dentro de la validación alargaba el surtido. Desde la lista de salidas: Acción → «Generar CoA con
   las mediciones» (sirve para las pendientes de antes).
 * **Adjuntar no manda nada.** Deja el aviso «CoA listo para enviar»; «**Enviar CoA**» lo manda a «Reciben el CoA» del
   cliente con la plantilla del SGI y cierra el aviso. «Vista previa del CoA» enseña el PDF en cualquier momento (con la
