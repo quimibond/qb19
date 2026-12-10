@@ -155,8 +155,6 @@
                                    decoration-info="estado == 'inspeccionado'"/>
                             <button name="action_imprimir_etiqueta_preliminar" type="object" icon="fa-tag"
                                     title="Etiqueta preliminar (68 x 38 mm)"/>
-                            <button name="action_imprimir_etiqueta" type="object" icon="fa-print"
-                                    title="Etiqueta final (76 x 102 mm)"/>
                         </list>
                     </field>
                     <!-- 3.23.0 (Dirección, 2026-11-22): los rollos finales también se ven en la orden en metros, con su

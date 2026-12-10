@@ -24,10 +24,6 @@
                              help="Todos los rollos entran a Toluca/Stock/Liberación con su clasificación y defectos en el lote; Almacén los traspasa a mano a 14, 15, 16, 17 o 31. Apagado: cada rollo entra a la ubicación de su calidad, como antes de 3.30.0.">
                         <field name="rollos_ingreso_liberacion"/>
                     </setting>
-                    <setting string="Etiqueta al confirmar en la revisadora"
-                             help="La que sale al confirmar cada rollo final en Inspección. La otra se imprime con su botón en el rollo final, en la pestaña Rollos de la orden o desde Imprimir en la lista de rollos finales.">
-                        <field name="rollos_inspeccion_imprime"/>
-                    </setting>
                 </block>
             </xpath>
         </field>

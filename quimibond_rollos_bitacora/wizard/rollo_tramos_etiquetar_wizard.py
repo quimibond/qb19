@@ -190,9 +190,6 @@ class RolloTramosEtiquetarWizard(models.TransientModel):
         orden_kg.message_post(body=_(
             'Tramo %(r)s (%(c)s, %(kg).2f kg, %(m).2f m) etiquetado por %(o)s.', r=rollo.name,
             c=dict(CALIDADES_TRAMOS).get(self.clasificacion), kg=rollo.kg_neto, m=rollo.metros, o=operador))
-        if Final._accion_al_confirmar() == 'final':
-            accion = rollo.action_imprimir_etiqueta()
-        else:
-            accion = rollo.action_imprimir_etiqueta_preliminar()
+        accion = rollo.action_imprimir_etiqueta_preliminar()  # 3.34.4: en OP-KG solo la etiqueta de Inspección
         accion.update({'close_on_report_download': True})
         return accion
