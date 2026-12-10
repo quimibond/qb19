@@ -613,34 +613,62 @@ class TestIncidenciasGenerar(TransactionCase):
                          'la versión quincenal más nueva manda aunque la semanal siga abierta')
 
     def test_periodo_quincenal(self):
-        """1.45.0: la lista quincenal va del 1 al 15 o del 16 a fin de mes, sin corte de miércoles."""
+        """1.45.0: la lista quincenal paga del 1 al 15 o del 16 a fin de mes. 1.53.0: cuenta las incidencias
+        desfasadas, como NOI (RH, 10-dic-2026): la del 1 al 15 del 23 del mes anterior al 7, la del 16 del 8 al
+        22 (pago del 15 de diciembre: del 23 de noviembre al 7 de diciembre)."""
         Lista = self.env['qb.nomina.incidencias']
         q1 = Lista.create({'nomina': 'quincenal', 'fecha_inicio': date(2026, 10, 9)})
-        self.assertEqual((q1.fecha_inicio, q1.fecha_fin, q1.corte),
-                         (date(2026, 10, 1), date(2026, 10, 15), date(2026, 10, 15)))
+        self.assertEqual((q1.fecha_inicio, q1.fecha_fin, q1.desde, q1.corte),
+                         (date(2026, 10, 1), date(2026, 10, 15), date(2026, 9, 23), date(2026, 10, 7)))
         q2 = Lista.create({'nomina': 'cdmx', 'fecha_inicio': date(2026, 2, 20)})
-        self.assertEqual((q2.fecha_inicio, q2.fecha_fin), (date(2026, 2, 16), date(2026, 2, 28)))
+        self.assertEqual((q2.fecha_inicio, q2.fecha_fin, q2.desde, q2.corte),
+                         (date(2026, 2, 16), date(2026, 2, 28), date(2026, 2, 8), date(2026, 2, 22)))
         self.assertIn('Quincenal CDMX', q2.name)
+        diciembre = Lista.create({'nomina': 'quincenal', 'fecha_inicio': date(2026, 12, 1)})
+        self.assertEqual((diciembre.desde, diciembre.corte), (date(2026, 11, 23), date(2026, 12, 7)))
+        enero = Lista.create({'nomina': 'quincenal', 'fecha_inicio': date(2027, 1, 1)})
+        self.assertEqual((enero.desde, enero.corte), (date(2026, 12, 23), date(2027, 1, 7)))
         semanal = Lista.create({'fecha_inicio': date(2026, 10, 14)})
-        self.assertEqual((semanal.nomina, semanal.fecha_inicio), ('semanal', LUNES))
+        self.assertEqual((semanal.nomina, semanal.fecha_inicio, semanal.desde), ('semanal', LUNES, LUNES))
+        # Con el parámetro en 15 no hay desfase: del 1 al 15 y del 16 a fin de mes.
+        self.env['ir.config_parameter'].sudo().set_param('quimibond_nomina.incidencias_corte_quincenal', '15')
+        sin = Lista.create({'nomina': 'quincenal', 'fecha_inicio': date(2026, 12, 1)})
+        self.assertEqual((sin.desde, sin.corte), (date(2026, 12, 1), date(2026, 12, 15)))
+        sin2 = Lista.create({'nomina': 'quincenal', 'fecha_inicio': date(2026, 12, 16)})
+        self.assertEqual((sin2.desde, sin2.corte), (date(2026, 12, 16), date(2026, 12, 31)))
 
-    def test_generar_quincenal_cuenta_solo_los_dias_del_periodo(self):
+    def test_generar_quincenal_cuenta_las_incidencias_desfasadas(self):
         """La quincenal toma a los Q- con contrato quincenal y corre las reglas semana por semana, solo con los
-        días del periodo: la falta del martes 13 cuenta; el viernes 16 ya es de la otra quincena."""
+        días de incidencias: la falta del martes 13 de octubre la paga la quincena del 16 al 31 (cuenta del 8 al
+        22), no la del 1 al 15 (cuenta del 23 de septiembre al 7 de octubre)."""
         self.empleado.qb_turno = '1'
         self.empleado.version_id.schedule_pay = 'bi-weekly'
         self._checar([m for m in _semana_normal() if m.day != 13])
-        lista = self.env['qb.nomina.incidencias'].create({'nomina': 'quincenal', 'fecha_inicio': date(2026, 10, 1)})
+        Lista = self.env['qb.nomina.incidencias']
+        lista = Lista.create({'nomina': 'quincenal', 'fecha_inicio': date(2026, 10, 16)})
         lista.action_generar()
         linea = lista.linea_ids.filtered(lambda l: l.employee_id == self.empleado)
         self.assertEqual(len(linea), 1)
         self.assertEqual(linea.faltas, 1)
-        self.assertIn('13 falta', linea.dias_periodo)
+        self.assertIn('13/10 falta', linea.dias_periodo)
+        self.assertEqual(lista.corte_aplicado, date(2026, 10, 22))
         self.assertEqual((linea.nomina, linea.periodicidad, linea.sede), ('quincenal', 'quincenal', 'toluca'))
-        semanal = self.env['qb.nomina.incidencias'].create({'fecha_inicio': LUNES})
+        primera = Lista.create({'nomina': 'quincenal', 'fecha_inicio': date(2026, 10, 1)})
+        primera.action_generar()
+        linea = primera.linea_ids.filtered(lambda l: l.employee_id == self.empleado)
+        self.assertEqual(linea.faltas, 0, 'el 13 de octubre ya no es de la quincena del 1 al 15')
+        semanal = Lista.create({'fecha_inicio': LUNES})
         self.assertNotIn(self.empleado, [v.employee_id for v in semanal._contratos()])
-        cdmx = self.env['qb.nomina.incidencias'].create({'nomina': 'cdmx', 'fecha_inicio': date(2026, 10, 1)})
+        cdmx = Lista.create({'nomina': 'cdmx', 'fecha_inicio': date(2026, 10, 1)})
         self.assertNotIn(self.empleado, [v.employee_id for v in cdmx._contratos()])
+
+    def test_corte_quincenal_fuera_del_periodo(self):
+        Lista = self.env['qb.nomina.incidencias']
+        lista = Lista.create({'nomina': 'quincenal', 'fecha_inicio': date(2026, 12, 1)})
+        with self.assertRaises(UserError):
+            lista.corte = date(2026, 12, 16)
+        with self.assertRaises(UserError):
+            lista.desde = date(2026, 12, 8)
 
     def test_semanas_que_paga_el_mes(self):
         Incidencias = self.env['qb.nomina.incidencias']
