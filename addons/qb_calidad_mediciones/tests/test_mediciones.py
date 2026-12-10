@@ -125,7 +125,13 @@ class TestMediciones(TransactionCase):
         picking.move_ids.quantity = 10
         picking.move_ids.picked = True
         picking._action_done()
+        # Validar no genera el CoA (1.0.4: no estorba el surtido); lo hace la acción planificada.
+        self.assertEqual(picking.sgi_coa_status, 'pendiente')
+        self.env['stock.picking'].cron_qb_coa_pendientes()
         self.assertEqual(picking.sgi_coa_status, 'adjunto')
+        aviso = self.env['mail.activity'].search([('res_model', '=', 'stock.picking'), ('res_id', '=', picking.id),
+                                                  ('sgi_cron_key', '=like', 'qb_coa_listo:%')])
+        self.assertEqual(len(aviso), 1)
         lineas = picking._qb_coa_lineas()
         self.assertEqual(lineas[0]['caracteristicas'][0]['dictamen'], 'conforme')
         self.assertEqual(lineas[0]['caracteristicas'][0]['n'], 2)

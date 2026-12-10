@@ -71,7 +71,9 @@ class QbCalidadVolcado(models.AbstractModel):
         """Etapa, especificación y datos del rollo en las inspecciones que salieron de este libro."""
         caracteristicas, rollos = lector.leer_captura(celdas)
         specs = {car['nombre']: car['spec'] or False for car in caracteristicas}
-        checks = self.env['quality.check'].sudo().search([('qb_libro_ref', '=like', ref_base + ' · columna %')])
+        # Sin seguimiento ni notas en el chatter: son datos del libro, no cambios de una persona.
+        checks = self.env['quality.check'].sudo().with_context(tracking_disable=True, mail_notrack=True).search(
+            [('qb_libro_ref', '=like', ref_base + ' · columna %')])
         por_columna = {}
         for check in checks:
             columna, _sep, car = check.qb_libro_ref[len(ref_base) + len(' · columna '):].partition(' · ')
