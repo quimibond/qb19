@@ -26,7 +26,7 @@
             <form create="0" delete="0">
                 <header>
                     <button name="action_qb_pasar_mediciones" type="object" string="Pasar mediciones ahora"
-                            class="btn-primary" invisible="tipo != 'inspeccion'"/>
+                            class="btn-primary"/>
                     <button name="action_abrir" type="object" string="Abrir libro"/>
                 </header>
                 <sheet>
@@ -80,11 +80,11 @@
             (0, 0, {'view_mode': 'list', 'view_id': ref('mrp_hoja_calidad_mediciones_list')}),
             (0, 0, {'view_mode': 'form', 'view_id': ref('mrp_hoja_calidad_mediciones_form')})]"/>
         <field name="search_view_id" ref="mrp_hoja_calidad_mediciones_search"/>
-        <field name="context">{'search_default_inspeccion': 1}</field>
         <field name="help" type="html">
             <p class="o_view_nocontent_smiling_face">Aún no hay libros de calidad</p>
-            <p>Cada hora se leen los libros de Revisión de tela acabada y cada rollo queda como inspección con medida
-                en Calidad, de donde el PPAP toma resultados y Cpk.</p>
+            <p>Cada hora se leen los libros de Rama y de Revisión de tela acabada y cada rollo queda como inspección
+                con medida en Calidad, de donde el PPAP toma resultados y Cpk. Lo de Rama va en sus propios puntos
+                («PESO · RAMA»): de ahí sale el estudio de habilidad de Calidad.</p>
         </field>
     </record>
 

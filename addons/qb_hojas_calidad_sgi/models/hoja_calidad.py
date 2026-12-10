@@ -17,7 +17,7 @@ class QualityCheck(models.Model):
 
     qb_hoja_id = fields.Many2one('mrp.hoja.calidad', string="Libro de calidad", readonly=True, index=True,
                                  ondelete='set null', copy=False,
-                                 help="Libro de Revisión de tela acabada de donde salió esta medición.")
+                                 help="Libro de Rama o de Revisión de tela acabada de donde salió esta medición.")
     qb_hoja_ref = fields.Char(string="Celda del libro", readonly=True, index=True, copy=False,
                               help="Libro, columna (rollo) y característica: identifica la medición para no "
                                    "duplicarla al volver a leer el libro.")
@@ -58,10 +58,17 @@ class MrpHojaCalidad(models.Model):
         return Product.search([('default_code', '=', self.articulo)], limit=1) or \
             Product.search([('default_code', '=', 'I' + (self.articulo or ''))], limit=1)
 
+    def _qb_caracteristica(self, car):
+        """Nombre de la característica en Calidad. 1.1.0: lo medido a la salida de la Rama es otra etapa que lo
+        de Revisión de tela acabada (otro rollo, otra especificación), así que va en su propio punto: «PESO ·
+        RAMA». El estudio de habilidad de Calidad (F-IT-P-C14-02-01) sale del libro de Rama."""
+        return '%s · RAMA' % car['nombre'] if self.tipo == 'rama' else car['nombre']
+
     def _qb_punto(self, producto, car, cache):
         """Punto de control con medida de la característica para el producto. Si no existe, se crea con la
         especificación del propio libro, «Bajo pedido» para que Odoo no genere inspecciones en las órdenes."""
-        clave = car['nombre']
+        etiqueta = self._qb_caracteristica(car)
+        clave = lector._norm(etiqueta)
         if clave in cache:
             return cache[clave]
         Point = self.env['quality.point'].sudo()
@@ -78,12 +85,13 @@ class MrpHojaCalidad(models.Model):
                 raise UserError(_("Falta un tipo de operación de fabricación o un equipo de calidad para crear el "
                                   "punto de control de %s.", clave))
             vals = {
-                'title': clave.capitalize(), 'sgi_characteristic': clave, 'test_type_id': tipo.id,
+                'title': etiqueta.capitalize(), 'sgi_characteristic': etiqueta, 'test_type_id': tipo.id,
                 'product_ids': [(6, 0, producto.ids)], 'picking_type_ids': [(6, 0, picking_type.ids)],
                 'team_id': team.id, 'measure_on': 'product', 'measure_frequency_type': 'on_demand',
                 'norm_unit': car['unidad'],
-                'note': _("Creado al leer el libro de Revisión de tela acabada %(libro)s. Método %(m)s, "
-                          "especificación «%(s)s».", libro=self.name, m=car['metodo'] or '-', s=car['spec'] or '-'),
+                'note': _("Creado al leer el libro %(libro)s (%(tipo)s). Método %(m)s, especificación «%(s)s».",
+                          libro=self.name, tipo=dict(self._fields['tipo'].selection).get(self.tipo, ''),
+                          m=car['metodo'] or '-', s=car['spec'] or '-'),
             }
             if car['minimo'] is not None:
                 vals.update(norm=car['nominal'], tolerance_min=car['minimo'], tolerance_max=car['maximo'])
@@ -191,10 +199,10 @@ class MrpHojaCalidad(models.Model):
 
     @api.model
     def cron_qb_pasar_mediciones(self):
-        """Libros de Revisión de tela acabada (vigentes y cerrados aún sin leer) que cambiaron desde la última
-        lectura. Un libro que falla no detiene a los demás."""
+        """Libros de Rama y de Revisión de tela acabada (vigentes y cerrados aún sin leer) que cambiaron desde la
+        última lectura. Un libro que falla no detiene a los demás."""
         libros = self.with_context(active_test=False).search([
-            ('tipo', '=', 'inspeccion'), '|', ('active', '=', True), ('qb_leido_el', '=', False)])
+            ('tipo', 'in', ('rama', 'inspeccion')), '|', ('active', '=', True), ('qb_leido_el', '=', False)])
         for hoja in libros:
             try:
                 with self.env.cr.savepoint():
