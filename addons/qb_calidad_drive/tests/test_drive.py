@@ -4,6 +4,8 @@ from unittest.mock import patch
 
 from odoo.tests import TransactionCase, tagged
 
+from odoo.addons.qb_calidad_drive.models import drive
+
 
 def _captura(articulo, peso_g='50'):
     filas = [[''] * 8 for _ in range(12)]
@@ -37,11 +39,13 @@ class TestLeerDrive(TransactionCase):
                                                           'type': 'consu'})
         cls.carpeta = cls.env['qb.calidad.drive.carpeta'].create({'name': 'Prueba', 'folder_id': 'carpeta-prueba',
                                                                   'tipo': 'rama'})
+        # Las carpetas reales (datos del módulo) no entran a la prueba de la acción planificada.
+        cls.env['qb.calidad.drive.carpeta'].search([('id', '!=', cls.carpeta.id)]).active = False
 
     def _leer(self, archivos, hojas):
         with patch.object(type(self.env['qb.calidad.drive.carpeta']), '_qb_cliente',
                           lambda s: _Cliente(archivos, hojas)):
-            self.carpeta._qb_leer()
+            self.carpeta._qb_leer(forzar=False)
         return self.env['qb.calidad.drive.libro'].with_context(active_test=False).search(
             [('carpeta_id', '=', self.carpeta.id)])
 
@@ -100,3 +104,26 @@ class TestLeerDrive(TransactionCase):
             'reason': 'recertificacion'})
         stats = {st['name']: st for st in ppap._sgi_production_stats()}
         self.assertEqual(stats['PESO · RAMA']['n'], 2)
+
+    def test_06_por_lotes_y_sigue_en_segundo_plano(self):
+        """1.0.1: el botón lee un lote y deja lo demás a la acción planificada (Odoo.sh corta una petición larga y
+        Google limita las lecturas por minuto)."""
+        otros = [self.env['product.product'].create({'name': 'Tela lote %s' % i, 'default_code': 'WJ99%sLOTE' % i,
+                                                     'type': 'consu'}) for i in range(3)]
+        archivos = [self._archivo('l%s' % i, 'WJ99%s RAMA' % i) for i in range(3)]
+        hojas = {'l%s' % i: _captura(p.default_code) for i, p in enumerate(otros)}
+        Cron = self.env.ref('qb_calidad_drive.cron_leer_drive')
+        antes = self.env['ir.cron.trigger'].search_count([('cron_id', '=', Cron.id)])
+        with patch.object(drive, 'LOTE', 2), patch.object(type(self.env['qb.calidad.drive.carpeta']), '_qb_cliente',
+                                                           lambda s: _Cliente(archivos, hojas)):
+            self.carpeta.action_leer()
+            libros = self.carpeta.with_context(active_test=False).libro_ids
+            self.assertEqual(sorted(libros.mapped('estado')), ['leido', 'leido', 'pendiente'])
+            self.assertGreater(self.env['ir.cron.trigger'].search_count([('cron_id', '=', Cron.id)]), antes)
+            self.env['qb.calidad.drive.carpeta'].cron_qb_leer_drive()
+            self.assertEqual(set(libros.mapped('estado')), {'leido'})
+
+    def test_07_error_sin_cambios_no_se_reintenta_en_cada_pasada(self):
+        libro = self._leer([self._archivo('a', 'XX RAMA')], {'a': _captura('NO-EXISTE-EN-ODOO')})
+        self.assertEqual(libro.estado, 'error')
+        self.assertFalse(libro._qb_por_leer())
