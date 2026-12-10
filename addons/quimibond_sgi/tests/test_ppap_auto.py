@@ -192,7 +192,7 @@ class TestPpapAuto(TransactionCase):
         Check = self.env['quality.check']
         for i in range(30):
             Check.create({'point_id': point.id, 'team_id': team.id, 'product_id': self.tela.id,
-                          'measure': 149.0 + (i % 3), 'quality_state': 'pass'})
+                          'measure': 149.0 + (i % 3), 'quality_state': 'pass', 'control_date': fields.Datetime.now()})
         ppap = self._ppap(reason='recertificacion')
         el9 = self._el(ppap, 9)
         self.assertEqual(el9.state, 'listo', el9.source_note)
@@ -222,7 +222,7 @@ class TestPpapAuto(TransactionCase):
             'picking_type_ids': [(4, self.env.ref('stock.picking_type_in').id)]})
         for i in range(5):
             self.env['quality.check'].create({'point_id': point.id, 'team_id': team.id, 'product_id': self.tela.id,
-                                              'measure': 149.0 + (i % 3), 'quality_state': 'pass'})
+                                              'measure': 149.0 + (i % 3), 'quality_state': 'pass', 'control_date': fields.Datetime.now()})
         nuevo = self._ppap()
         el9 = self._el(nuevo, 9)
         self.assertEqual(el9.state, 'pendiente', el9.source_note)

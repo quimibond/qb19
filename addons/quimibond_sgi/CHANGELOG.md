@@ -27,6 +27,8 @@ Revisión de lo nuevo de PPAP y AMEF (Jose, 10-dic).
 - Revalidación anual de PPAP: si el PPAP de una parte no se puede crear, las demás partes se revalidan igual y
   la falla queda en «Fallas de procesos automáticos» (antes una sola falla deshacía toda la corrida de la noche).
 - Paquete PPAP: un anexo PDF sin contenido ya no detiene «Generar paquete».
+- Prueba `TestPpapAuto.test_13`: sus inspecciones llevan fecha de control (desde 57.210.1 las que no la traen
+  no cuentan).
 
 ### Retirado
 - Métodos que nadie llama (ni código, ni vistas, ni datos): `_sgi_product` de las fichas de proceso,
