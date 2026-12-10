@@ -18,7 +18,7 @@ Cada hora (acción planificada «Libros de calidad: pasar mediciones a Calidad»
   las repeticiones (como la hoja PROMEDIOS del libro), las repeticiones en la nota, la fecha del libro, el lote del
   rollo (por el nombre del rollo final o por orden y número de rollo) y la orden;
 * se dictamina contra la tolerancia: «38 +5/-3» → aprobado entre 35 y 43. Una especificación sin tolerancia arriba y
-  abajo («MÁX -3») **no se dictamina** (queda «Por realizar»): no se adivina el sentido del límite;
+  abajo se lee por valor absoluto desde qb_calidad_drive 1.0.3 (decisión de Dirección): «MÁX -3» aprueba entre −3 y 3 y «MIN 40» con 40 o más. Una especificación sin número («170 +/-») no se dictamina;
 * si una celda cambia o se borra en el libro, la inspección se corrige o se borra en la siguiente lectura.
 
 **Rama** (desde 1.1.0): el libro de Rama trae su propia `CAPTURA LAB` (rollos a la salida de la Rama, con su propia
