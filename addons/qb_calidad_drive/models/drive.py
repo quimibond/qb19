@@ -8,6 +8,7 @@ import requests
 
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError
+from odoo.tools import config
 
 from . import google_api
 from . import libro as lector
@@ -145,12 +146,19 @@ class QbCalidadDriveCarpeta(models.Model):
         return faltan
 
     @api.model
+    def _qb_en_prueba(self):
+        # Odoo 19 ya no trae ``registry.in_test_mode`` (1.0.2 lo llamaba y la acción planificada fallaba antes de
+        # leer); en pruebas no se confirma.
+        en_prueba = getattr(self.env.registry, 'in_test_mode', None)
+        return bool((en_prueba and en_prueba()) or config['test_enable'])
+
+    @api.model
     def cron_qb_leer_drive(self):
         """Cada hora (y cada minuto mientras queden libros por leer): un lote por carpeta. Una carpeta que falla no
         detiene a las demás."""
         faltan = 0
         # Cada libro se guarda al terminar (qb_guardar), salvo en las pruebas, que no pueden guardar.
-        guardar = not self.env.registry.in_test_mode()
+        guardar = not self._qb_en_prueba()
         for carpeta in self.search([]):
             try:
                 with self.env.cr.savepoint() if not guardar else _nada():
