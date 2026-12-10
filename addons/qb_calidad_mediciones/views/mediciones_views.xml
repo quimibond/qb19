@@ -7,7 +7,7 @@
         <field name="priority">90</field>
         <field name="arch" type="xml">
             <list create="0" decoration-danger="quality_state == 'fail'">
-                <field name="control_date"/>
+                <field name="qb_fecha_libro"/>
                 <field name="product_id"/>
                 <field name="point_id"/>
                 <field name="qb_etapa"/>
@@ -33,7 +33,7 @@
         <field name="priority">90</field>
         <field name="arch" type="xml">
             <graph string="Mediciones" type="line">
-                <field name="control_date" interval="day"/>
+                <field name="qb_fecha_libro" interval="day"/>
                 <field name="measure" type="measure"/>
             </graph>
         </field>
@@ -71,7 +71,7 @@
                 <filter name="qb_fallidas" string="Fuera de especificación" domain="[('quality_state', '=', 'fail')]"/>
                 <filter name="qb_sin_lote" string="Sin lote" domain="[('lot_ids', '=', False)]"/>
                 <separator/>
-                <filter name="qb_fecha" string="Fecha" date="control_date"/>
+                <filter name="qb_fecha" string="Fecha" date="qb_fecha_libro"/>
                 <group>
                     <filter name="qb_por_caracteristica" string="Característica" context="{'group_by': 'point_id'}"/>
                     <filter name="qb_por_producto" string="Artículo" context="{'group_by': 'product_id'}"/>

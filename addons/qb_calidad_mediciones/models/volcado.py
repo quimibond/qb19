@@ -5,6 +5,8 @@ laboratorista e hilo. Y el lote de producción por la orden del libro cuando no 
 No cambia el lector (``qb_calidad_drive``): se monta sobre ``qb.calidad.volcado``. El lote se busca al pasar la
 medición (así el dictamen y el lote quedan en la misma escritura) y lo demás se completa al terminar de pasar el
 libro, columna por columna."""
+from datetime import date
+
 from odoo import api, fields, models
 
 from odoo.addons.qb_calidad_drive.models import libro as lector
@@ -77,6 +79,7 @@ class QbCalidadVolcado(models.AbstractModel):
             vals = {campo: (str(rollo.get(clave)).strip() if rollo.get(clave) not in (None, '') else False)
                     for clave, campo in DATOS_ROLLO.items()}
             vals['qb_etapa'] = tipo
+            vals['qb_fecha_libro'] = rollo['fecha'] if isinstance(rollo.get('fecha'), date) else False
             for check, car in por_columna.get(lector.col_a_letras(rollo['columna']), []):
                 nuevos = dict(vals, qb_especificacion=specs.get(car, False))
                 cambio = {k: v for k, v in nuevos.items() if (check[k] or False) != v}
@@ -95,6 +98,10 @@ class QualityCheck(models.Model):
     qb_orden_libro = fields.Char(string="Orden (libro)", readonly=True, index=True, copy=False,
                                  help="«# ORDEN» del libro, p. ej. 20023-J: folio y letra del lote de producción.")
     qb_rollo_libro = fields.Char(string="Rollo (libro)", readonly=True, copy=False)
+    qb_fecha_libro = fields.Date(string="Fecha (libro)", readonly=True, index=True, copy=False,
+                                 help="«FECHA» del rollo en el libro. Vacía si el libro no la trae o no se entiende: "
+                                      "entonces la fecha de la medición es la de la lectura y no cuenta para avisos "
+                                      "ni para el tablero de capacidad.")
     qb_maquina_tejido = fields.Char(string="Máquina de tejido", readonly=True, copy=False)
     qb_rama = fields.Char(string="Rama", readonly=True, copy=False)
     qb_operador_rama = fields.Char(string="Operador de rama", readonly=True, copy=False)

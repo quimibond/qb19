@@ -108,8 +108,8 @@ class QbCalidadCapacidad(models.Model):
         desde = self._qb_ventana()
         Check = self.env['quality.check'].sudo()
         checks = Check.search([('qb_etapa', '!=', False), ('point_id', '!=', False), ('measure', '!=', False),
-                               ('control_date', '>=', fields.Datetime.to_datetime(desde))],
-                              order='control_date, id')
+                               ('qb_fecha_libro', '>=', desde), ('qb_fecha_libro', '<=', fields.Date.today())],
+                              order='qb_fecha_libro, id')
         series = {}
         for check in checks:
             series.setdefault((check.product_id.id, check.point_id.id, check.qb_etapa), []).append(check)
@@ -178,7 +178,7 @@ class QbCalidadCapacidad(models.Model):
             'pp': cap['pp'] or 0.0, 'ppk': cap['ppk'] or 0.0, 'cp': cap['cp'] or 0.0, 'cpk': cap['cpk'] or 0.0,
             'tiene_cpk': cap['cpk'] is not None, 'cpk_orden': cap['cpk'] if cap['cpk'] is not None else 99.0,
             'fuera': sum(1 for c in lista if c.quality_state == 'fail'),
-            'desde': fields.Date.to_date(lista[0].control_date), 'hasta': fields.Date.to_date(lista[-1].control_date),
+            'desde': lista[0].qb_fecha_libro, 'hasta': lista[-1].qb_fecha_libro,
             'cliente_id': clientes[0] or False, 'cliente_ids': [(6, 0, clientes[1])],
         }
         vals['pct_fuera'] = 100.0 * vals['fuera'] / vals['n'] if vals['n'] else 0.0
@@ -224,7 +224,7 @@ class QbCalidadCapacidad(models.Model):
             for check in lista:
                 ref, _sep, car = (check.qb_libro_ref or '').rpartition(' · ')
                 if car in ('PESO', 'ANCHO DE TELA') and ref:
-                    por_rollo.setdefault(product_id, {}).setdefault(ref, {'fecha': check.control_date})[car] = \
+                    por_rollo.setdefault(product_id, {}).setdefault(ref, {'fecha': check.qb_fecha_libro})[car] = \
                         check.measure
         out = {}
         for product_id, rollos in por_rollo.items():
@@ -244,7 +244,7 @@ class QbCalidadCapacidad(models.Model):
                 'n': cap['n'], 'pocas': cap['n'] < MIN_PPAP, 'media': cap['media'], 'minimo': min(valores),
                 'maximo': max(valores), 'sd': cap['sd'] or 0.0, 'sd_dentro': cap['sd_dentro'] or 0.0,
                 'tiene_cpk': False, 'cpk_orden': 99.0,
-                'desde': fields.Date.to_date(datos[0]['fecha']), 'hasta': fields.Date.to_date(datos[-1]['fecha']),
+                'desde': datos[0]['fecha'], 'hasta': datos[-1]['fecha'],
                 'cliente_id': principal or False, 'cliente_ids': [(6, 0, todos)],
                 'ficha': ficha.display_name if ficha else False,
                 'ficha_estado': 'sin_tolerancia_libro' if nominal else 'sin_ficha', 'ficha_nominal': nominal,
@@ -258,7 +258,7 @@ class QbCalidadCapacidad(models.Model):
     def action_qb_ver_mediciones(self):
         self.ensure_one()
         domain = [('product_id', '=', self.product_id.id), ('qb_etapa', '=', self.etapa),
-                  ('control_date', '>=', fields.Datetime.to_datetime(self._qb_ventana()))]
+                  ('qb_fecha_libro', '>=', self._qb_ventana())]
         if self.point_id:
             domain.append(('point_id', '=', self.point_id.id))
         return self.env['quality.check']._qb_accion_mediciones(domain, "Mediciones: %s" % self.caracteristica)
