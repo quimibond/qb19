@@ -138,6 +138,7 @@ Sacado de los `<menuitem>` del núcleo y los satélites, ordenado por secuencia 
     - **Tabletas de planta** — `sgi.floor.tablet`
     - **Formatos en documentos de Odoo** — `sgi.format.map`
     - **Fuentes de NC automáticas** — `sgi.alert.source`
+    - **Fallas de procesos automáticos** — `sgi.cron.failure`
     - **Elementos PPAP** — `sgi.ppap.element.template`
     - **Competencias por tipo de permiso** — `sgi.work.permit.skill`
     - **Fuentes de indicadores** — `sgi.indicator.source`
@@ -154,7 +155,7 @@ Sacado de los `<menuitem>` del núcleo y los satélites, ordenado por secuencia 
 - **SGI en planta** — `sgi_floor_kiosk_action`; grupos: quimibond_sgi.group_sgi_floor_tablet, quimibond_sgi.group_sgi_manager
 - **Valor del inventario por mes** — `sgi.inventory.value`; bajo `account.menu_finance_reports`
 
-## Acciones (141)
+## Acciones (142)
 
 | Acción | Tipo | Título | Modelo | Vistas | Ayuda de pantalla vacía | Archivo |
 |---|---|---|---|---|---|---|
@@ -185,6 +186,7 @@ Sacado de los `<menuitem>` del núcleo y los satélites, ordenado por secuencia 
 | `quimibond_sgi.sgi_complaint_action` | server | Reclamaciones de clientes | `helpdesk.ticket` |  |  | `addons/quimibond_sgi/views/sgi_complaint_views.xml` |
 | `quimibond_sgi.sgi_config_settings_action` | act_window | Ajustes | `res.config.settings` | form |  | `addons/quimibond_sgi/views/sgi_settings_views.xml` |
 | `quimibond_sgi.sgi_control_plan_action` | act_window | Planes de control | `sgi.control.plan` | list,form | sí | `addons/quimibond_sgi/views/sgi_control_plan_views.xml` |
+| `quimibond_sgi.sgi_cron_failure_action` | act_window | Fallas de procesos automáticos | `sgi.cron.failure` | list,form | sí | `addons/quimibond_sgi/views/sgi_cron_failure_views.xml` |
 | `quimibond_sgi.sgi_csh_inspection_action` | act_window | Recorridos CSH | `sgi.csh.inspection` | list,form,activity | sí | `addons/quimibond_sgi/views/sgi_hse_views.xml` |
 | `quimibond_sgi.sgi_current_document_action` | act_window | Documentos vigentes | `documents.document` | list,kanban | sí | `addons/quimibond_sgi/views/sgi_current_documents_views.xml` |
 | `quimibond_sgi.sgi_deliverable_list_action` | act_window | Entregables | `sgi.deliverable` | list,form | sí | `addons/quimibond_sgi/views/sgi_catalog_views.xml` |
@@ -300,7 +302,7 @@ Sacado de los `<menuitem>` del núcleo y los satélites, ordenado por secuencia 
 | `quimibond_sgi_mapa.sgi_mapa_load_wizard_action` | act_window | Cargar mapa de procesos | `sgi.mapa.load.wizard` | form |  | `addons/quimibond_sgi_mapa/views/sgi_mapa_views.xml` |
 | `quimibond_sgi_revisado.mrp_revision_log_action_pareto` | act_window | Pareto de defectos de revisado | `mrp.revision.log` | pivot,graph,list | sí | `addons/quimibond_sgi_revisado/views/mrp_revision_log_views.xml` |
 
-## Vistas por modelo (449; 82 heredan de otra vista, 0 de su propio módulo)
+## Vistas por modelo (452; 82 heredan de otra vista, 0 de su propio módulo)
 
 | Modelo | Vista | Tipo | Hereda de | Archivo |
 |---|---|---|---|---|
@@ -497,6 +499,9 @@ Sacado de los `<menuitem>` del núcleo y los satélites, ordenado por secuencia 
 | `sgi.control.plan` | `quimibond_sgi.sgi_control_plan_view_form` | form |  | `addons/quimibond_sgi/views/sgi_control_plan_views.xml` |
 | `sgi.control.plan` | `quimibond_sgi.sgi_control_plan_view_list` | list |  | `addons/quimibond_sgi/views/sgi_control_plan_views.xml` |
 | `sgi.control.plan` | `quimibond_sgi.sgi_control_plan_view_search` | search |  | `addons/quimibond_sgi/views/sgi_control_plan_views.xml` |
+| `sgi.cron.failure` | `quimibond_sgi.sgi_cron_failure_view_form` | form |  | `addons/quimibond_sgi/views/sgi_cron_failure_views.xml` |
+| `sgi.cron.failure` | `quimibond_sgi.sgi_cron_failure_view_list` | list |  | `addons/quimibond_sgi/views/sgi_cron_failure_views.xml` |
+| `sgi.cron.failure` | `quimibond_sgi.sgi_cron_failure_view_search` | search |  | `addons/quimibond_sgi/views/sgi_cron_failure_views.xml` |
 | `sgi.csh.inspection` | `quimibond_sgi.sgi_csh_inspection_view_activity` | activity |  | `addons/quimibond_sgi/views/sgi_hse_views.xml` |
 | `sgi.csh.inspection` | `quimibond_sgi.sgi_csh_inspection_view_form` | form |  | `addons/quimibond_sgi/views/sgi_hse_views.xml` |
 | `sgi.csh.inspection` | `quimibond_sgi.sgi_csh_inspection_view_list` | list |  | `addons/quimibond_sgi/views/sgi_hse_views.xml` |

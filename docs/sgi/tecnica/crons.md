@@ -2,7 +2,7 @@
 
 # Acciones planificadas (crons) del SGI
 
-35 crons. Viven en archivos `noupdate`: lo que diga la base puede no coincidir con el código (activo, siguiente corrida) y cambiarlos requiere migración. Horas de la siguiente corrida: en la base (Ajustes → Técnico → Acciones planificadas).
+36 crons. Viven en archivos `noupdate`: lo que diga la base puede no coincidir con el código (activo, siguiente corrida) y cambiarlos requiere migración. Horas de la siguiente corrida: en la base (Ajustes → Técnico → Acciones planificadas).
 
 | Nombre | Modelo | Código | Cada | Activo | Qué hace (docstring del método) | Archivo |
 |---|---|---|---|---|---|---|
@@ -21,6 +21,7 @@
 | SGI: Encuesta de satisfacción del cliente (9.1.2) | `sgi.cron` | `model.cron_satisfaction_survey()` | 3 months | True | Cron trimestral: recuerda al Admin de Ventas distribuir la Encuesta de Satisfacción del Cliente (9001 9.1.2). Las respuestas alimentan el KPI CA-02 automáticamente. No envía correos a clientes por sí… | `addons/quimibond_sgi/data/sgi_emergency_satisfaction_data.xml` |
 | SGI: Escalamiento de acciones vencidas | `sgi.cron` | `model.cron_overdue_actions()` | 1 days | True | Escalamiento en 3 niveles de acciones vencidas: - nivel 1 (responsable): ya lo recuerda la actividad espejo (Ola 0); - > N días: además su jefe directo (employee_id.parent_id.user_id, fallback Jefe M… | `addons/quimibond_sgi/data/sgi_cron.xml` |
 | SGI: Evaluación trimestral de proveedores | `sgi.cron` | `model.cron_supplier_eval()` | 3 months | True | Cron trimestral: evalúa a los proveedores críticos con las recepciones del trimestre anterior (entrega a tiempo y NC) y avisa a Compras los condicionados y de baja. | `addons/quimibond_sgi/data/sgi_cron_indicators_audit.xml` |
+| SGI: Fallas de procesos automáticos | `sgi.cron.failure` | `model.cron_failures()` | 1 days | True | Cron diario: revisa las referencias guardadas, archiva las fallas que ya no se repiten y avisa al Administrador del SGI si queda alguna abierta. | `addons/quimibond_sgi/data/sgi_cron_failure_cron.xml` |
 | SGI: Hojas de checklist de planta y unidades | `sgi.checklist.template` | `model.cron_generate()` | 1 days | True | Cron diario: las plantillas que tocan hoy. | `addons/quimibond_sgi/data/sgi_checklist_cron.xml` |
 | SGI: Mediciones de indicadores y NC automáticas | `sgi.cron` | `model.cron_indicators(scheduled=True)` | 1 days | True | Diario desde I-6: escala los planes vencidos todos los días y mide solo el tercer día hábil (o cuando el mes anterior siga sin medir). Sin ``scheduled`` (a mano) mide siempre, como antes. | `addons/quimibond_sgi/data/sgi_cron_indicators_audit.xml` |
 | SGI: Mediciones semanales de indicadores | `sgi.cron` | `model.cron_indicators_weekly(scheduled=True)` | 1 days | True | Cron semanal: mide los indicadores de frecuencia semanal de la semana previa. | `addons/quimibond_sgi/data/sgi_cron_indicators_audit.xml` |

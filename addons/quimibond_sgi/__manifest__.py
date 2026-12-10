@@ -18,7 +18,7 @@ mano. Documentación: docs/sgi/ del repositorio; cambios: CHANGELOG.md.
     'author': "Quimibond",
     'website': "https://www.quimibond.com",
     'category': 'Services/SGI',
-    'version': '19.0.57.203.1',
+    'version': '19.0.57.203.2',
     'license': 'OPL-1',
     'application': True,
     # 57.9.0 (A-011, A-012, A-015, A-014, A-010): solo las dependencias
@@ -93,6 +93,7 @@ mano. Documentación: docs/sgi/ del repositorio; cambios: CHANGELOG.md.
         'data/sgi_operational_signals_data.xml',
         'data/sgi_measure_cron.xml',
         'data/sgi_approval_cron.xml',
+        'data/sgi_cron_failure_cron.xml',
         'data/sgi_cumplimiento_data.xml',
         'data/sgi_mail_templates.xml',
         'data/sgi_health_mail.xml',  # 57.99.0: correo semanal «Salud del SGI» y su cron
@@ -165,6 +166,7 @@ mano. Documentación: docs/sgi/ del repositorio; cambios: CHANGELOG.md.
         'views/sgi_map_hooks_views.xml',
         'views/sgi_format_map_views.xml',
         'views/sgi_alert_source_views.xml',
+        'views/sgi_cron_failure_views.xml',
         'views/sgi_action_line_views.xml',
         'views/sgi_settings_views.xml',
         'views/sgi_sign_elearning_views.xml',

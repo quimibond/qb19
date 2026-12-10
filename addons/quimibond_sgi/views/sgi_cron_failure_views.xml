@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- 57.205.0: las fallas de los procesos automáticos, a la vista. -->
+    <record id="sgi_cron_failure_view_list" model="ir.ui.view">
+        <field name="name">sgi.cron.failure.list</field>
+        <field name="model">sgi.cron.failure</field>
+        <field name="arch" type="xml">
+            <list create="false" edit="false" decoration-muted="not active">
+                <field name="active" column_invisible="1"/>
+                <field name="last_seen"/>
+                <field name="name"/>
+                <field name="record_name"/>
+                <field name="error"/>
+                <field name="count" sum="Veces"/>
+                <field name="first_seen" optional="show"/>
+                <field name="res_model" optional="hide"/>
+                <field name="res_id" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="sgi_cron_failure_view_search" model="ir.ui.view">
+        <field name="name">sgi.cron.failure.search</field>
+        <field name="model">sgi.cron.failure</field>
+        <field name="arch" type="xml">
+            <search string="Fallas de procesos automáticos">
+                <field name="name"/>
+                <field name="record_name"/>
+                <field name="error"/>
+                <filter name="open" string="Abiertas" domain="[('active', '=', True)]"/>
+                <filter name="archived" string="Ya no se repiten" domain="[('active', '=', False)]"/>
+                <group>
+                    <filter name="group_name" string="Proceso" context="{'group_by': 'name'}"/>
+                    <filter name="group_model" string="Modelo del registro" context="{'group_by': 'res_model'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="sgi_cron_failure_view_form" model="ir.ui.view">
+        <field name="name">sgi.cron.failure.form</field>
+        <field name="model">sgi.cron.failure</field>
+        <field name="arch" type="xml">
+            <form string="Falla de un proceso automático" create="false" edit="false">
+                <header>
+                    <button name="action_open_record" type="object" string="Abrir el registro"
+                            class="btn-primary" invisible="not res_id"/>
+                </header>
+                <sheet>
+                    <widget name="web_ribbon" title="Ya no se repite" bg_color="text-bg-success"
+                            invisible="active"/>
+                    <div class="oe_title">
+                        <h1><field name="name"/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="record_name"/>
+                            <field name="res_model"/>
+                            <field name="res_id"/>
+                            <field name="active" invisible="1"/>
+                        </group>
+                        <group>
+                            <field name="count"/>
+                            <field name="first_seen"/>
+                            <field name="last_seen"/>
+                        </group>
+                    </group>
+                    <group string="Error">
+                        <field name="error" nolabel="1" colspan="2"/>
+                    </group>
+                    <group string="Detalle técnico">
+                        <field name="detail" nolabel="1" colspan="2"/>
+                    </group>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="sgi_cron_failure_action" model="ir.actions.act_window">
+        <field name="name">Fallas de procesos automáticos</field>
+        <field name="res_model">sgi.cron.failure</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'search_default_open': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Ningún proceso automático del SGI está fallando</p>
+            <p>Cuando un cálculo nocturno, un aviso o una sincronización del SGI falla, queda aquí con el
+               registro, el error y cuántas veces se ha repetido. Se archiva sola cuando deja de fallar.</p>
+        </field>
+    </record>
+
+</odoo>

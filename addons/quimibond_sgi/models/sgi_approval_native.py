@@ -232,7 +232,7 @@ class SgiActivityRoleApproval(models.Model):
     @api.depends('approval_model_id')
     def _compute_approval_method(self):
         for role in self:
-            suggested = APPROVAL_METHOD_BY_MODEL.get(role.approval_model_id.model, False) \
+            suggested = APPROVAL_METHOD_BY_MODEL.get(role.approval_model_id.sudo().model, False) \
                 if role.approval_model_id else False
             role.approval_method = role.approval_method or suggested
 
@@ -265,7 +265,7 @@ class SgiActivityRoleApproval(models.Model):
         """57.89.0: el dominio de aprobación sin hojas de campos que el
         documento no tiene (ver ``sgi_sanitize_domain``)."""
         self.ensure_one()
-        return sgi_sanitize_domain(self.env, self.approval_model_id.model, self.approval_domain or False)[0] or False
+        return sgi_sanitize_domain(self.env, self.approval_model_id.sudo().model, self.approval_domain or False)[0] or False
 
     def _sgi_sanitize_approval_domains(self):
         """Limpia ``approval_domain`` guardado; devuelve [(rol, antes, después)]."""
@@ -276,7 +276,7 @@ class SgiActivityRoleApproval(models.Model):
                 changes.append((role, role.approval_domain, clean))
                 _logger.warning("SGI: rol %s (%s): condición de aprobación %s -> %s (campos que %s no tiene)",
                                 role.id, role.activity_id.display_name, role.approval_domain, clean,
-                                role.approval_model_id.model)
+                                role.approval_model_id.sudo().model)
                 # Sin pasar por write(): el valor ya está limpio.
                 super(SgiActivityRoleApproval, role).write({'approval_domain': clean})
         return changes
@@ -545,6 +545,8 @@ class SgiActivityRoleApproval(models.Model):
                     role._sgi_sync_approval_rule()
             except Exception:  # noqa: BLE001 — un rol mal configurado no detiene a los demás
                 _logger.exception("SGI: no se pudo sincronizar la aprobación del rol %s", role.id)
+                # 57.205.0: sobre la actividad, que es lo que la persona reconoce.
+                self.env['sgi.cron']._sgi_record_failure("sincronización de aprobaciones", role.activity_id)
         return len(roles)
 
 

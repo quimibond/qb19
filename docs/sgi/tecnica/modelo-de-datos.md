@@ -2,7 +2,7 @@
 
 # Modelo de datos del SGI
 
-Modelos que definen el núcleo y sus satélites (179) y modelos de otras apps que extienden (57). El detalle de cada uno está en `diccionario/`.
+Modelos que definen el núcleo y sus satélites (180) y modelos de otras apps que extienden (57). El detalle de cada uno está en `diccionario/`.
 
 ## Modelos propios
 
@@ -51,6 +51,7 @@ Modelos que definen el núcleo y sus satélites (179) y modelos de otras apps qu
 | [`sgi.config`](diccionario/sgi.config.md) | Configuración SGI | Utilidades de configuración del SGI (siembra idempotente). | AbstractModel | 0 | `addons/quimibond_sgi/models/sgi_format_map.py` |
 | [`sgi.control.plan`](diccionario/sgi.control.plan.md) | Plan de control (P-C11) | Plan de control (P-C11): puntos de control de calidad por producto y fase, con su AMEF. Estados borrador, vigente y obsoleto. | Model | 12 | `addons/quimibond_sgi/models/sgi_control_plan.py` |
 | [`sgi.cron`](diccionario/sgi.cron.md) | Tareas programadas SGI | Tareas programadas del SGI. Cada método ``cron_*`` es una acción planificada (ver ``docs/sgi/tecnica/crons.md``); agendan actividades con ``_sgi_schedule`` (idempotente por clave) y cada paso corre e… | AbstractModel | 0 | `addons/quimibond_sgi/models/sgi_cron.py` |
+| [`sgi.cron.failure`](diccionario/sgi.cron.failure.md) | Falla de un proceso automático del SGI | Falla de un proceso automático del SGI: qué proceso, sobre qué registro, con qué error, cuántas veces y desde cuándo. La escribe el motor de crons; se archiva sola cuando el proceso vuelve a correr b… | Model | 11 | `addons/quimibond_sgi/models/sgi_cron_failure.py` |
 | [`sgi.csh.finding`](diccionario/sgi.csh.finding.md) | Hallazgo del recorrido de la Comisión de Seguridad e Higiene | Hallazgo de un recorrido de la Comisión de Seguridad e Higiene, con severidad y responsable; puede generar NC. | Model | 9 | `addons/quimibond_sgi/models/sgi_hse_records.py` |
 | [`sgi.csh.inspection`](diccionario/sgi.csh.inspection.md) | Recorrido de la Comisión de Seguridad e Higiene | Recorrido de la Comisión de Seguridad e Higiene: fecha, áreas, participantes y hallazgos. Se cierra y se puede reabrir. | Model | 12 | `addons/quimibond_sgi/models/sgi_hse_records.py` |
 | [`sgi.deliverable`](diccionario/sgi.deliverable.md) | Entregable SGI (lo que pasa de una actividad a otra) | Entregable: lo que una actividad produce y otra recibe. Si apunta a un modelo de Odoo con dominio, la actividad se mide sola (``complete_domain`` y campos de fecha y usuario). | Model | 25 | `addons/quimibond_sgi/models/sgi_deliverable.py` |
@@ -250,4 +251,4 @@ Modelos que definen el núcleo y sus satélites (179) y modelos de otras apps qu
 | [`survey.survey`](diccionario/survey.survey.md) | 3 | `addons/quimibond_sgi/models/sgi_competence_grant.py` |
 | [`survey.user_input`](diccionario/survey.user_input.md) | 0 | `addons/quimibond_sgi/models/sgi_competence_grant.py` |
 
-Modelos propios sin docstring de clase: 26 de 179.
+Modelos propios sin docstring de clase: 26 de 180.

@@ -196,6 +196,23 @@ class TestApprovalStudioRequester(TransactionCase):
             'rule_id': self.rule.id, 'res_id': other.id, 'user_id': self.u_design.id, 'approved': True})
         self.assertTrue(entry.approved)
 
+    def test_02_regla_con_aprobaciones_se_pone_al_dia(self):
+        """1.0.9: con aprobaciones registradas, Studio rechaza escribir el
+        modelo o el botón de la regla aunque no cambien. El cron fallaba cada
+        noche en esos roles (260 veces en el log de producción) y la regla se
+        quedaba con las personas de antes."""
+        self.role.substitute_job_id = self.job_sub
+        self.env['sgi.activity.role'].cron_sgi_sync_approvals()
+        self._entry(self.u_sub)
+        self.assertTrue(self.rule.entry_ids)
+        # Cambia quién aprueba: la misma regla se pone al día, sin error.
+        self.role.substitute_job_id = False
+        self.role._sgi_sync_button()
+        self.assertEqual(self.role.approval_rule_id, self.rule, "La regla con evidencia sigue siendo la misma.")
+        self.assertTrue(self.rule.active)
+        self.assertEqual(self.rule.approver_ids, self.u_design)
+        self.env['sgi.activity.role'].cron_sgi_sync_approvals()
+
 
 @tagged('post_install', '-at_install')
 class TestApprovalStudioPause(TransactionCase):

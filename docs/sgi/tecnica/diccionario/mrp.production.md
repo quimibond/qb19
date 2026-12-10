@@ -17,7 +17,7 @@ Archivos: `addons/quimibond_sgi/models/sgi_dev_fabric_sheet.py`, `addons/quimibo
 | `sgi_dev_run_validated_date` | Datetime | Corrida validada el |  |  |  |  |  | `addons/quimibond_sgi/models/sgi_dev_sample.py:493` |
 | `sgi_dev_task_id` | Many2one | Tarea de la corrida |  |  | `project.task` |  |  | `addons/quimibond_sgi/models/sgi_dev_sample.py:486` |
 | `sgi_nc_count` | Integer | # NC |  |  |  | compute `_compute_sgi_nc_count`, sin guardar |  | `addons/quimibond_sgi/models/sgi_integration.py:107` |
-| `sgi_release_picking_ids` | One2many | Traspasos a liberación | Traspasos (a liberación u otros) que salieron de esta orden (C4.19). |  | `stock.picking` |  |  | `addons/quimibond_sgi/models/sgi_links.py:62` |
+| `sgi_release_picking_ids` | One2many | Traspasos a liberación | Traspasos (a liberación u otros) que salieron de esta orden (C4.19). |  | `stock.picking` |  |  | `addons/quimibond_sgi/models/sgi_links.py:63` |
 
 ## Métodos públicos (5)
 
