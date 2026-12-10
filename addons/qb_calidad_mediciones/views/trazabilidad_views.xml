@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Lote: sus mediciones, lo que anotó el laboratorio y a quién se embarcó. -->
+    <record id="qb_stock_lot_form" model="ir.ui.view">
+        <field name="name">stock.lot.form.qb.mediciones</field>
+        <field name="model">stock.lot</field>
+        <field name="inherit_id" ref="stock.view_production_lot_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[@name='button_box']" position="inside">
+                <button name="action_qb_ver_mediciones" type="object" class="oe_stat_button" icon="fa-line-chart"
+                        invisible="qb_medicion_count == 0" groups="quality.group_quality_user">
+                    <field name="qb_medicion_count" widget="statinfo" string="Mediciones"/>
+                </button>
+                <button name="action_qb_ver_embarques" type="object" class="oe_stat_button" icon="fa-truck"
+                        string="Embarques" groups="quality.group_quality_user"/>
+            </xpath>
+            <xpath expr="//sheet" position="inside">
+                <group string="Lo que anotó el laboratorio" name="qb_trazabilidad" invisible="not qb_trazabilidad"
+                       groups="quality.group_quality_user">
+                    <field name="qb_medicion_fuera"/>
+                    <field name="qb_trazabilidad" nolabel="1" colspan="2"/>
+                </group>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Reclamación: del lote a sus mediciones y a los demás embarques. -->
+    <record id="qb_helpdesk_ticket_form" model="ir.ui.view">
+        <field name="name">helpdesk.ticket.form.qb.mediciones</field>
+        <field name="model">helpdesk.ticket</field>
+        <field name="inherit_id" ref="helpdesk.helpdesk_ticket_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header" position="inside">
+                <field name="sgi_lot_id" invisible="1"/>
+                <button name="action_qb_ver_mediciones" type="object" string="Mediciones del lote"
+                        invisible="not sgi_lot_id" groups="quality.group_quality_user"/>
+                <button name="action_qb_ver_embarques" type="object" string="Embarques del lote"
+                        invisible="not sgi_lot_id" groups="quality.group_quality_user"/>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- NC: lo mismo con sus lotes. -->
+    <record id="qb_quality_alert_form" model="ir.ui.view">
+        <field name="name">quality.alert.form.qb.mediciones</field>
+        <field name="model">quality.alert</field>
+        <field name="inherit_id" ref="quality_control.quality_alert_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header" position="inside">
+                <button name="action_qb_ver_mediciones" type="object" string="Mediciones del lote"
+                        invisible="not lot_ids" groups="quality.group_quality_user"/>
+                <button name="action_qb_ver_embarques" type="object" string="Embarques del lote"
+                        invisible="not lot_ids" groups="quality.group_quality_user"/>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Salida: CoA con las mediciones. -->
+    <record id="qb_stock_picking_form" model="ir.ui.view">
+        <field name="name">stock.picking.form.qb.coa</field>
+        <field name="model">stock.picking</field>
+        <field name="inherit_id" ref="stock.view_picking_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header" position="inside">
+                <field name="sgi_requires_coa" invisible="1"/>
+                <field name="sgi_coa_status" invisible="1"/>
+                <button name="action_qb_coa_generar" type="object" string="CoA con las mediciones"
+                        class="btn-secondary" invisible="sgi_coa_status != 'pendiente'"
+                        groups="quality.group_quality_user,quimibond_sgi.group_sgi_user"/>
+                <button name="action_qb_coa_vista_previa" type="object" string="Vista previa del CoA"
+                        invisible="not sgi_requires_coa"
+                        groups="quality.group_quality_user,quimibond_sgi.group_sgi_user"/>
+                <button name="action_qb_coa_enviar" type="object" string="Enviar CoA" class="btn-primary"
+                        invisible="sgi_coa_status != 'adjunto'"
+                        groups="quality.group_quality_user,quimibond_sgi.group_sgi_user"
+                        confirm="Se mandará el CoA adjunto al cliente por correo. ¿Continuar?"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="qb_action_coa_generar" model="ir.actions.server">
+        <field name="name">Generar CoA con las mediciones</field>
+        <field name="model_id" ref="stock.model_stock_picking"/>
+        <field name="binding_model_id" ref="stock.model_stock_picking"/>
+        <field name="binding_view_types">list</field>
+        <field name="group_ids" eval="[(4, ref('quality.group_quality_user'))]"/>
+        <field name="state">code</field>
+        <field name="code">action = records.action_qb_coa_generar()</field>
+    </record>
+</odoo>

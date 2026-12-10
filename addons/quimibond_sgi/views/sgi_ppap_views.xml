@@ -8,7 +8,7 @@
                 <header>
                     <!-- 57.204.0: el PPAP se llena desde Odoo, emite el PSW y arma el paquete. -->
                     <button name="action_sgi_fill" type="object" string="Actualizar desde Odoo"
-                            invisible="state != 'preparacion'"/>
+                            invisible="state != 'preparacion' or sgi_is_history"/>
                     <button name="action_sgi_issue_psw" type="object" string="Emitir PSW"
                             class="btn-primary" invisible="state != 'preparacion' or sgi_pending_submit_count &gt; 0"/>
                     <button name="action_sgi_build_package" type="object" string="Generar paquete"
@@ -57,6 +57,10 @@
                             <field name="date_decision" readonly="sgi_is_locked"/>
                             <field name="sgi_dyd_task_id" readonly="sgi_is_locked"/>
                             <field name="sgi_filled_at"/>
+                            <field name="sgi_revalidation_due" invisible="not sgi_revalidation_due"/>
+                            <field name="sgi_revalidation_of_id" invisible="not sgi_revalidation_of_id"/>
+                            <field name="sgi_is_history" invisible="not sgi_is_history"/>
+                            <field name="sgi_import_ref" invisible="not sgi_import_ref"/>
                             <field name="sgi_pending_submit_count" invisible="1"/>
                         </group>
                     </group>
@@ -81,6 +85,40 @@
                                     <field name="document_id" optional="show"/>
                                     <field name="notes" optional="hide"/>
                                     <field name="template_id" column_invisible="1"/>
+                                </list>
+                            </field>
+                        </page>
+                        <!-- 57.210.0: la tabla de 10 rollos de los elementos 9 y 10, de las mediciones. -->
+                        <page string="Tabla de 10 rollos" name="samples">
+                            <group>
+                                <group>
+                                    <field name="sample_period"/>
+                                    <field name="sample_lots"/>
+                                </group>
+                                <group>
+                                    <field name="sample_blank" invisible="not sample_blank"/>
+                                </group>
+                            </group>
+                            <field name="sample_ids" readonly="1">
+                                <list default_order="kind, sequence">
+                                    <field name="kind"/>
+                                    <field name="name"/>
+                                    <field name="spec"/>
+                                    <field name="unit" optional="hide"/>
+                                    <field name="v1"/>
+                                    <field name="v2"/>
+                                    <field name="v3"/>
+                                    <field name="v4"/>
+                                    <field name="v5"/>
+                                    <field name="v6"/>
+                                    <field name="v7"/>
+                                    <field name="v8"/>
+                                    <field name="v9"/>
+                                    <field name="v10"/>
+                                    <field name="n" optional="hide"/>
+                                    <field name="result" widget="badge" decoration-success="result == 'ok'"
+                                           decoration-danger="result == 'no_ok'"/>
+                                    <field name="point_id" optional="hide"/>
                                 </list>
                             </field>
                         </page>
@@ -138,6 +176,8 @@
                 <field name="level"/>
                 <field name="reason"/>
                 <field name="project_id" optional="hide"/>
+                <field name="sgi_revalidation_due" optional="show"/>
+                <field name="sgi_is_history" optional="hide"/>
                 <field name="date_submitted"/>
                 <!-- V-M05 (57.80.0): estado como pastilla. -->
                 <field name="state" widget="badge"

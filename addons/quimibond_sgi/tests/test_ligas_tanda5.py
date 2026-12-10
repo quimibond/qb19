@@ -36,3 +36,44 @@ class TestLigasTanda5(TransactionCase):
         activity.input_ids.match_path = 'sgi_dyd_task_id'
         codes = [code for code, _msg in activity._sgi_spec_problems()]
         self.assertNotIn('no_match', codes)
+
+    def _actividad(self, code, entrada_model, salida_model=None, match=False):
+        Deliverable = self.env['sgi.deliverable']
+        entrada = Deliverable.create({
+            'code': code + '-IN', 'name': 'Entrada %s' % code,
+            'odoo_model_id': self.env['ir.model']._get(entrada_model).id})
+        vals = {'input_ids': [(0, 0, {'deliverable_id': entrada.id, 'max_days': 3, 'match_path': match})]}
+        if salida_model:
+            salida = Deliverable.create({
+                'code': code + '-OUT', 'name': 'Salida %s' % code,
+                'odoo_model_id': self.env['ir.model']._get(salida_model).id})
+            vals['output_deliverable_ids'] = [(6, 0, salida.ids)]
+        process = self.env['sgi.process'].create({'code': code, 'name': 'Proceso %s' % code})
+        return self.env['sgi.process.activity'].with_context(sgi_skip_role_check=True).create(dict(
+            vals, process_id=process.id, number=code + '.01', name='Actividad %s' % code))
+
+    def test_03_liga_que_ya_no_sirve(self):
+        """57.209.0: una liga que no lleva de la salida a la entrada (campo que no existe, que no es
+        relación o que apunta a otro modelo) no truena la medición semanal y sale como faltante."""
+        from datetime import date
+        for match in ('campo_que_no_existe', 'name', 'partner_id'):
+            activity = self._actividad('ZL6%s' % match[:2].upper(), 'project.task', 'approval.request',
+                                       match=match)
+            line = activity.input_ids
+            self.assertFalse(line._sgi_match_ok(self.env['approval.request'], self.env['project.task']))
+            self.assertIn('bad_match', [code for code, _msg in activity._sgi_spec_problems()])
+            counts = activity._sgi_week_counts(date(2046, 3, 5))
+            self.assertEqual(counts['late_open_count'], 0)
+        good = self._actividad('ZL6OK', 'project.task', 'approval.request', match='sgi_dyd_task_id')
+        self.assertTrue(good.input_ids._sgi_match_ok(self.env['approval.request'], self.env['project.task']))
+        self.assertNotIn('bad_match', [code for code, _msg in good._sgi_spec_problems()])
+
+    def test_04_semana_sin_modelo_de_salida(self):
+        """57.209.0: una actividad con entrada medible y sin salida con modelo se mide (antes:
+        «'NoneType' object has no attribute 'browse'» cada noche)."""
+        from datetime import date
+        activity = self._actividad('ZL7', 'project.task')
+        counts = activity._sgi_week_counts(date(2046, 3, 5))
+        self.assertEqual((counts['done_count'], counts['timed_count']), (0, 0))
+        failures = self.env['sgi.activity.week.stat']._sgi_compute(activity, weeks=1)
+        self.assertEqual(failures, 0)

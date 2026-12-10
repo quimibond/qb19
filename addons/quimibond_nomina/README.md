@@ -1623,7 +1623,7 @@ sigue en Reportes NOI).
 
 * **Periodo**: semanal de lunes a domingo; quincenal del 1 al 15 o del 16 a fin
   de mes (la fecha se ajusta sola). La quincenal no tiene corte de miércoles
-  ni pendientes del periodo anterior: el corte por omisión es el último día.
+  ni pendientes del periodo anterior: el corte por omisión es el último día. Desde 1.53.0 las incidencias van desfasadas (sección 50).
 * **Quién**: la versión vigente al último día del periodo, no semanal y con la
   nómina de su referencia (`Q-` Toluca, `C-` CDMX; sin prefijo, la periodicidad).
 * **Cálculo** (`_calcular_periodo`): las mismas reglas del checador
@@ -1833,7 +1833,7 @@ solo existía en producción), se crea al actualizar en lugar de detener la baja
 Prueba en main (recibo 5832, Oscar con baja 11-dic): sueldo, premios, vacaciones, aguinaldo y fondo de
 ahorro a 1–3 centavos del finiquito de RH.
 
-**1.52.0 (9-dic-2026, respuesta de Lorena y OK de Jose):**
+**1.54.0 (9-dic-2026, respuesta de Lorena y OK de Jose):**
 * El pago adicional de una salida negociada va por default como **gratificación** (entrada
   `FIN_GRATIF`, regla `GRATIF_FIN` de la estructura 11: prestación gravada, concepto P038 «Otros
   ingresos por salarios», cuenta 501.06.28), por recomendación del abogado y como lo paga NOI.
@@ -1847,3 +1847,25 @@ ahorro a 1–3 centavos del finiquito de RH.
   trabajador) y el aguinaldo y la prima gravados entran al gravable del mes, como NOI. Oscar: ISR
   10,155.19 contra 10,155.23 de NOI, neto 64,634.67 contra 64,634.74; Reyes e Ivi sin cambio.
   Respaldo de la fórmula anterior en los archivos del proyecto (`nomina/reglas/`).
+
+### 50. Quincenal con incidencias desfasadas (1.53.0)
+
+RH (10-dic-2026): en NOI la quincenal también va desfasada, como la semanal con su corte
+de miércoles. La quincena se paga completa (del 1 al 15 o del 16 a fin de mes) y las
+incidencias del checador (faltas, retardos, tiempo extra, prima dominical, festivos) se
+cuentan **del 23 del mes anterior al 7** (quincena del 1 al 15) y **del 8 al 22** (quincena
+del 16). Pago del 15 de diciembre de 2026: del 23 de noviembre al 7 de diciembre.
+
+* Campo **Incidencias desde** (`desde`) y el **Corte** (último día) en la lista quincenal,
+  editables en borrador. Por omisión salen del parámetro
+  `quimibond_nomina.incidencias_corte_quincenal` (día de corte de la primera quincena, 7 si
+  no está; la segunda es 15 días después). Con 15 no hay desfase.
+* `_calcular_periodo` corre las reglas semana por semana de «Incidencias desde» al corte; la
+  columna «Días con incidencia» lleva el mes (`25/11 falta, 03/12 I`).
+* Si se genera antes de que termine el corte, los días que faltan salen proyectados sin
+  faltas y el mensaje del chatter pide volver a generarla.
+* Quién sale en la lista y la corrida siguen siendo los del periodo de pago (1–15 / 16–fin).
+  Las ausencias de la app Vacaciones (incapacidad, vacaciones, sin goce) las sigue
+  descontando el recibo por sus fechas; a la lista solo pasan FALTAS, HE, DOM y FESTIVO.
+* `migrations/19.0.1.53.0`: las listas existentes reciben su «Incidencias desde» y las
+  quincenales no pasadas a recibos, el corte nuevo.

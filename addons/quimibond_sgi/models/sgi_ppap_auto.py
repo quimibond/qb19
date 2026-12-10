@@ -28,6 +28,8 @@ from markupsafe import Markup
 from odoo import api, fields, models
 from odoo.exceptions import UserError
 
+from .sgi_capability import capacidad
+
 # Claves del catálogo de características (ficha técnica) que cuentan como resultados dimensionales
 # (elemento 9); las demás características medidas van a material y desempeño (elemento 10). Se cambia
 # con el parámetro del sistema ``quimibond_sgi.ppap_codigos_dimensionales`` (claves separadas por coma).
@@ -50,7 +52,8 @@ MANUAL_NOTES = {
 
 
 # Motivo del expediente → casilla de «Reason for submission» del PSW (AIAG 4a ed.).
-PROD_MONTHS = 6       # ventana de mediciones de producción para una revalidación
+PROD_MONTHS = 6       # ventana de mediciones de producción para una revalidación (parámetro PARAM_PROD_MONTHS)
+PARAM_PROD_MONTHS = 'quimibond_sgi.ppap_meses_produccion'
 SPC_MIN_N = 25        # mínimo de mediciones para reportar Cpk de producción
 SPC_MIN_CPK = 1.33    # Cpk mínimo de los estudios iniciales (AIAG PPAP 4a ed.)
 
@@ -286,6 +289,12 @@ class SgiPpapAuto(models.Model):
         sheet = self._sgi_find_finish_sheet()
         if sheet:
             n = len(sheet.spec_line_ids.filtered('in_customer_spec'))
+            if 'estado' not in sheet._fields:
+                # 57.210.2: la ficha tiene estado desde quimibond_ficha_tecnica_tela 2.33.0; en una base con una
+                # versión anterior no se sabe si está activa y el equipo lo confirma.
+                return (sheet, False, "Ficha de acabado %s con %d característica(s) del cliente: esta versión de "
+                                      "las fichas no tiene estado; confirme que está vigente y márquelo." % (
+                                          sheet.articulo, n))
             if sheet.estado == 'activa' and n:
                 return (sheet, 'listo', "Ficha de acabado %s activa con %d característica(s) del cliente." % (
                     sheet.articulo, n))
@@ -472,13 +481,25 @@ class SgiPpapAuto(models.Model):
     def _sgi_source_11(self, project):
         pilots = project.sgi_dev_pilot_ids if project else None
         if not pilots:
-            stats = [st for st in self._sgi_production_stats() if st['n'] >= SPC_MIN_N and st['cpk'] is not None]
+            # 57.208.0: el dictamen va con Ppk (AIAG PPAP 4a ed., estudios iniciales); se reportan Ppk y Cpk
+            # como en el estudio de habilidad de Calidad.
+            todas = self._sgi_production_stats()
+            stats = [st for st in todas if st['n'] >= SPC_MIN_N and st['ppk'] is not None]
             if stats:
-                low = [st for st in stats if st['cpk'] < SPC_MIN_CPK]
-                note = "Producción de los últimos %d meses: %s." % (PROD_MONTHS, ", ".join(
-                    "%s Cpk %.2f (n=%d)" % (st['name'], st['cpk'], st['n']) for st in stats))
+                low = [st for st in stats if st['ppk'] < SPC_MIN_CPK]
+                note = "Producción de los últimos %d meses: %s." % (self._sgi_prod_months(), ", ".join(
+                    "%s Ppk %.2f, Cpk %s (n=%d)" % (
+                        st['name'], st['ppk'], '%.2f' % st['cpk'] if st['cpk'] is not None else '—', st['n'])
+                    for st in stats))
                 return (None, False if low else 'listo', note + (" Debajo de %.2f: %s." % (
                     SPC_MIN_CPK, ", ".join(st['name'] for st in low)) if low else ""))
+            if todas:
+                # 57.208.1: hay mediciones pero pocas en la ventana; decirlo, no «no hay».
+                return (None, False, "Producción de los últimos %d meses: %s. Menos de %d mediciones: no alcanza "
+                                     "para Cpk (amplíe la ventana con el parámetro %s o mida más rollos)." % (
+                                         self._sgi_prod_months(), ", ".join(
+                                             "%s n=%d" % (st['name'], st['n']) for st in todas),
+                                         SPC_MIN_N, PARAM_PROD_MONTHS))
             return (None, False, "Sin pilotaje del desarrollo ni mediciones de producción en Odoo (puntos de "
                                  "control con medida): no hay Cpk que jalar.")
         pilot = pilots.sorted(lambda p: (p.state == 'cerrado', p.id))[-1]
@@ -492,17 +513,31 @@ class SgiPpapAuto(models.Model):
 
     # 57.206.0: en una revalidación los resultados salen de producción, no del desarrollo: las mediciones
     # de los puntos de control (quality.check con medida) de los lotes del producto.
+    @api.model
+    def _sgi_prod_months(self):
+        """57.208.1: meses de producción que lee una revalidación (parámetro, 6 si no hay o no es número)."""
+        valor = self.env['ir.config_parameter'].sudo().get_param(PARAM_PROD_MONTHS, str(PROD_MONTHS))
+        try:
+            return max(1, int(valor))
+        except (TypeError, ValueError):
+            return PROD_MONTHS
+
     def _sgi_production_stats(self):
-        """[{name, unit, dimensional, n, mean, sd, min, max, lsl, usl, fails, cpk, lots}] por punto de control
-        con medida, de los últimos PROD_MONTHS meses. Sin mediciones, lista vacía."""
+        """[{name, unit, dimensional, n, mean, sd, sd_within, min, max, lsl, usl, fails, pp, ppk, cp, cpk,
+        lots}] por punto de control con medida, de los últimos meses (``_sgi_prod_months``) por fecha de control
+        (sin ella, de alta).
+        57.208.0: como el estudio de habilidad de Calidad (``sgi_capability``): Pp/Ppk con la desviación
+        total y Cp/Cpk con la desviación dentro (rango móvil ÷ d2, en el orden en que se midió).
+        Sin mediciones, lista vacía."""
         self.ensure_one()
         variants = self._sgi_variants()
         if not variants:
             return []
-        since = fields.Datetime.now() - relativedelta(months=PROD_MONTHS)
+        since = fields.Datetime.now() - relativedelta(months=self._sgi_prod_months())
         checks = self.env['quality.check'].search([
             ('product_id', 'in', variants.ids), ('test_type', '=', 'measure'),
-            ('quality_state', 'in', ('pass', 'fail')), ('create_date', '>=', since)])
+            ('quality_state', 'in', ('pass', 'fail')), ('control_date', '>=', since)],
+            order='control_date, create_date, id')
         words = [w.strip().lower() for w in self.env['ir.config_parameter'].sudo().get_param(
             'quimibond_sgi.ppap_palabras_dimensionales',
             'masa,peso,gramaje,ancho,espesor,densidad,hilos,rendimiento').split(',') if w.strip()]
@@ -510,25 +545,25 @@ class SgiPpapAuto(models.Model):
         for point in checks.point_id:
             mine = checks.filtered(lambda c: c.point_id == point)
             values = mine.mapped('measure')
-            n = len(values)
-            mean = sum(values) / n
-            sd = (sum((v - mean) ** 2 for v in values) / (n - 1)) ** 0.5 if n > 1 else 0.0
             lsl, usl = point.tolerance_min, point.tolerance_max
-            cpk = None
-            if n > 1 and sd and (lsl or usl):
-                sides = []
-                if usl:
-                    sides.append((usl - mean) / (3 * sd))
-                if lsl:
-                    sides.append((mean - lsl) / (3 * sd))
-                cpk = min(sides)
+            cap = capacidad(values, lsl or None, usl or None)
             name = point.sgi_characteristic or point.title or point.name
             out.append({'name': name, 'unit': point.norm_unit or '',
                         'dimensional': any(w in (name or '').lower() for w in words),
-                        'n': n, 'mean': mean, 'sd': sd, 'min': min(values), 'max': max(values),
+                        'n': cap['n'], 'mean': cap['media'], 'sd': cap['sd'] or 0.0,
+                        'sd_within': cap['sd_dentro'] or 0.0, 'min': min(values), 'max': max(values),
                         'lsl': lsl, 'usl': usl, 'fails': len(mine.filtered(lambda c: c.quality_state == 'fail')),
-                        'cpk': cpk, 'lots': ", ".join(mine.lot_ids.mapped('name')[:10])})
+                        'pp': cap['pp'], 'ppk': cap['ppk'], 'cp': cap['cp'], 'cpk': cap['cpk'],
+                        'lots': ", ".join(mine.lot_ids.mapped('name')[:10])})
         return out
+
+    @api.model
+    def _sgi_quality_precision(self):
+        """57.208.0: las mediciones de Calidad con 4 decimales. «Quality Tests» viene con 2 y redondeaba el
+        espesor (0.3975 mm → 0.40) y el estudio de habilidad salía mal. Solo sube, nunca baja."""
+        prec = self.env.ref('quality.decimal_quality', raise_if_not_found=False)
+        if prec and prec.digits < 4:
+            prec.sudo().digits = 4
 
     def _sgi_prod_fallback(self, found, dimensional):
         """Si el desarrollo no da resultados, los de producción (mediciones de los puntos de control)."""
@@ -538,7 +573,7 @@ class SgiPpapAuto(models.Model):
         if not stats:
             return found
         fails = sum(st['fails'] for st in stats)
-        note = "Producción de los últimos %d meses: %s." % (PROD_MONTHS, ", ".join(
+        note = "Producción de los últimos %d meses: %s." % (self._sgi_prod_months(), ", ".join(
             "%s %d mediciones" % (st['name'], st['n']) for st in stats))
         if fails:
             return (None, False, note + " %d medición(es) fuera de tolerancia: explíquelas en el PSW." % fails)
@@ -600,6 +635,7 @@ class SgiPpapAuto(models.Model):
             'material': self._sgi_result_lines(project, False),
             'pilot': pilot,
             'production': self._sgi_production_stats() if not pilot else [],
+            'samples': self.sample_ids if 'sample_ids' in self._fields else [],
             'msa': msa,
             'result_labels': result_labels,
             'sub_labels': sub_labels,
@@ -758,8 +794,14 @@ class ResPartnerPpapLevel(models.Model):
         help="Requisitos específicos del cliente para el PPAP, con la fuente (correo o manual del cliente). "
              "Ej.: hoja de empaque F-P-C14-02, MSDS, certificado del sistema de calidad.")
 
+    # 57.207.0: el nivel salió del listado de Calidad y el cliente tiene niveles distintos ahí.
+    sgi_ppap_level_to_confirm = fields.Boolean(
+        string="Nivel por confirmar", company_dependent=True,
+        help="El nivel se tomó del PPAP más reciente del listado F-P-C14-01, pero el listado trae niveles "
+             "distintos para este cliente: confírmelo con el cliente y desmarque.")
+
     _SGI_AUTOMOTIVE_FIELDS = ('sgi_requires_ppap', 'sgi_requires_contingency', 'sgi_ppap_level',
-                              'sgi_supplier_code', 'sgi_ppap_csr')
+                              'sgi_supplier_code', 'sgi_ppap_csr', 'sgi_ppap_level_to_confirm')
 
 
 class ProjectProjectPpap(models.Model):

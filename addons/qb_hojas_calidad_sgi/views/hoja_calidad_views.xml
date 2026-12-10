@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Vistas propias de este puente (prioridad baja: si quimibond_hojas_calidad agrega las suyas, mandan las de él). -->
+    <record id="mrp_hoja_calidad_mediciones_list" model="ir.ui.view">
+        <field name="name">mrp.hoja.calidad.mediciones.list</field>
+        <field name="model">mrp.hoja.calidad</field>
+        <field name="priority">50</field>
+        <field name="arch" type="xml">
+            <list create="0" delete="0">
+                <field name="articulo"/>
+                <field name="tipo"/>
+                <field name="numero"/>
+                <field name="active" string="Vigente"/>
+                <field name="qb_leido_el"/>
+                <field name="qb_check_count"/>
+                <field name="qb_lectura" optional="show"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="mrp_hoja_calidad_mediciones_form" model="ir.ui.view">
+        <field name="name">mrp.hoja.calidad.mediciones.form</field>
+        <field name="model">mrp.hoja.calidad</field>
+        <field name="priority">50</field>
+        <field name="arch" type="xml">
+            <form create="0" delete="0">
+                <header>
+                    <button name="action_qb_pasar_mediciones" type="object" string="Pasar mediciones ahora"
+                            class="btn-primary"/>
+                    <button name="action_abrir" type="object" string="Abrir libro"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_qb_ver_mediciones" type="object" class="oe_stat_button"
+                                icon="fa-line-chart">
+                            <field name="qb_check_count" widget="statinfo" string="Mediciones"/>
+                        </button>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="plantilla_id" readonly="1"/>
+                            <field name="articulo"/>
+                            <field name="tipo"/>
+                            <field name="numero"/>
+                            <field name="active" string="Vigente" readonly="1"/>
+                        </group>
+                        <group>
+                            <field name="documento_id"/>
+                            <field name="fecha_apertura"/>
+                            <field name="fecha_cierre"/>
+                            <field name="qb_leido_el"/>
+                        </group>
+                    </group>
+                    <field name="qb_lectura" nolabel="1" readonly="1"/>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="mrp_hoja_calidad_mediciones_search" model="ir.ui.view">
+        <field name="name">mrp.hoja.calidad.mediciones.search</field>
+        <field name="model">mrp.hoja.calidad</field>
+        <field name="priority">50</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="articulo"/>
+                <filter name="inspeccion" string="Revisión tela acabada" domain="[('tipo', '=', 'inspeccion')]"/>
+                <filter name="rama" string="Registro Rama" domain="[('tipo', '=', 'rama')]"/>
+                <separator/>
+                <filter name="cerrados" string="Cerrados" domain="[('active', '=', False)]"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="mrp_hoja_calidad_mediciones_action" model="ir.actions.act_window">
+        <field name="name">Libros y mediciones</field>
+        <field name="res_model">mrp.hoja.calidad</field>
+        <field name="view_mode">list,form</field>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'list', 'view_id': ref('mrp_hoja_calidad_mediciones_list')}),
+            (0, 0, {'view_mode': 'form', 'view_id': ref('mrp_hoja_calidad_mediciones_form')})]"/>
+        <field name="search_view_id" ref="mrp_hoja_calidad_mediciones_search"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Aún no hay libros de calidad</p>
+            <p>Cada hora se leen los libros de Rama y de Revisión de tela acabada y cada rollo queda como inspección
+                con medida en Calidad, de donde el PPAP toma resultados y Cpk. Lo de Rama va en sus propios puntos
+                («PESO · RAMA»): de ahí sale el estudio de habilidad de Calidad.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_libros_mediciones" name="Libros y mediciones"
+              parent="quimibond_hojas_calidad.menu_laboratorio_tela_acabada"
+              action="mrp_hoja_calidad_mediciones_action" sequence="30"/>
+</odoo>

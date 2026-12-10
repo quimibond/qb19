@@ -10,6 +10,7 @@
                 <field name="name"/>
                 <field name="nomina"/>
                 <field name="fecha_inicio"/>
+                <field name="desde" optional="show"/>
                 <field name="corte" optional="show"/>
                 <field name="n_lineas"/>
                 <field name="n_faltas"/>
@@ -49,6 +50,7 @@
                             <field name="nomina" readonly="state != 'borrador' or linea_ids"/>
                             <field name="fecha_inicio" readonly="state != 'borrador'"/>
                             <field name="fecha_fin"/>
+                            <field name="desde" readonly="state != 'borrador'" invisible="nomina == 'semanal'"/>
                             <field name="corte" readonly="state != 'borrador'"/>
                             <field name="corte_aplicado" invisible="not corte_aplicado"/>
                             <field name="pendientes_desde" invisible="not pendientes_desde"/>
@@ -65,6 +67,11 @@
                     <div class="alert alert-info mb-3" role="status" invisible="linea_ids">
                         Elija la nómina (semanal, quincenal Toluca o quincenal CDMX), el lunes de la semana o el
                         1 o 16 de la quincena, y use «Generar desde el checador».
+                    </div>
+                    <div class="alert alert-secondary mb-3" role="status" invisible="nomina == 'semanal'">
+                        La quincena se paga completa y las incidencias del checador (faltas, retardos, tiempo
+                        extra, prima dominical, festivos) se cuentan desfasadas, como en NOI: de «Incidencias
+                        desde» al corte (la del 1 al 15, del 23 del mes anterior al 7; la del 16, del 8 al 22).
                     </div>
                     <div class="alert alert-secondary mb-3" role="status" invisible="not pendientes_desde">
                         Esta lista paga la semana hasta el corte y, además, lo de la semana anterior desde

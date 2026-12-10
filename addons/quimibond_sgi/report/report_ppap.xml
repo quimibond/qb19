@@ -158,12 +158,32 @@
                                 </t>
                             </ul>
                         </t>
+                        <!-- 57.210.0: la tabla de 10 rollos de los elementos 9 y 10, como la de Calidad. -->
+                        <t t-foreach="[('dimensional', 'Resultados dimensionales / Dimensional results'), ('material', 'Resultados de desempeño / Performance results')]" t-as="tb">
+                            <t t-set="rows" t-value="[r for r in d['samples'] if r.kind == tb[0]]"/>
+                            <t t-if="rows">
+                                <h5><span t-out="tb[1]"/></h5>
+                                <p style="font-size:9px;">10 rollos / 10 rolls · <span t-out="doc.sample_period or ''"/> · Lotes / Lots: <span t-out="doc.sample_lots or ''"/></p>
+                                <table class="table table-sm table-bordered" style="font-size:9px;">
+                                    <thead><tr><th>Característica</th><th>Especificación</th>
+                                        <th class="text-end" t-foreach="range(1, 11)" t-as="i"><span t-out="i"/></th>
+                                        <th>OK / NO OK</th></tr></thead>
+                                    <tbody>
+                                        <tr t-foreach="rows" t-as="r">
+                                            <td><span t-out="r.name"/></td><td><span t-out="r.spec or ''"/></td>
+                                            <td class="text-end" t-foreach="r._sgi_values()" t-as="v"><span t-out="('%.4f' % v).rstrip('0').rstrip('.') if v is not None else ''"/></td>
+                                            <td><span t-out="'OK' if r.result == 'ok' else 'NO OK'"/></td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </t>
+                        </t>
                         <t t-if="d['production']">
                             <h5>Resultados de producción / Production results</h5>
                             <table class="table table-sm table-bordered" style="font-size:9px;">
                                 <thead><tr><th>Característica</th><th>Unidad</th><th class="text-end">Mín. esp.</th>
                                     <th class="text-end">Máx. esp.</th><th class="text-end">n</th><th class="text-end">Media</th>
-                                    <th class="text-end">Mín.</th><th class="text-end">Máx.</th><th class="text-end">Cpk</th>
+                                    <th class="text-end">Mín.</th><th class="text-end">Máx.</th><th class="text-end">Ppk</th><th class="text-end">Cpk</th>
                                     <th class="text-end">Fuera</th><th>Lotes</th></tr></thead>
                                 <tbody>
                                     <tr t-foreach="d['production']" t-as="st">
@@ -174,6 +194,7 @@
                                         <td class="text-end"><span t-out="'%.3f' % st['mean']"/></td>
                                         <td class="text-end"><span t-out="'%.3f' % st['min']"/></td>
                                         <td class="text-end"><span t-out="'%.3f' % st['max']"/></td>
+                                        <td class="text-end"><span t-out="'%.2f' % st['ppk'] if st['ppk'] is not None else ''"/></td>
                                         <td class="text-end"><span t-out="'%.2f' % st['cpk'] if st['cpk'] is not None else ''"/></td>
                                         <td class="text-end"><span t-out="st['fails']"/></td>
                                         <td><span t-out="st['lots']"/></td>

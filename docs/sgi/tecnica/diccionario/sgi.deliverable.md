@@ -19,8 +19,8 @@ Archivos: `addons/quimibond_sgi/models/sgi_deliverable.py`, `addons/quimibond_sg
 | `boundary` | Selection | Frontera del mapa | Entrada externa: llega de fuera del mapa (cliente, SAT, proveedor, una falla); nadie del mapa la entrega. Salida final: sale del mapa; nadie del mapa la recibe. Marcado así, no es un cabo suelto. |  |  |  |  | `addons/quimibond_sgi/models/sgi_deliverable.py:149` |
 | `code` | Char | Código | Clave corta para la carga por API (C2-PEDIDO, C3-PROGRAMA…). |  |  |  |  | `addons/quimibond_sgi/models/sgi_deliverable.py:90` |
 | `company_id` | Many2one | Empresa |  | sí | `res.company` |  |  | `addons/quimibond_sgi/models/sgi_deliverable.py:120` |
-| `complete_criteria` | Text | Completo significa | Lo mismo en palabras; se imprime en el procedimiento. |  |  |  |  | `addons/quimibond_sgi/models/sgi_activity_spec.py:849` |
-| `complete_domain` | Char | Filtro: está completo | Además de existir, cuándo cuenta como completo, ej. [('client_order_ref', '!=', False), ('commitment_date', '!=', False)]. Vacío: lo que existe cuenta como completo. |  |  |  |  | `addons/quimibond_sgi/models/sgi_activity_spec.py:844` |
+| `complete_criteria` | Text | Completo significa | Lo mismo en palabras; se imprime en el procedimiento. |  |  |  |  | `addons/quimibond_sgi/models/sgi_activity_spec.py:877` |
+| `complete_domain` | Char | Filtro: está completo | Además de existir, cuándo cuenta como completo, ej. [('client_order_ref', '!=', False), ('commitment_date', '!=', False)]. Vacío: lo que existe cuenta como completo. |  |  |  |  | `addons/quimibond_sgi/models/sgi_activity_spec.py:872` |
 | `consumer_activity_ids` | Many2many | Actividades que lo reciben |  |  | `sgi.process.activity` | compute `_compute_consumers`, sin guardar |  | `addons/quimibond_sgi/models/sgi_deliverable.py:129` |
 | `consumer_process_ids` | Many2many | Procesos que lo reciben | Procesos cuyas actividades reciben este entregable. |  | `sgi.process` | compute `_compute_processes`, sin guardar |  | `addons/quimibond_sgi/models/sgi_deliverable.py:136` |
 | `document_id` | Many2one | Formato | Formato controlado en el que viaja, si aplica. |  | `documents.document` |  |  | `addons/quimibond_sgi/models/sgi_deliverable.py:96` |
@@ -37,8 +37,8 @@ Archivos: `addons/quimibond_sgi/models/sgi_deliverable.py`, `addons/quimibond_sg
 | `orphan` | Selection | Cabo suelto | Un entregable que alguien recibe pero nadie entrega (o al revés) es un hueco en la cadena, salvo que esté marcado como frontera. |  |  | compute `_compute_processes`, sin guardar |  | `addons/quimibond_sgi/models/sgi_deliverable.py:139` |
 | `producer_activity_ids` | Many2many | Lo entregan | Actividades que producen este entregable. |  | `sgi.process.activity` |  |  | `addons/quimibond_sgi/models/sgi_deliverable.py:124` |
 | `producer_process_ids` | Many2many | Procesos que lo entregan | Procesos cuyas actividades producen este entregable. |  | `sgi.process` | compute `_compute_processes`, sin guardar |  | `addons/quimibond_sgi/models/sgi_deliverable.py:133` |
-| `require_signed` | Boolean | Exige firmado | Cuenta como completo solo si el registro tiene una solicitud de Sign firmada ligada a él (REG-1). |  |  |  |  | `addons/quimibond_sgi/models/sgi_sign_record.py:174` |
-| `survey_id` | Many2one | Encuesta | El entregable es una respuesta terminada de esta encuesta (REG-2). |  | `survey.survey` |  |  | `addons/quimibond_sgi/models/sgi_sign_record.py:177` |
+| `require_signed` | Boolean | Exige firmado | Cuenta como completo solo si el registro tiene una solicitud de Sign firmada ligada a él (REG-1). |  |  |  |  | `addons/quimibond_sgi/models/sgi_sign_record.py:177` |
+| `survey_id` | Many2one | Encuesta | El entregable es una respuesta terminada de esta encuesta (REG-2). |  | `survey.survey` |  |  | `addons/quimibond_sgi/models/sgi_sign_record.py:180` |
 
 ## Métodos públicos (5)
 

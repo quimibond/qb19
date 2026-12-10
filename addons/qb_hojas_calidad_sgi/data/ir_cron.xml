@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="cron_pasar_mediciones" model="ir.cron">
+        <field name="name">Libros de calidad: pasar mediciones a Calidad</field>
+        <field name="model_id" ref="quimibond_hojas_calidad.model_mrp_hoja_calidad"/>
+        <field name="state">code</field>
+        <field name="code">model.cron_qb_pasar_mediciones()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">hours</field>
+        <field name="active" eval="True"/>
+    </record>
+</odoo>

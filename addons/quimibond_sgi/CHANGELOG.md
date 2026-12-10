@@ -14,6 +14,138 @@ Secciones posibles dentro de una entrada: Agregado, Cambiado, Corregido,
 Retirado, Seguridad, Migración, Datos de producción.
 
 
+## 19.0.57.210.2 — 2026-12-10
+
+### Corregido
+
+- PPAP, elemento 1: con fichas técnicas anteriores a la 2.33.0 (sin estado de ficha, como en producción) llenar o
+  crear un PPAP tronaba al leer `estado`. Ahora el elemento queda Pendiente con la nota para que el equipo confirme
+  que la ficha está vigente.
+
+## 19.0.57.210.1 — 2026-12-10
+
+### Corregido
+
+- Los resultados de producción (elementos 9 a 11) y la tabla de 10 rollos solo toman inspecciones con fecha de
+  control: una sin fecha ya no entra a la ventana de meses por su fecha de alta (en main, las mediciones de los
+  libros sin fecha caían como si fueran del día de la lectura).
+
+## 19.0.57.210.0 — 2026-12-10
+
+Jose (10-dic): seguir automatizando el PPAP mientras se leen los libros de Calidad.
+
+### Agregado
+
+- **Tabla de 10 rollos** de los elementos 9 y 10 (`sgi.ppap.sample`, pestaña «Tabla de 10 rollos» del PPAP y en
+  el paquete), como la que arma Calidad a mano (PPAP TQ-1 WJ042Q22JNN160, nov-2026): los 10 rollos medidos más
+  recientes del producto, una fila por característica con su especificación, los 10 valores y OK / NO OK, con
+  periodo y lotes. Se rehace en cada «Actualizar desde Odoo». Sin resultados del desarrollo, el elemento 9 o 10
+  queda Listo si toda su tabla es OK; la estadística de producción sigue en la nota. Lo que el laboratorio
+  reporta como texto (flamabilidad «SE/NBR») no es una medida en Odoo y no entra. Ganchos para otros módulos:
+  `_sgi_sample_checks`, `_sgi_sample_roll`, `_sgi_sample_lot`, `_sgi_sample_spec`.
+- **Anexos solos** en los elementos 12 y 17: los documentos de Documentos cuyo nombre coincide con los
+  parámetros `quimibond_sgi.ppap_anexos_12` («Alcance del laboratorio») y `quimibond_sgi.ppap_anexos_17`
+  (certificados ISO 9001, 14001 y 45001; MSDS y F-P-C14-02 solo con la clave del producto en el nombre, patrón
+  que termina en « *»). Nunca se quita un anexo.
+
+## 19.0.57.209.0 — 2026-12-10
+
+Revisión del log de producción (Jose, 9-dic): los procesos automáticos del SGI llevaban semanas fallando
+cada noche y solo quedaba en el log del servidor, que nadie lee. Se corrigen las fallas y se agrega la
+protección para que la siguiente se vea el mismo día.
+
+### Corregido
+
+- **Medición semanal de cumplimiento** (1,855 errores en 53 noches, «no se pudo medir la semana de …»): una
+  actividad con entrada medible y sin salida con modelo tronaba en `_sgi_week_counts`
+  (`'NoneType' object has no attribute 'browse'`). Unas 35 actividades se quedaban sin su cifra semanal.
+- **Ligas entre actividades que ya no sirven** («Invalid field sgi.dev.shipment.sgi_dyd_task_id», y parecidos
+  en C1 y C6.13): «Se liga con la salida por» apuntaba a campos que ya no existen o que son texto. La liga se
+  valida antes de usarla (`sgi.activity.input._sgi_match_ok`): si no lleva de la salida a la entrada, esa
+  entrada no se mide y la actividad no truena. Lo mismo con una «fecha de vencimiento» que ya no existe.
+
+- **Órdenes de compra que no abrían** (27 veces): si la orden tenía una solicitud de firma que la persona
+  no puede leer, Odoo rechazaba el campo «Solicitudes de firma». La lista ahora lleva solo las que puede
+  leer; el conteo y «Firmado» cuentan todas.
+- **Procesos que no abrían** (10 veces): «Módulos de Odoo conectados» exigía permiso de lectura sobre el
+  catálogo de modelos; quien no lo tiene ve la lista vacía.
+- **Asistente de aprobaciones con un usuario que no es administrador de Odoo**: el estado de la aprobación
+  leía el nombre técnico del modelo del documento y Odoo lo negaba («no puede acceder a Modelos»). Lo detectó
+  la batería completa en el build de la rama (`TestAprobacionesAsistente.test_02`). Se lee con permisos del
+  sistema, también en `quimibond_sgi_studio`.
+- **Pruebas**: `TestPpapImport.test_01` comparaba una lista de «falsos» como si fuera vacía (siempre fallaba);
+  `SGI_KB_VERSION` de Conocimiento se quedó en 1.2.32 cuando el manifest pasó a 1.2.33.
+- **Requisición con renglones sin producto** (10 veces): «Crear órdenes de compra» tronaba dentro de Odoo;
+  ahora dice qué renglón corregir.
+
+### Agregado
+
+- **Fallas de procesos automáticos** (`sgi.cron.failure`, SGI → Configuración → Fallas de procesos
+  automáticos): cada paso de un cron que falla queda en una fila por proceso, registro y tipo de error, con
+  el error, cuántas veces y desde cuándo. La escriben `sgi.cron._sgi_step` y `_sgi_for_each` (todos los crons
+  del SGI pasan por ahí), la medición de actividades, la medición semanal, la sincronización de aprobaciones
+  y el recálculo de mediciones de indicadores. Se archiva sola a los 3 días sin repetirse (parámetro
+  `quimibond_sgi.failure_quiet_days`) y se reabre si vuelve.
+- **Cron diario «SGI: Fallas de procesos automáticos»**: revisa las fórmulas de los indicadores contra los
+  modelos y campos de hoy (un campo que una actualización quita, como el de VE-03, se registra ese día),
+  archiva lo que ya no se repite y deja un aviso por semana al Administrador del SGI mientras haya fallas
+  abiertas; el aviso se cierra solo cuando no queda ninguna.
+- **Faltante «Liga con la salida que ya no sirve»** (`bad_match`) en Faltantes de especificación, para que
+  MAST corrija la liga de la entrada.
+
+### Datos de producción
+
+- Al desplegar, las ligas viejas de C1 (`sgi_dyd_task_id`, `sgi_dyd_picking_ids`, `sgi_production_ids`,
+  `sgi_control_plan_id`, `sgi_dev_review_date`, `sgi_dev_approved_date`) dejan de tronar y aparecen como
+  faltante; corregirlas es captura en la actividad, no código.
+
+## 19.0.57.208.1 — 2026-12-10
+
+### Corregido
+- Elemento 11 del PPAP: con mediciones de producción pero menos de 25 en la ventana decía «no hay Cpk que
+  jalar». Ahora dice cuántas hay por característica y que no alcanzan. Lo vio el piloto de TQ-1 en main: el
+  estudio de Calidad es de jun–ago 2026 y al 10-dic solo 23 de los 35 rollos caen en los últimos 6 meses.
+
+### Agregado
+- Parámetro del sistema `quimibond_sgi.ppap_meses_produccion` (6 si no está): meses de producción que lee
+  una revalidación.
+
+## 19.0.57.208.0 — 2026-12-10
+
+Jose mandó las carpetas de Drive de donde Eduardo Santiago saca los estudios de habilidad. El estudio
+(formato F-IT-P-C14-02-01) vive en el libro de **Rama** de cada artículo: pestañas PESO, ESPESOR, ANCHO…
+sobre los promedios por rollo de PROMEDIOS. Odoo ya daba su **Ppk**; le faltaba el **Cpk** de Calidad.
+
+### Agregado
+- `models/sgi_capability.py` (Python puro): Pp/Ppk con la desviación total (n − 1) y Cp/Cpk con la
+  desviación dentro (rango móvil promedio ÷ 1.128, en el orden en que se midió), igual que el formato de
+  Calidad. Pruebas puras en `tests_puros/estudio_habilidad` con los 35 rollos del estudio de TQ-1
+  WJ042Q22JNN160: dan al centésimo lo que calculó Eduardo.
+- `data/sgi_ppap_precision.xml`: la precisión «Quality Tests» sube a 4 decimales (solo sube). Con 2,
+  Odoo redondeaba el espesor (0.3975 mm → 0.40) y el estudio salía mal.
+
+### Cambiado
+- Resultados de producción del PPAP (`_sgi_production_stats`): Pp, Ppk, Cp y Cpk; las mediciones se
+  toman por fecha de control (sin ella, de alta) y en ese orden. El elemento 11 reporta «Ppk x, Cpk y»
+  y dictamina con Ppk ≥ 1.33 (AIAG, estudios iniciales), como antes. El paquete trae las dos columnas.
+
+## 19.0.57.207.0 — 2026-12-09
+
+Jose subió el listado de Calidad **F-P-C14-01** («Listado de emisión de PPAP», 55 PPAP de 2023 a sep-2025) para
+que el PPAP automático parta de lo que ya se emitió.
+
+### Agregado
+- **Importar listado de PPAP** (Calidad → Calidad preventiva): «Probar» dice renglón por renglón qué se carga y
+  qué no (cliente o artículo que no está en Odoo, nivel no válido, ya cargado); «Cargar» crea cada PPAP como
+  **antecedente** (aprobado o enviado, con sus fechas), sin llenarlo desde Odoo ni crear AMEF, y marca «Exige
+  PPAP» y el nivel del PPAP más reciente en el cliente. Con niveles distintos en el listado, el cliente queda
+  con «Nivel por confirmar». El artículo se busca por clave y, si cambió, por el número de parte del cliente.
+- **Revalidación anual**: cron diario «SGI: Revalidación anual de PPAP» que crea el PPAP de revalidación de cada
+  parte de un cliente con «Exige PPAP» 30 días antes del aniversario del último aprobado (parámetros
+  `quimibond_sgi.ppap_revalidacion_meses` = 12 y `quimibond_sgi.ppap_revalidacion_aviso_dias` = 30), si no hay
+  otro abierto. Campos «Revalidar antes del» y «Revalida a» en el PPAP.
+
+
 ## 19.0.57.206.0 — 2026-12-09
 
 Piloto con TQ-1 (Jose, 9-dic: «si» al plan): el PPAP automático de la WJ042Q22JNN160 se comparó contra el PPAP
