@@ -14,11 +14,15 @@ Secciones posibles dentro de una entrada: Agregado, Cambiado, Corregido,
 Retirado, Seguridad, Migración, Datos de producción.
 
 
-## 19.0.57.205.0 — 2026-12-09
+## 19.0.57.203.2 — 2026-12-10
+
+Solo para producción: las correcciones del PR #1283 sin lo demás de `main` (decisión de Jose, 10-dic). En
+`main` este mismo código quedó entre la 57.205.0 y la 57.209.0; por eso los comentarios del código dicen
+57.205.0.
 
 Revisión del log de producción (Jose, 9-dic): los procesos automáticos del SGI llevaban semanas fallando
 cada noche y solo quedaba en el log del servidor, que nadie lee. Se corrigen las fallas y se agrega la
-protección para que la siguiente se vea el mismo día. (57.204.0 es el conector de Sign, PR #1280.)
+protección para que la siguiente se vea el mismo día.
 
 ### Corregido
 
@@ -39,8 +43,6 @@ protección para que la siguiente se vea el mismo día. (57.204.0 es el conector
   leía el nombre técnico del modelo del documento y Odoo lo negaba («no puede acceder a Modelos»). Lo detectó
   la batería completa en el build de la rama (`TestAprobacionesAsistente.test_02`). Se lee con permisos del
   sistema, también en `quimibond_sgi_studio`.
-- **Pruebas**: `TestPpapImport.test_01` comparaba una lista de «falsos» como si fuera vacía (siempre fallaba);
-  `SGI_KB_VERSION` de Conocimiento se quedó en 1.2.32 cuando el manifest pasó a 1.2.33.
 - **Requisición con renglones sin producto** (10 veces): «Crear órdenes de compra» tronaba dentro de Odoo;
   ahora dice qué renglón corregir.
 
