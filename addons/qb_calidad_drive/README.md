@@ -30,8 +30,7 @@ sus subcarpetas, y se leen las hojas de cálculo que cambiaron en Drive desde la
 * El producto es el de la clave del encabezado, o la misma clave con «I» al frente. Sin producto, el libro queda en
   «Error» con el motivo.
 * Las mediciones se pasan con el mismo código que los libros de Odoo (`models/volcado.py` y `models/libro.py`):
-  promedio de repeticiones, lote del rollo si existe, dictamen contra la especificación del libro («MÁX x» no se
-  dictamina), puntos «Bajo pedido» creados con la especificación del libro si no existen, y Rama en puntos propios
+  promedio de repeticiones, lote del rollo si existe, dictamen contra la especificación del libro (desde 1.0.3 «MÁX -3» se lee por valor absoluto, entre −3 y 3, y «MIN 40» como 40 o más; un mínimo sin máximo queda en el punto como tolerancia mínima 40 y máxima 0 y se lee con `qb.calidad.volcado._qb_limites`; sin número, como «170 +/-», no se dictamina), puntos «Bajo pedido» creados con la especificación del libro si no existen, y Rama en puntos propios
   «X · RAMA». Una celda que cambia se corrige y una que se borra quita su inspección en la siguiente lectura.
 * Un archivo que ya no está en la carpeta se archiva con sus mediciones.
 * **En segundo plano y por lotes** (1.0.1 y 1.0.2): cada pasada baja a lo más 20 libros por carpeta, primero los

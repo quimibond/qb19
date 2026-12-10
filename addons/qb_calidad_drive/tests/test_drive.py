@@ -129,3 +129,13 @@ class TestLeerDrive(TransactionCase):
         libro = self._leer([self._archivo('a', 'XX RAMA')], {'a': _captura('NO-EXISTE-EN-ODOO')})
         self.assertEqual(libro.estado, 'error')
         self.assertFalse(libro._qb_por_leer())
+
+    def test_08_limite_de_un_solo_lado(self):
+        """1.0.3: «MIN 40» se guarda como mínima 40 y máxima 0 (sin máximo) y aprueba con 40 o más."""
+        Volcado = self.env['qb.calidad.volcado']
+        punto = self.env['quality.point'].new({'tolerance_min': 40.0, 'tolerance_max': 0.0})
+        self.assertEqual(Volcado._qb_limites(punto), (40.0, None))
+        punto = self.env['quality.point'].new({'tolerance_min': -3.0, 'tolerance_max': 3.0})
+        self.assertEqual(Volcado._qb_limites(punto), (-3.0, 3.0))
+        punto = self.env['quality.point'].new({'tolerance_min': 0.0, 'tolerance_max': 0.0})
+        self.assertEqual(Volcado._qb_limites(punto), (None, None))
