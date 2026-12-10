@@ -157,6 +157,12 @@ class StockPicking(models.Model):
         if not self._qb_coa_automatico():
             return
         desde = fields.Datetime.now() - timedelta(days=DIAS_REINTENTO)
+        # Solo salidas de la fecha de instalación en adelante (Dirección, 10-dic-2026: «no quiero avisos más que de
+        # lo que pase de hoy en adelante»). Las anteriores se generan a mano con la acción de la lista.
+        inicio = self.env['quality.check']._qb_alertas_desde()
+        if not inicio:
+            return
+        desde = max(desde, fields.Datetime.to_datetime(inicio))
         pendientes = self.sudo().search([('sgi_coa_status', '=', 'pendiente'), ('state', '=', 'done'),
                                          ('date_done', '>=', desde)], order='date_done desc', limit=LOTE_CRON)
         for picking in pendientes:

@@ -75,7 +75,8 @@ En la salida a un cliente que exige CoA (`sgi_requires_coa` del SGI):
   si **cada lote** tiene mediciones y **ninguna** característica con tolerancia sale no conforme; si no, dice qué falta
   y no adjunta nada. «MÁX x» sale con su especificación y sin dictamen.
 * Se intenta solo **cada hora** (acción planificada, hasta 50 salidas por corrida) con las salidas hechas de los últimos
-  30 días que siguen pendientes (parámetro `qb_calidad_mediciones.coa_automatico`, encendido). Desde 1.0.4 **no** se
+  30 días, y nunca antes de `alertas_desde` (la fecha de instalación: lo de antes no genera CoA ni avisos solo), que
+  siguen pendientes (parámetro `qb_calidad_mediciones.coa_automatico`, encendido). Desde 1.0.4 **no** se
   genera al validar la salida: el PDF dentro de la validación alargaba el surtido. Desde la lista de salidas: Acción → «Generar CoA con
   las mediciones» (sirve para las pendientes de antes).
 * **Adjuntar no manda nada.** Deja el aviso «CoA listo para enviar»; «**Enviar CoA**» lo manda a «Reciben el CoA» del
