@@ -104,6 +104,7 @@ class QbCalidadVolcado(models.AbstractModel):
         por_ref = {c.qb_libro_ref: c for c in existentes}
         vistos, puntos, sin_lote, sin_tol = set(), {}, 0, set()
         creados = cambiados = 0
+        nuevos = []
         for rollo in rollos:
             lote, orden = self._qb_rollo(rollo)
             if rollo.get('rollo') and not lote:
@@ -138,8 +139,10 @@ class QbCalidadVolcado(models.AbstractModel):
                             test_type_id=punto.test_type_id.id, team_id=punto.team_id.id,
                             company_id=producto.company_id.id or self.env.company.id, title=punto.title,
                             qb_libro_ref=ref)
-                Check.create(vals)
+                nuevos.append(vals)
                 creados += 1
+        if nuevos:
+            Check.create(nuevos)  # en un solo create: un libro de Inspección trae miles de mediciones
         borrar = Check.browse([c.id for r, c in por_ref.items() if r not in vistos])
         borrados = len(borrar)
         borrar.unlink()

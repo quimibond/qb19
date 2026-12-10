@@ -116,10 +116,12 @@ class TestLeerDrive(TransactionCase):
         antes = self.env['ir.cron.trigger'].search_count([('cron_id', '=', Cron.id)])
         with patch.object(drive, 'LOTE', 2), patch.object(type(self.env['qb.calidad.drive.carpeta']), '_qb_cliente',
                                                            lambda s: _Cliente(archivos, hojas)):
-            self.carpeta.action_leer()
+            self.carpeta.action_leer()  # 1.0.2: solo registra los libros y lanza la acción planificada
             libros = self.carpeta.with_context(active_test=False).libro_ids
-            self.assertEqual(sorted(libros.mapped('estado')), ['leido', 'leido', 'pendiente'])
+            self.assertEqual(set(libros.mapped('estado')), {'pendiente'})
             self.assertGreater(self.env['ir.cron.trigger'].search_count([('cron_id', '=', Cron.id)]), antes)
+            self.env['qb.calidad.drive.carpeta'].cron_qb_leer_drive()
+            self.assertEqual(sorted(libros.mapped('estado')), ['leido', 'leido', 'pendiente'])
             self.env['qb.calidad.drive.carpeta'].cron_qb_leer_drive()
             self.assertEqual(set(libros.mapped('estado')), {'leido'})
 
