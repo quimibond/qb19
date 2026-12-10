@@ -34,7 +34,7 @@ regla que `qb_calidad_drive` 1.0.3). El CoA y el Cpk usan solo el límite que ha
 Al pasar un libro se revisan sus mediciones con **fecha del libro** («FECHA» del rollo, campo `qb_fecha_libro`) desde
 `qb_calidad_mediciones.alertas_desde` hasta hoy (se pone sola con la fecha de instalación: el historial no avisa;
 vaciarlo apaga los avisos). Un rollo sin fecha en el libro (o con una que no se entiende) no avisa ni entra a la carta
-ni al tablero de capacidad: su fecha de medición sería la de la lectura (en main, 10-dic-2026, eso abrió ~10,500 avisos
+ni al tablero de capacidad (desde 1.0.6, una fecha futura, como 2029 por 2025, queda vacía): su fecha de medición sería la de la lectura (en main, 10-dic-2026, eso abrió ~10,500 avisos
 de todo el historial; 1.0.3 los borra y vuelve a leer). Desde 1.0.4 los datos del rollo se escriben sin notas en el
 chatter de la inspección:
 
