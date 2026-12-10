@@ -65,6 +65,16 @@ protección para que la siguiente se vea el mismo día.
   `sgi_control_plan_id`, `sgi_dev_review_date`, `sgi_dev_approved_date`) dejan de tronar y aparecen como
   faltante; corregirlas es captura en la actividad, no código.
 
+## 19.0.57.208.1 — 2026-12-10
+
+### Corregido
+- Elemento 11 del PPAP: con mediciones de producción pero menos de 25 en la ventana decía «no hay Cpk que
+  jalar». Ahora dice cuántas hay por característica y que no alcanzan. Lo vio el piloto de TQ-1 en main: el
+  estudio de Calidad es de jun–ago 2026 y al 10-dic solo 23 de los 35 rollos caen en los últimos 6 meses.
+
+### Agregado
+- Parámetro del sistema `quimibond_sgi.ppap_meses_produccion` (6 si no está): meses de producción que lee
+  una revalidación.
 
 ## 19.0.57.208.0 — 2026-12-10
 
