@@ -6,9 +6,9 @@ Modelo de otra app que el SGI extiende.
 
 57.96.0 (N-06, 45001 8.1.4): evaluación SST del contratista.
 
-Archivos: `addons/quimibond_sgi/models/sgi_coa.py`, `addons/quimibond_sgi/models/sgi_integration.py`, `addons/quimibond_sgi/models/sgi_ppap.py`, `addons/quimibond_sgi/models/sgi_ppap_auto.py`, `addons/quimibond_sgi/models/sgi_supplier_eval.py`, `addons/quimibond_sgi/models/sgi_work_permit.py`.
+Archivos: `addons/quimibond_sgi/models/sgi_coa.py`, `addons/quimibond_sgi/models/sgi_integration.py`, `addons/quimibond_sgi/models/sgi_ppap.py`, `addons/quimibond_sgi/models/sgi_ppap_auto.py`, `addons/quimibond_sgi/models/sgi_ppap_copo.py`, `addons/quimibond_sgi/models/sgi_supplier_eval.py`, `addons/quimibond_sgi/models/sgi_work_permit.py`.
 
-## Campos (23)
+## Campos (24)
 
 | Campo | Tipo | Etiqueta | Ayuda | Req. | Relación | Cálculo | Grupos | Dónde |
 |---|---|---|---|---|---|---|---|---|
@@ -20,6 +20,7 @@ Archivos: `addons/quimibond_sgi/models/sgi_coa.py`, `addons/quimibond_sgi/models
 | `sgi_nc_count` | Integer | # NC |  |  |  | compute `_compute_sgi_partner_counts`, sin guardar |  | `addons/quimibond_sgi/models/sgi_integration.py:323` |
 | `sgi_ppap_count` | Integer | PPAP |  |  |  | compute `_compute_sgi_ppap_count`, sin guardar |  | `addons/quimibond_sgi/models/sgi_ppap.py:198` |
 | `sgi_ppap_csr` | Text | Qué pide en el PPAP además del AIAG | Requisitos específicos del cliente para el PPAP, con la fuente (correo o manual del cliente). Ej.: hoja de empaque F-P-C14-02, MSDS, certificado del sistema de calidad. |  |  |  |  | `addons/quimibond_sgi/models/sgi_ppap_auto.py:792` |
+| `sgi_ppap_format` | Selection | Formato de PPAP del cliente | Vacío o AIAG: el PPAP sale con el PSW F-P-C14-06 y el paquete PDF. Con el formato del cliente, el PPAP muestra además «Formato del cliente», que arma su libro con los datos de Odoo. |  |  |  |  | `addons/quimibond_sgi/models/sgi_ppap_copo.py:39` |
 | `sgi_ppap_level` | Selection | Nivel de PPAP que pide | Nivel AIAG con el que se crean solos los PPAP de este cliente. Vacío: nivel 3. |  |  |  |  | `addons/quimibond_sgi/models/sgi_ppap_auto.py:784` |
 | `sgi_ppap_level_to_confirm` | Boolean | Nivel por confirmar | El nivel se tomó del PPAP más reciente del listado F-P-C14-01, pero el listado trae niveles distintos para este cliente: confírmelo con el cliente y desmarque. |  |  |  |  | `addons/quimibond_sgi/models/sgi_ppap_auto.py:798` |
 | `sgi_requires_coa` | Boolean | Requiere CoA en cada embarque | Cada salida a este cliente (o a sus direcciones de entrega) debe llevar el certificado de análisis adjunto. |  |  |  |  | `addons/quimibond_sgi/models/sgi_coa.py:64` |

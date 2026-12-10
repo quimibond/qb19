@@ -33,6 +33,8 @@
                            groups="quimibond_sgi.group_sgi_user,quality.group_quality_user"/>
                     <field name="sgi_ppap_csr" invisible="not sgi_requires_ppap"
                            groups="quimibond_sgi.group_sgi_user,quality.group_quality_user"/>
+                    <field name="sgi_ppap_format" invisible="not sgi_requires_ppap"
+                           groups="quimibond_sgi.group_sgi_user,quality.group_quality_user"/>
                     <field name="sgi_requires_contingency"
                            groups="quimibond_sgi.group_sgi_user,quality.group_quality_user"/>
                     <field name="sgi_requires_ppap" readonly="1"
@@ -44,6 +46,8 @@
                     <field name="sgi_supplier_code" readonly="1" invisible="not sgi_requires_ppap"
                            groups="!quimibond_sgi.group_sgi_user,!quality.group_quality_user"/>
                     <field name="sgi_ppap_csr" readonly="1" invisible="not sgi_requires_ppap"
+                           groups="!quimibond_sgi.group_sgi_user,!quality.group_quality_user"/>
+                    <field name="sgi_ppap_format" readonly="1" invisible="not sgi_requires_ppap"
                            groups="!quimibond_sgi.group_sgi_user,!quality.group_quality_user"/>
                     <field name="sgi_requires_contingency" readonly="1"
                            groups="!quimibond_sgi.group_sgi_user,!quality.group_quality_user"/>

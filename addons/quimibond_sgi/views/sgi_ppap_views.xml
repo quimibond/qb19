@@ -13,6 +13,10 @@
                             class="btn-primary" invisible="state != 'preparacion' or sgi_pending_submit_count &gt; 0"/>
                     <button name="action_sgi_build_package" type="object" string="Generar paquete"
                             invisible="not psw_attachment_id"/>
+                    <!-- 57.211.0: el libro del cliente (COPO DESDP-008) con los datos de Odoo. -->
+                    <button name="action_sgi_customer_format" type="object" string="Formato del cliente"
+                            invisible="sgi_customer_format != 'copo_desdp008'"/>
+                    <field name="sgi_customer_format" invisible="1"/>
                     <button name="action_mark_enviado" type="object" string="Marcar enviado"
                             invisible="state != 'preparacion'"/>
                     <!-- D-009 (57.41.0): aprobar, interino, rechazar y regresar desde

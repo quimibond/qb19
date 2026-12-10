@@ -204,5 +204,6 @@ from . import test_conectores
 from . import test_ppap_auto  # 57.204.0
 from . import test_ppap_import  # 57.207.0
 from . import test_ppap_sample  # 57.210.0
+from . import test_ppap_copo  # 57.211.0
 from . import test_fmea_auto  # 57.205.0
 from . import test_cron_failure  # 57.209.0
