@@ -102,6 +102,8 @@ class TestLeerDrive(TransactionCase):
         ppap = self.env['sgi.ppap'].with_context(sgi_ppap_no_fill=True).create({
             'partner_id': partner.id, 'product_tmpl_id': self.producto.product_tmpl_id.id, 'level': '3',
             'reason': 'recertificacion'})
+        # Las fechas de la hoja de prueba son de dic-2025: ventana amplia.
+        self.env['ir.config_parameter'].sudo().set_param('quimibond_sgi.ppap_meses_produccion', '120')
         stats = {st['name']: st for st in ppap._sgi_production_stats()}
         self.assertEqual(stats['PESO · RAMA']['n'], 2)
 
@@ -165,3 +167,21 @@ class TestLeerDrive(TransactionCase):
         # Un segundo llenado no arma otro plan.
         ppap.action_sgi_fill()
         self.assertEqual(self.env['sgi.control.plan'].search_count([('product_tmpl_ids', 'in', tmpl.ids)]), 1)
+
+    def test_10_lote_de_otro_producto_y_fecha_del_libro(self):
+        """1.0.6: el «# ROLLO» no toma el lote de otro producto, y la fecha del libro se conserva aunque cambie el
+        dictamen (Odoo pone «ahora» como fecha de control al cambiar el estado)."""
+        otro = self.env['product.product'].create({'name': 'Otro', 'default_code': 'PF999OTRO', 'type': 'consu',
+                                                   'is_storable': True, 'tracking': 'lot'})
+        self.env['stock.lot'].create({'name': 'NO-EXISTE-0001', 'product_id': otro.id})
+        archivos = [self._archivo('a', 'WJ997 RAMA')]
+        libro = self._leer(archivos, {'a': _captura('WJ997DRIVE')})
+        f = libro.check_ids.filtered(lambda c: 'columna F' in c.qb_libro_ref)
+        self.assertFalse(f.lot_ids, "El lote «NO-EXISTE-0001» es de otro producto")
+        g = libro.check_ids.filtered(lambda c: 'columna G' in c.qb_libro_ref)
+        esperada = drive.lector.fecha(46001)
+        self.assertEqual(g.control_date.date(), esperada)
+        self.assertEqual(g.quality_state, 'fail')
+        self._leer([self._archivo('a', 'WJ997 RAMA', '2026-12-09T10:00:00Z')], {'a': _captura('WJ997DRIVE', '40')})
+        self.assertEqual(g.quality_state, 'pass')
+        self.assertEqual(g.control_date.date(), esperada, "Cambió el dictamen, no la fecha del rollo")

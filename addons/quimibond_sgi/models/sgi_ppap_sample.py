@@ -122,7 +122,8 @@ class SgiPpapSampleFill(models.Model):
             return [], False, False
         checks = self.env['quality.check'].search([
             ('product_id', 'in', variants.ids), ('test_type', '=', 'measure'),
-            ('quality_state', 'in', ('pass', 'fail'))], order='control_date desc, id desc', limit=20000)
+            ('quality_state', 'in', ('pass', 'fail')), ('control_date', '!=', False)],
+            order='control_date desc, id desc', limit=20000)
         checks = self._sgi_sample_checks(checks)
         keys, by_roll = [], {}
         for check in checks:

@@ -530,8 +530,7 @@ class SgiPpapAuto(models.Model):
         since = fields.Datetime.now() - relativedelta(months=self._sgi_prod_months())
         checks = self.env['quality.check'].search([
             ('product_id', 'in', variants.ids), ('test_type', '=', 'measure'),
-            ('quality_state', 'in', ('pass', 'fail')),
-            '|', ('control_date', '>=', since), '&', ('control_date', '=', False), ('create_date', '>=', since)],
+            ('quality_state', 'in', ('pass', 'fail')), ('control_date', '>=', since)],
             order='control_date, create_date, id')
         words = [w.strip().lower() for w in self.env['ir.config_parameter'].sudo().get_param(
             'quimibond_sgi.ppap_palabras_dimensionales',

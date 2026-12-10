@@ -57,6 +57,9 @@ artículo y no duplica rollos.
   **borrador** con los puntos que salieron de sus libros (Rama e Inspección). Nunca vigente solo: Calidad completa
   criticidad, equipo de medición y plan de reacción, y lo libera. El criterio de muestreo va en la nota del plan desde
   el parámetro `qb_calidad_drive.plan_muestreo` (vacío: «por definir»).
+* Desde 1.0.6 un libro sin la etiqueta «ARTICULO» toma la clave del primer renglón con forma de clave de artículo. El lote por el «# ROLLO» del libro solo se busca en el mismo artículo (o su par con «I»): antes el rollo
+  «1» tomaba el lote «1» de cualquier producto. La fecha de control es la del libro y se escribe aparte, porque Odoo
+  pone «ahora» al cambiar el dictamen; sin fecha o con fecha futura queda vacía (no entra a las ventanas del PPAP).
 * Desde 1.0.4 la acción planificada no usa `registry.in_test_mode()`, que Odoo 19 ya no trae (1.0.2 y 1.0.3 fallaban
   antes de leer).
 

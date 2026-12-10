@@ -75,6 +75,28 @@ class QbCalidadVolcado(models.AbstractModel):
         return punto
 
     @api.model
+    def _qb_fijar_fechas(self, Check, ref_base, fechas):
+        """1.0.6: la fecha de control es la del libro. Odoo pone «ahora» como fecha de control (y el usuario) cuando
+        cambia el estado de una inspección; por eso la fecha se escribe aparte, al final, donde no coincide."""
+        por_fecha = {}
+        for check in Check.search([('qb_libro_ref', '=like', ref_base + ' · columna %')]):
+            when = fechas.get(check.qb_libro_ref)
+            if check.qb_libro_ref in fechas and (check.control_date or False) != when:
+                por_fecha.setdefault(when, []).append(check.id)
+        for when, ids in por_fecha.items():
+            Check.browse(ids).write({'control_date': when})
+
+    @api.model
+    def _qb_productos_rollo(self, producto):
+        """El producto del libro y su par en metros o en kg (misma clave con o sin «I» al frente)."""
+        Product = self.env['product.product'].sudo()
+        code = (producto.default_code or '').strip()
+        if not code:
+            return producto
+        otro = code[1:] if code.startswith('I') else 'I' + code
+        return producto | Product.search([('default_code', '=', otro)])
+
+    @api.model
     def _qb_limites(self, punto):
         """(límite inferior, límite superior) del punto; None del lado que no tiene. Sin tolerancia: (None, None).
 
@@ -103,8 +125,13 @@ class QbCalidadVolcado(models.AbstractModel):
             if num is not None:
                 rollo_final = final.search(['|', ('production_id', '=', orden.id), ('production_m_id', '=', orden.id),
                                             ('secuencia', '=', int(num))], limit=1)
-        lote = (rollo_final.lot_id if rollo_final else self.env['stock.lot']) or \
-            self.env['stock.lot'].sudo().search([('name', '=', texto)], limit=1)
+        # 1.0.6: el lote por nombre solo del mismo artículo. El «# ROLLO» del libro es casi siempre el número de rollo
+        # («1», «2»): sin filtrar, tomaba el lote «1» de otro producto (43 mil mediciones con lote ajeno en main).
+        producto = self.env['product.product'].browse(self.env.context.get('qb_volcado_producto'))
+        lote = rollo_final.lot_id if rollo_final else self.env['stock.lot']
+        if not lote and producto:
+            lote = self.env['stock.lot'].sudo().search(
+                [('name', '=', texto), ('product_id', 'in', self._qb_productos_rollo(producto).ids)], limit=1)
         if rollo_final and not orden:
             orden = rollo_final.production_m_id or rollo_final.production_id
         return lote, orden
@@ -122,11 +149,22 @@ class QbCalidadVolcado(models.AbstractModel):
         vistos, puntos, sin_lote, sin_tol = set(), {}, 0, set()
         creados = cambiados = 0
         nuevos = []
+        fechas, sin_fecha, futuras = {}, 0, 0
+        hoy = fields.Date.context_today(self)
+        con_producto = self.with_context(qb_volcado_producto=producto.id)
         for rollo in rollos:
-            lote, orden = self._qb_rollo(rollo)
+            lote, orden = con_producto._qb_rollo(rollo)
             if rollo.get('rollo') and not lote:
                 sin_lote += 1
-            when = datetime.combine(rollo['fecha'], time(12)) if rollo.get('fecha') else fields.Datetime.now()
+            # 1.0.6: sin fecha en el libro (o con una fecha que todavía no llega, mal capturada) la medición queda sin
+            # fecha; antes tomaba la de la lectura y caía en la ventana del PPAP como si fuera de hoy.
+            dia = rollo.get('fecha')
+            if dia and dia > hoy:
+                futuras += 1
+                dia = None
+            elif not dia:
+                sin_fecha += 1
+            when = datetime.combine(dia, time(12)) if dia else False
             for car in caracteristicas:
                 medidas = rollo['valores'].get(car['nombre'])
                 if not medidas:
@@ -147,9 +185,11 @@ class QbCalidadVolcado(models.AbstractModel):
                 vals = {'measure': valor, 'quality_state': estado, 'lot_ids': [(6, 0, lote.ids)],
                         'control_date': when, 'note': nota,
                         'production_id': orden.id if orden else False}
+                fechas[ref] = when
                 check = por_ref.get(ref)
                 if check:
-                    if check.measure != valor or check.quality_state != estado or check.lot_ids != lote:
+                    if check.measure != valor or check.quality_state != estado or check.lot_ids != lote or \
+                            (check.control_date or False) != when:
                         check.write(vals)
                         cambiados += 1
                     continue
@@ -161,6 +201,7 @@ class QbCalidadVolcado(models.AbstractModel):
                 creados += 1
         if nuevos:
             Check.create(nuevos)  # en un solo create: un libro de Inspección trae miles de mediciones
+        self._qb_fijar_fechas(Check, ref_base, fechas)
         borrar = Check.browse([c.id for r, c in por_ref.items() if r not in vistos])
         borrados = len(borrar)
         borrar.unlink()
@@ -170,6 +211,9 @@ class QbCalidadVolcado(models.AbstractModel):
         if sin_lote:
             partes.append(_("%s rollo(s) sin lote encontrado en Odoo (cuentan para el Cpk, sin trazabilidad).",
                             sin_lote))
+        if sin_fecha or futuras:
+            partes.append(_("%(s)s rollo(s) sin fecha en el libro y %(f)s con fecha futura (mal capturada): quedan "
+                            "sin fecha y no entran a las ventanas por fecha del PPAP.", s=sin_fecha, f=futuras))
         if sin_tol:
             partes.append(_("Sin tolerancia numérica en el libro (no se dictaminan): %s.", ', '.join(sorted(sin_tol))))
         return partes
