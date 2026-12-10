@@ -35,6 +35,12 @@ protección para que la siguiente se vea el mismo día.
   leer; el conteo y «Firmado» cuentan todas.
 - **Procesos que no abrían** (10 veces): «Módulos de Odoo conectados» exigía permiso de lectura sobre el
   catálogo de modelos; quien no lo tiene ve la lista vacía.
+- **Asistente de aprobaciones con un usuario que no es administrador de Odoo**: el estado de la aprobación
+  leía el nombre técnico del modelo del documento y Odoo lo negaba («no puede acceder a Modelos»). Lo detectó
+  la batería completa en el build de la rama (`TestAprobacionesAsistente.test_02`). Se lee con permisos del
+  sistema, también en `quimibond_sgi_studio`.
+- **Pruebas**: `TestPpapImport.test_01` comparaba una lista de «falsos» como si fuera vacía (siempre fallaba);
+  `SGI_KB_VERSION` de Conocimiento se quedó en 1.2.32 cuando el manifest pasó a 1.2.33.
 - **Requisición con renglones sin producto** (10 veces): «Crear órdenes de compra» tronaba dentro de Odoo;
   ahora dice qué renglón corregir.
 
