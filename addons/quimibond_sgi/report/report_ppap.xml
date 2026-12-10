@@ -1,0 +1,290 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- 57.204.0: PSW (garantía de presentación de la parte, AIAG PPAP 4a ed.) y paquete PPAP. Todo sale
+         del expediente y de la evidencia que «Actualizar desde Odoo» ligó; los resultados van contra la
+         especificación del cliente, nunca contra el control interno. -->
+    <record id="action_report_sgi_ppap_psw" model="ir.actions.report">
+        <field name="name">PSW (garantía de presentación de la parte)</field>
+        <field name="model">sgi.ppap</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">quimibond_sgi.report_sgi_ppap_psw_document</field>
+        <field name="report_file">quimibond_sgi.report_sgi_ppap_psw_document</field>
+        <field name="print_report_name">'PSW - %s' % (object.folio or '')</field>
+        <field name="binding_model_id" ref="model_sgi_ppap"/>
+        <field name="binding_type">report</field>
+    </record>
+
+    <record id="action_report_sgi_ppap_package" model="ir.actions.report">
+        <field name="name">Paquete PPAP</field>
+        <field name="model">sgi.ppap</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">quimibond_sgi.report_sgi_ppap_package_document</field>
+        <field name="report_file">quimibond_sgi.report_sgi_ppap_package_document</field>
+        <field name="print_report_name">'Paquete PPAP - %s' % (object.folio or '')</field>
+        <field name="binding_model_id" ref="model_sgi_ppap"/>
+        <field name="binding_type">report</field>
+    </record>
+
+    <!-- Hoja del PSW de un expediente (doc); la usan los dos reportes. 57.206.0: con el formato de Calidad
+         F-P-C14-06 (AIAG PPAP 4a ed. con el encabezado de Quimibond, en inglés como lo manda Calidad). Clave,
+         revisión y fecha del formato en parámetros del sistema (quimibond_sgi.ppap_psw_*). -->
+    <template id="report_sgi_ppap_psw_page">
+        <t t-set="d" t-value="doc._sgi_package_data()"/>
+        <t t-set="company" t-value="doc.env.company"/>
+        <table class="table table-sm table-bordered" style="font-size:10px;">
+            <tr><td style="width:70%" class="align-middle"><h4 class="mb-0">Part Submission Warrant</h4>
+                    <span t-out="company.name"/></td>
+                <td>Clave: <strong t-out="d['form']['clave']"/><br/>Fecha de emisión: <span t-out="d['form']['fecha']"/><br/>
+                    Área: <span t-out="d['form']['area']"/><br/>Rev. <span t-out="d['form']['rev']"/></td></tr>
+        </table>
+        <table class="table table-sm table-bordered" style="font-size:9px;">
+            <tr><td style="width:18%">Part Name</td><td style="width:32%"><span t-out="doc.product_tmpl_id.name"/></td>
+                <td style="width:18%">Cust. Part Number</td><td><span t-out="doc.customer_part_number or ''"/></td></tr>
+            <tr><td>Shown on Drawing Number</td><td><span t-out="doc.psw_drawing_number or ''"/></td>
+                <td>Org. Part Number</td><td><span t-out="doc.product_tmpl_id.default_code or ''"/></td></tr>
+            <tr><td>Engineering Change Level</td><td colspan="3"><span t-out="doc.design_revision or ''"/></td></tr>
+            <tr><td>Safety and/or Government Regulation</td><td><t t-out="('☒' if (doc.safety_regulatory) else '☐')"/> Yes <t t-out="('☒' if (not doc.safety_regulatory) else '☐')"/> No</td>
+                <td>Purchase Order No.</td><td><span t-out="doc.customer_po or ''"/></td></tr>
+            <tr><td>Weight (kg)</td><td><t t-if="doc.part_weight"><span t-out="'%.4f' % doc.part_weight"/></t></td>
+                <td>Checking Aid No.</td><td>N/A</td></tr>
+        </table>
+        <table class="table table-sm table-bordered" style="font-size:9px;">
+            <tr><th style="width:50%">ORGANIZATION MANUFACTURING INFORMATION</th><th>CUSTOMER SUBMITTAL INFORMATION</th></tr>
+            <tr><td><span t-out="company.name"/><t t-if="doc.psw_supplier_code"> · Supplier code <span t-out="doc.psw_supplier_code"/></t><br/>
+                    <span t-out="company.partner_id.contact_address or ''" t-options="{'widget': 'text'}"/></td>
+                <td><span t-out="doc.partner_id.commercial_partner_id.name"/><br/>
+                    Purchasing contact: <span t-out="doc.psw_customer_contact or ''"/><br/>
+                    Application: <span t-out="doc.psw_application or ''"/></td></tr>
+        </table>
+        <table class="table table-sm table-bordered" style="font-size:9px;">
+            <tr><th colspan="2">MATERIALS REPORTING</th></tr>
+            <tr><td style="width:60%">Has Customer-required Substances of Concern information been reported?</td>
+                <td><t t-out="('☒' if (doc.imds == 'si') else '☐')"/> Yes <t t-out="('☒' if (doc.imds == 'no') else '☐')"/> No <t t-out="('☒' if (doc.imds == 'na') else '☐')"/> n/a
+                    <t t-if="doc.imds_number"> · IMDS <span t-out="doc.imds_number"/></t></td></tr>
+            <tr><th colspan="2">REASON FOR SUBMISSION</th></tr>
+            <tr><td colspan="2"><t t-foreach="d['aiag_reasons']" t-as="r">
+                <span class="me-3" style="white-space:nowrap;"><t t-out="('☒' if (d['aiag_reason'] and d['aiag_reason'].startswith(r)) else '☐')"/> <span t-out="r"/></span></t>
+                <t t-if="d['aiag_reason'] and d['aiag_reason'].startswith('Other')"> (<span t-out="d['aiag_reason'][8:]"/>)</t></td></tr>
+            <tr><th colspan="2">REQUESTED SUBMISSION LEVEL</th></tr>
+            <tr><td colspan="2"><t t-foreach="['1', '2', '3', '4', '5']" t-as="lv">
+                <span class="me-3"><t t-out="('☒' if (doc.level == lv) else '☐')"/> Level <span t-out="lv"/></span></t></td></tr>
+        </table>
+        <table class="table table-sm table-bordered" style="font-size:9px;">
+            <tr><th colspan="2">SUBMISSION RESULTS</th></tr>
+            <tr><td colspan="2">The results for
+                <t t-foreach="[('dimensional', 'dimensional measurements'), ('material', 'material and functional tests'), ('appearance', 'appearance criteria'), ('statistical', 'statistical process package')]" t-as="r">
+                    <span class="me-2"><t t-out="('☒' if (d['psw_results'][r[0]][0]) else '☐')"/> <span t-out="r[1]"/></span></t></td></tr>
+            <tr><td style="width:60%">These results meet all design record requirements:</td>
+                <td><t t-out="('☒' if (d['meets']) else '☐')"/> Yes <t t-out="('☒' if (not d['meets']) else '☐')"/> No (If «NO» - Explanation Required)</td></tr>
+            <tr><td>Mold / Cavity / Production Process</td><td><span t-out="doc.psw_process or ''"/></td></tr>
+        </table>
+        <p style="font-size:9px;"><strong>DECLARATION.</strong> I affirm that the samples represented by this warrant are
+            representative of our parts, which were made by a process that meets all Production Part Approval Process
+            Manual 4th Edition Requirements. I further affirm that these samples were produced at the production rate of
+            <strong t-out="doc.psw_production_rate or '________'"/>. I also certify that documented evidence of such
+            compliance is on file and available for review. I have noted any deviations from this declaration below.</p>
+        <p style="font-size:9px;"><strong>EXPLANATION/COMMENTS:</strong>
+            <span t-out="doc.psw_explanation or ''" t-options="{'widget': 'text'}"/></p>
+        <table class="table table-sm table-bordered" style="font-size:9px;">
+            <tr><td style="width:25%">Organization Authorized Signature</td><td style="width:35%"><span t-out="company.name"/></td>
+                <td style="width:10%">Date</td><td><span t-field="doc.psw_date"/></td></tr>
+            <tr><td>Print Name</td><td><span t-out="d['signer'].name or ''"/></td>
+                <td>Phone No.</td><td><span t-out="company.phone or ''"/></td></tr>
+            <tr><td>Title</td><td><span t-out="doc.psw_signed_title or ''"/></td>
+                <td>E-mail</td><td><span t-out="d['signer'].email or ''"/></td></tr>
+        </table>
+        <table class="table table-sm table-bordered" style="font-size:9px;">
+            <tr><th colspan="4">FOR CUSTOMER USE ONLY (IF APPLICABLE)</th></tr>
+            <tr><td style="width:25%">Part Warrant Disposition</td><td colspan="3">☐ Approved ☐ Rejected ☐ Other</td></tr>
+            <tr><td>Customer Signature</td><td style="width:35%"/><td style="width:10%">Date</td><td/></tr>
+            <tr><td>Print Name</td><td/><td>Customer Tracking Number (optional)</td><td/></tr>
+        </table>
+    </template>
+
+    <template id="report_sgi_ppap_psw_document">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="doc">
+                <t t-call="quimibond_sgi.sgi_report_layout">
+                    <t t-set="sgi_rec" t-value="doc"/>
+                    <div class="page">
+                        <t t-call="quimibond_sgi.report_sgi_ppap_psw_page"/>
+                    </div>
+                </t>
+            </t>
+        </t>
+    </template>
+
+    <template id="report_sgi_ppap_package_document">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="doc">
+                <t t-call="quimibond_sgi.sgi_report_layout">
+                    <t t-set="sgi_rec" t-value="doc"/>
+                    <div class="page">
+                        <t t-call="quimibond_sgi.report_sgi_ppap_psw_page"/>
+                        <t t-set="d" t-value="doc._sgi_package_data()"/>
+
+                        <div style="page-break-before:always;"/>
+                        <h4>Índice del paquete PPAP <span t-out="doc.folio"/> / PPAP package index</h4>
+                        <table class="table table-sm table-bordered" style="font-size:9px;">
+                            <thead><tr><th>N°</th><th>Elemento / Element</th><th>S/R</th><th>Estado</th>
+                                <th>Evidencia / Evidence</th><th>De dónde sale / Source</th></tr></thead>
+                            <tbody>
+                                <tr t-foreach="doc.sudo().element_ids.sorted('sequence')" t-as="e">
+                                    <td><span t-out="e.sequence"/></td>
+                                    <td><span t-out="e.name"/></td>
+                                    <td><span t-out="d['sub_labels'].get(e.submission)"/></td>
+                                    <td><span t-out="d['state_labels'].get(e.state)"/></td>
+                                    <td><span t-out="e.source_ref.display_name if e.source_ref else (e.document_id.name or '')"/></td>
+                                    <td><span t-out="e.source_note or e.notes or ''"/></td>
+                                </tr>
+                            </tbody>
+                        </table>
+
+                        <t t-if="d['confidential']">
+                            <h5>Información confidencial / Confidential information</h5>
+                            <p style="font-size:9px;">Since the process flow diagram, the process FMEA and the control plan are
+                                considered confidential information by Quimibond, only their summary is included; the full
+                                documents are available for review at Quimibond.</p>
+                            <ul style="font-size:9px;">
+                                <li t-foreach="d['confidential'].items()" t-as="c"><span t-out="c[0]"/>. <span t-out="c[1]"/></li>
+                            </ul>
+                        </t>
+                        <t t-set="anexos" t-value="doc.sudo().element_ids.filtered('attachment_ids')"/>
+                        <t t-if="anexos">
+                            <h5>Anexos / Attachments</h5>
+                            <ul style="font-size:9px;">
+                                <t t-foreach="anexos.sorted('sequence')" t-as="e">
+                                    <li t-foreach="e.attachment_ids" t-as="a"><span t-out="e.sequence"/>. <span t-out="a.name"/></li>
+                                </t>
+                            </ul>
+                        </t>
+                        <!-- 57.210.0: la tabla de 10 rollos de los elementos 9 y 10, como la de Calidad. -->
+                        <t t-foreach="[('dimensional', 'Resultados dimensionales / Dimensional results'), ('material', 'Resultados de desempeño / Performance results')]" t-as="tb">
+                            <t t-set="rows" t-value="[r for r in d['samples'] if r.kind == tb[0]]"/>
+                            <t t-if="rows">
+                                <h5><span t-out="tb[1]"/></h5>
+                                <p style="font-size:9px;">10 rollos / 10 rolls · <span t-out="doc.sample_period or ''"/> · Lotes / Lots: <span t-out="doc.sample_lots or ''"/></p>
+                                <table class="table table-sm table-bordered" style="font-size:9px;">
+                                    <thead><tr><th>Característica</th><th>Especificación</th>
+                                        <th class="text-end" t-foreach="range(1, 11)" t-as="i"><span t-out="i"/></th>
+                                        <th>OK / NO OK</th></tr></thead>
+                                    <tbody>
+                                        <tr t-foreach="rows" t-as="r">
+                                            <td><span t-out="r.name"/></td><td><span t-out="r.spec or ''"/></td>
+                                            <td class="text-end" t-foreach="r._sgi_values()" t-as="v"><span t-out="('%.4f' % v).rstrip('0').rstrip('.') if v is not None else ''"/></td>
+                                            <td><span t-out="'OK' if r.result == 'ok' else 'NO OK'"/></td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </t>
+                        </t>
+                        <t t-if="d['production']">
+                            <h5>Resultados de producción / Production results</h5>
+                            <table class="table table-sm table-bordered" style="font-size:9px;">
+                                <thead><tr><th>Característica</th><th>Unidad</th><th class="text-end">Mín. esp.</th>
+                                    <th class="text-end">Máx. esp.</th><th class="text-end">n</th><th class="text-end">Media</th>
+                                    <th class="text-end">Mín.</th><th class="text-end">Máx.</th><th class="text-end">Ppk</th><th class="text-end">Cpk</th>
+                                    <th class="text-end">Fuera</th><th>Lotes</th></tr></thead>
+                                <tbody>
+                                    <tr t-foreach="d['production']" t-as="st">
+                                        <td><span t-out="st['name']"/></td><td><span t-out="st['unit']"/></td>
+                                        <td class="text-end"><span t-out="st['lsl'] or ''"/></td>
+                                        <td class="text-end"><span t-out="st['usl'] or ''"/></td>
+                                        <td class="text-end"><span t-out="st['n']"/></td>
+                                        <td class="text-end"><span t-out="'%.3f' % st['mean']"/></td>
+                                        <td class="text-end"><span t-out="'%.3f' % st['min']"/></td>
+                                        <td class="text-end"><span t-out="'%.3f' % st['max']"/></td>
+                                        <td class="text-end"><span t-out="'%.2f' % st['ppk'] if st['ppk'] is not None else ''"/></td>
+                                        <td class="text-end"><span t-out="'%.2f' % st['cpk'] if st['cpk'] is not None else ''"/></td>
+                                        <td class="text-end"><span t-out="st['fails']"/></td>
+                                        <td><span t-out="st['lots']"/></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </t>
+
+                        <t t-if="d['route'] and not d['confidential']">
+                            <h5>Diagrama de flujo del proceso / Process flow</h5>
+                            <table class="table table-sm table-bordered" style="font-size:9px;">
+                                <thead><tr><th>#</th><th>Artículo</th><th>Operación / Operation</th><th>Centro de trabajo</th></tr></thead>
+                                <tbody>
+                                    <tr t-foreach="d['route']" t-as="op">
+                                        <td><span t-out="op_index + 1"/></td><td><span t-out="op[0]"/></td>
+                                        <td><span t-out="op[1]"/></td><td><span t-out="op[2]"/></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </t>
+
+                        <t t-foreach="[('dimensional', 'Resultados dimensionales / Dimensional results'), ('material', 'Resultados de material y desempeño / Material and performance results')]" t-as="blk">
+                            <t t-set="lines" t-value="d[blk[0]]"/>
+                            <t t-if="lines">
+                                <h5><span t-out="blk[1]"/></h5>
+                                <table class="table table-sm table-bordered" style="font-size:9px;">
+                                    <thead><tr><th>Característica</th><th>Unidad</th><th>Especificación del cliente</th>
+                                        <th>Método</th><th class="text-end">L1</th><th class="text-end">L2</th>
+                                        <th class="text-end">L3</th><th class="text-end">Promedio</th><th>Resultado</th></tr></thead>
+                                    <tbody>
+                                        <tr t-foreach="lines" t-as="l">
+                                            <td><span t-out="l.name"/><t t-if="l.direction != 'na'"> (<span t-out="dict(l._fields['direction'].selection).get(l.direction)"/>)</t></td>
+                                            <td><span t-out="l.unit or ''"/></td>
+                                            <td><span t-out="l.spec_label or ''"/></td>
+                                            <td><span t-out="l.method or ''"/></td>
+                                            <t t-if="l.kind == 'num'">
+                                                <td class="text-end"><span t-out="'%.3f' % l.run_1 if l.run_1 else ''"/></td>
+                                                <td class="text-end"><span t-out="'%.3f' % l.run_2 if l.run_2 else ''"/></td>
+                                                <td class="text-end"><span t-out="'%.3f' % l.run_3 if l.run_3 else ''"/></td>
+                                                <td class="text-end"><span t-out="'%.3f' % l.run_avg if l.run_count else ''"/></td>
+                                            </t>
+                                            <t t-else="">
+                                                <td colspan="4"><span t-out="l.run_text or ''"/></td>
+                                            </t>
+                                            <td><span t-out="d['result_labels'].get(l.run_result) or ''"/></td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </t>
+                        </t>
+
+                        <t t-if="d['pilot'] and d['pilot'].study_ids">
+                            <h5>Estudios iniciales del proceso / Initial process studies (<span t-out="d['pilot'].name"/>)</h5>
+                            <table class="table table-sm table-bordered" style="font-size:9px;">
+                                <thead><tr><th>Característica</th><th>Especificación</th><th class="text-end">Media</th>
+                                    <th class="text-end">Sigma</th><th class="text-end">Cp</th><th class="text-end">Cpk</th><th>Dictamen</th></tr></thead>
+                                <tbody>
+                                    <tr t-foreach="d['pilot'].study_ids" t-as="s">
+                                        <td><span t-out="s.characteristic_id.name"/></td>
+                                        <td><span t-out="s.spec_label or ''"/></td>
+                                        <td class="text-end"><span t-out="'%.3f' % s.mean"/></td>
+                                        <td class="text-end"><span t-out="'%.4f' % s.sigma"/></td>
+                                        <td class="text-end"><span t-out="'%.2f' % s.cp"/></td>
+                                        <td class="text-end"><span t-out="'%.2f' % s.cpk"/></td>
+                                        <td><span t-out="dict(s._fields['verdict'].selection).get(s.verdict) or ''"/></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </t>
+
+                        <t t-if="d['msa']">
+                            <h5>Análisis de sistemas de medición / MSA</h5>
+                            <table class="table table-sm table-bordered" style="font-size:9px;">
+                                <thead><tr><th>Estudio</th><th>Equipo</th><th>Fecha</th><th>Característica</th>
+                                    <th class="text-end">% GRR</th><th>Veredicto</th></tr></thead>
+                                <tbody>
+                                    <tr t-foreach="d['msa']" t-as="m">
+                                        <td><span t-out="m.folio or ''"/></td>
+                                        <td><span t-out="m.equipment_id.name"/></td>
+                                        <td><span t-field="m.date"/></td>
+                                        <td><span t-out="m.characteristic or ''"/></td>
+                                        <td class="text-end"><span t-out="'%.2f' % m.grr_pct"/></td>
+                                        <td><span t-out="dict(m._fields['verdict'].selection).get(m.verdict) or ''"/></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </t>
+                    </div>
+                </t>
+            </t>
+        </t>
+    </template>
+</odoo>

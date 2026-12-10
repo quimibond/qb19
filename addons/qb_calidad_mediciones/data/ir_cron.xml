@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="cron_capacidad" model="ir.cron">
+        <field name="name">Calidad: capacidad (Cpk) y ficha con las mediciones de los libros</field>
+        <field name="model_id" ref="model_qb_calidad_capacidad"/>
+        <field name="state">code</field>
+        <field name="code">model.cron_qb_recalcular()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">days</field>
+        <field name="active" eval="True"/>
+    </record>
+
+    <record id="cron_coa_pendientes" model="ir.cron">
+        <field name="name">Calidad: CoA con las mediciones de las salidas pendientes</field>
+        <field name="model_id" ref="stock.model_stock_picking"/>
+        <field name="state">code</field>
+        <field name="code">model.cron_qb_coa_pendientes()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">hours</field>
+        <field name="active" eval="True"/>
+    </record>
+</odoo>

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo noupdate="1">
-    <!-- 57.205.0: revisa las fórmulas guardadas, archiva las fallas que ya
+    <!-- 57.209.0: revisa las fórmulas guardadas, archiva las fallas que ya
          no se repiten y avisa al Administrador del SGI de las abiertas. -->
     <record id="sgi_cron_failures" model="ir.cron">
         <field name="name">SGI: Fallas de procesos automáticos</field>

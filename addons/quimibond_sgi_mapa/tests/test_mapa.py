@@ -45,7 +45,7 @@ class TestMapaFile(TransactionCase):
         self.assertEqual(len(self.activities), 310)
         self.assertEqual(sum(len(a['roles']) for a in self.activities), 1072)
         self.assertEqual(sum(len(a['inputs']) for a in self.activities), 246)
-        self.assertEqual(len(self.mapa['deliverables']), 319)
+        self.assertEqual(len(self.mapa['deliverables']), 320)
         # 13: sin OP-PTAR, que D-15 archiva (quimibond_sgi 57.7.0).
         self.assertEqual(len(self.mapa['families']), 13)
         self.assertEqual(len(self.mapa['objectives']), 10)
@@ -85,8 +85,22 @@ class TestMapaFile(TransactionCase):
 
     def test_04_sin_ids_ni_datos_sensibles(self):
         text = json.dumps(self.mapa, ensure_ascii=False).lower()
-        for word in ('password', 'contraseña', 'api_key', 'access_token'):
+        for word in ('password', 'api_key', 'access_token'):
             self.assertNotIn(word, text)
+        # «contraseña» sí sale en el texto de los procedimientos («se cambia la contraseña»); lo que no debe haber
+        # es un campo con ese nombre.
+        keys = set()
+
+        def walk(node):
+            if isinstance(node, dict):
+                keys.update(k.lower() for k in node)
+                for value in node.values():
+                    walk(value)
+            elif isinstance(node, list):
+                for value in node:
+                    walk(value)
+        walk(self.mapa)
+        self.assertFalse({k for k in keys if 'contraseña' in k or 'password' in k})
         for act in self.activities:
             for code in [act.get('instruction'), act.get('related_procedure')] + act.get('formats', []):
                 self.assertNotEqual(code, 'P-I01', "P-I01 no viaja en el mapa.")

@@ -10,6 +10,9 @@
                          Jefe MAST y del dueño del proceso (el write() lo exige también por RPC). -->
                     <button name="action_set_vigente" type="object" string="Marcar vigente"
                             class="btn-primary" invisible="state != 'borrador'"/>
+                    <!-- 57.205.0: pasos, controles y NC del producto salen de Odoo; S/O/D las califica el equipo. -->
+                    <button name="action_sgi_fmea_from_odoo" type="object" string="Actualizar desde Odoo"
+                            invisible="state != 'borrador' or fmea_type != 'proceso' or not product_tmpl_id"/>
                     <button name="action_set_obsoleto" confirm="El AMEF deja de estar vigente. ¿Desea continuar?" type="object" string="Marcar obsoleto"
                             invisible="state != 'vigente'"
                             groups="quimibond_sgi.group_sgi_manager,quimibond_sgi.group_sgi_process_owner"/>
@@ -48,6 +51,8 @@
                             <field name="date"/>
                             <field name="max_npr"/>
                             <field name="team_ids" widget="many2many_avatar_user"/>
+                            <field name="sgi_auto_at" invisible="not sgi_auto_at"/>
+                            <field name="sgi_unrated_count" invisible="not sgi_unrated_count"/>
                         </group>
                     </group>
                     <notebook>
@@ -67,6 +72,9 @@
                                     <field name="npr"/>
                                     <field name="requires_action"/>
                                     <field name="npr_post"/>
+                                    <field name="source_note" optional="show"/>
+                                    <field name="occurrence_evidence" optional="show"/>
+                                    <field name="nc_ids" widget="many2many_tags" optional="hide"/>
                                 </list>
                                 <form string="Modo de falla">
                                     <group>
@@ -81,6 +89,9 @@
                                             <field name="detection"/>
                                             <field name="npr"/>
                                             <field name="requires_action"/>
+                                            <field name="source_note" invisible="not source_note"/>
+                                            <field name="occurrence_evidence" invisible="not occurrence_evidence"/>
+                                            <field name="nc_ids" widget="many2many_tags" invisible="not nc_ids"/>
                                         </group>
                                         <group string="Re-evaluación (post-acción)">
                                             <field name="severity_post"/>
