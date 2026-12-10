@@ -662,7 +662,7 @@ class SgiConfig(models.AbstractModel):
         'quimibond_sgi.ai_model': 'claude-opus-5-5',
         'quimibond_sgi.ai_timeout': '60',
         'quimibond_sgi.ai_include_history': 'True',
-        # 57.208.0: días sin repetirse para archivar una falla de un proceso
+        # 57.209.0: días sin repetirse para archivar una falla de un proceso
         # automático (sgi.cron.failure).
         'quimibond_sgi.failure_quiet_days': '3',
         # 57.11.0 (A-016): los 9 parámetros del presupuesto y del pronóstico de
@@ -833,7 +833,7 @@ class SgiConfig(models.AbstractModel):
                 result['errores'] += 1
                 _logger.warning("SGI: no se pudo recalcular la medición %s de %s: %s",
                                 measure.id, indicator.display_name, str(error)[:250])
-                self.env['sgi.cron']._sgi_record_failure("recálculo de mediciones de indicadores", indicator)  # 57.208.0
+                self.env['sgi.cron']._sgi_record_failure("recálculo de mediciones de indicadores", indicator)  # 57.209.0
         else:
             if budget:
                 Param.set_param(RECOMPUTE_CURSOR_PARAM, '0')  # vuelta completa

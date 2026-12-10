@@ -391,7 +391,7 @@ class SgiProcess(models.Model):
             process.display_name = "%s - %s" % (process.code, process.name) if process.code else process.name
 
     def _compute_odoo_models(self):
-        # 57.208.0: quien no puede leer el catálogo de modelos (casi todos los usuarios) ve la lista
+        # 57.209.0: quien no puede leer el catálogo de modelos (casi todos los usuarios) ve la lista
         # vacía; antes Odoo rechazaba el campo y el proceso no abría (10 veces en el log de producción).
         can_read = self.env['ir.model'].has_access('read')
         for process in self:
