@@ -18,6 +18,9 @@ Satélite de `quimibond_sgi` (`auto_install` con `mrp_plm`).
   el AMEF y el plan de control del ECO y, si no hay cliente ni producto,
   agenda una actividad al Jefe MAST; si el cambio pide aviso al cliente,
   agenda otra al equipo de ventas.
+- **3.3.0 (SGI 57.204.0):** el PPAP que genera el ECO se llena solo desde Odoo
+  (`_sgi_fill_from_odoo` del núcleo) y su elemento 2 (documentos de cambio de
+  ingeniería) queda ligado al ECO, Listo si está aplicado.
 - **Usa del núcleo:** `sgi.ppap`, `sgi.fmea`, `sgi.control.plan`,
   `res.partner.sgi_requires_ppap`, `sgi.cron._sgi_schedule` y
   `_sgi_manager_user_id`. Los elementos del PPAP se buscan por `sequence` de
@@ -27,7 +30,7 @@ Satélite de `quimibond_sgi` (`auto_install` con `mrp_plm`).
   cambia de dependencia.
 - **Depende de:** `quimibond_sgi`, `mrp_plm`.
 - **Pruebas:** `tests/test_eco_ppap.py`; corren en el build de Odoo.sh con
-  `--test-tags /quimibond_sgi_plm` (junto con `/quimibond_sgi`).
+  `--test-tags /quimibond_sgi_plm` (las del SGI, a mano con `qb_sgi`).
 
 ## Cambios
 

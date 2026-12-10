@@ -46,6 +46,13 @@ class StudioApprovalRuleSgi(models.Model):
 
     def write(self, vals):
         self._sgi_pause_from_manual_archive(vals)
+        res = self._sgi_write_rule(vals)
+        # 1.0.8: el estado del rol se calcula al leerlo y no depende de la regla; la pausa se quita antes de
+        # escribir, así que un estado leído en medio quedaba viejo («por sincronizar» con la regla activa).
+        self.sudo().sgi_role_id.invalidate_recordset(['approval_state', 'approval_user_ids'])
+        return res
+
+    def _sgi_write_rule(self, vals):
         if not vals.get('domain'):
             return super().write(vals)
         if vals.get('model_id'):
@@ -219,6 +226,8 @@ class SgiActivityRoleStudio(models.Model):
                 rule.write(vals)
             else:
                 role.approval_rule_id = Rule.create(vals)
+        # El estado se calcula al leerlo y no depende de la regla: sin esto quedaba el de antes de sincronizar.
+        self.invalidate_recordset(['approval_state', 'approval_user_ids'])
         return True
 
     def action_sgi_adopt_rule(self):

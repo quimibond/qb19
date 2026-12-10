@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="action_report_coa_embarque" model="ir.actions.report">
+        <field name="name">Certificado de calidad del embarque (mediciones)</field>
+        <field name="model">stock.picking</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">qb_calidad_mediciones.report_coa_embarque</field>
+        <field name="report_file">qb_calidad_mediciones.report_coa_embarque</field>
+        <field name="print_report_name">'CoA %s' % (object.name or '').replace('/', '-')</field>
+        <field name="binding_model_id" eval="False"/>
+    </record>
+
+    <template id="report_coa_embarque">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="doc">
+                <t t-call="quimibond_sgi.sgi_report_layout">
+                    <t t-set="sgi_rec" t-value="doc"/>
+                    <t t-set="sgi_fmt_ref" t-value="False"/>
+                    <div class="page">
+                        <h2 class="text-center">
+                            Certificado de Calidad<br/>
+                            <small>Certificate of Analysis (CoA)</small>
+                        </h2>
+                        <table class="table table-sm table-bordered mt-3">
+                            <tr>
+                                <td><strong>Cliente / Customer:</strong>
+                                    <span t-out="doc.partner_id.commercial_partner_id.name"/></td>
+                                <td><strong>Embarque / Shipment:</strong> <span t-field="doc.name"/></td>
+                            </tr>
+                            <tr>
+                                <td><strong>Pedido / Order:</strong> <span t-out="doc.origin or '-'"/></td>
+                                <td><strong>Fecha / Date:</strong>
+                                    <span t-out="(doc.date_done or doc.scheduled_date) and context_timestamp(doc.date_done or doc.scheduled_date).strftime('%Y-%m-%d')"/></td>
+                            </tr>
+                        </table>
+                        <t t-set="lineas" t-value="doc._qb_coa_lineas()"/>
+                        <t t-foreach="lineas" t-as="linea">
+                            <h5 class="mt-3">
+                                <span t-out="linea['product'].display_name"/> —
+                                Lote / Batch <span t-out="linea['lot'].name or '-'"/>
+                                (<span t-out="'%g' % linea['qty']"/> <span t-out="linea['uom'].name"/>)
+                            </h5>
+                            <p t-if="linea['problema']" class="text-danger" t-out="linea['problema']"/>
+                            <table t-if="linea['caracteristicas']" class="table table-sm table-bordered">
+                                <thead>
+                                    <tr>
+                                        <th>Característica / Characteristic</th>
+                                        <th>Especificación / Specification</th>
+                                        <th>Unidad / Unit</th>
+                                        <th class="text-end">Rollos / Rolls</th>
+                                        <th class="text-end">Mín. / Min</th>
+                                        <th class="text-end">Máx. / Max</th>
+                                        <th class="text-end">Promedio / Average</th>
+                                        <th>Resultado / Result</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr t-foreach="linea['caracteristicas']" t-as="car">
+                                        <td t-out="car['caracteristica']"/>
+                                        <td t-out="car['especificacion']"/>
+                                        <td t-out="car['unidad']"/>
+                                        <td class="text-end" t-out="car['n']"/>
+                                        <td class="text-end" t-out="'%.4g' % car['minimo']"/>
+                                        <td class="text-end" t-out="'%.4g' % car['maximo']"/>
+                                        <td class="text-end" t-out="'%.4g' % car['media']"/>
+                                        <td t-out="car['texto']"/>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </t>
+                        <p t-if="not lineas or any(lin['problema'] for lin in lineas)" class="mt-4 text-danger">
+                            VISTA PREVIA: este certificado no está completo o tiene resultados fuera de especificación;
+                            no se adjunta ni se envía. / PREVIEW ONLY: incomplete or out of specification.
+                        </p>
+                        <p t-else="" class="mt-4">
+                            Resultados del laboratorio de Quimibond sobre los rollos del lote (promedio de las
+                            repeticiones de cada rollo). Las características con tolerancia cumplen la especificación.<br/>
+                            <em>Quimibond laboratory results on the batch rolls (average of each roll's repetitions).
+                            Characteristics with a tolerance comply with the specification.</em>
+                        </p>
+                        <div class="row mt-5">
+                            <div class="col-6 text-center"><br/><hr/>Control de Calidad / Quality Control</div>
+                            <div class="col-6 text-center"><br/><hr/>Autorizó / Approved by</div>
+                        </div>
+                    </div>
+                </t>
+            </t>
+        </t>
+    </template>
+</odoo>

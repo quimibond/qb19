@@ -14,11 +14,41 @@ Secciones posibles dentro de una entrada: Agregado, Cambiado, Corregido,
 Retirado, Seguridad, Migración, Datos de producción.
 
 
-## 19.0.57.203.2 — 2026-12-10
+## 19.0.57.210.2 — 2026-12-10
 
-Solo para producción: las correcciones del PR #1283 sin lo demás de `main` (decisión de Jose, 10-dic). En
-`main` este mismo código quedó entre la 57.205.0 y la 57.209.0; por eso los comentarios del código dicen
-57.205.0.
+### Corregido
+
+- PPAP, elemento 1: con fichas técnicas anteriores a la 2.33.0 (sin estado de ficha, como en producción) llenar o
+  crear un PPAP tronaba al leer `estado`. Ahora el elemento queda Pendiente con la nota para que el equipo confirme
+  que la ficha está vigente.
+
+## 19.0.57.210.1 — 2026-12-10
+
+### Corregido
+
+- Los resultados de producción (elementos 9 a 11) y la tabla de 10 rollos solo toman inspecciones con fecha de
+  control: una sin fecha ya no entra a la ventana de meses por su fecha de alta (en main, las mediciones de los
+  libros sin fecha caían como si fueran del día de la lectura).
+
+## 19.0.57.210.0 — 2026-12-10
+
+Jose (10-dic): seguir automatizando el PPAP mientras se leen los libros de Calidad.
+
+### Agregado
+
+- **Tabla de 10 rollos** de los elementos 9 y 10 (`sgi.ppap.sample`, pestaña «Tabla de 10 rollos» del PPAP y en
+  el paquete), como la que arma Calidad a mano (PPAP TQ-1 WJ042Q22JNN160, nov-2026): los 10 rollos medidos más
+  recientes del producto, una fila por característica con su especificación, los 10 valores y OK / NO OK, con
+  periodo y lotes. Se rehace en cada «Actualizar desde Odoo». Sin resultados del desarrollo, el elemento 9 o 10
+  queda Listo si toda su tabla es OK; la estadística de producción sigue en la nota. Lo que el laboratorio
+  reporta como texto (flamabilidad «SE/NBR») no es una medida en Odoo y no entra. Ganchos para otros módulos:
+  `_sgi_sample_checks`, `_sgi_sample_roll`, `_sgi_sample_lot`, `_sgi_sample_spec`.
+- **Anexos solos** en los elementos 12 y 17: los documentos de Documentos cuyo nombre coincide con los
+  parámetros `quimibond_sgi.ppap_anexos_12` («Alcance del laboratorio») y `quimibond_sgi.ppap_anexos_17`
+  (certificados ISO 9001, 14001 y 45001; MSDS y F-P-C14-02 solo con la clave del producto en el nombre, patrón
+  que termina en « *»). Nunca se quita un anexo.
+
+## 19.0.57.209.0 — 2026-12-10
 
 Revisión del log de producción (Jose, 9-dic): los procesos automáticos del SGI llevaban semanas fallando
 cada noche y solo quedaba en el log del servidor, que nadie lee. Se corrigen las fallas y se agrega la
@@ -43,6 +73,8 @@ protección para que la siguiente se vea el mismo día.
   leía el nombre técnico del modelo del documento y Odoo lo negaba («no puede acceder a Modelos»). Lo detectó
   la batería completa en el build de la rama (`TestAprobacionesAsistente.test_02`). Se lee con permisos del
   sistema, también en `quimibond_sgi_studio`.
+- **Pruebas**: `TestPpapImport.test_01` comparaba una lista de «falsos» como si fuera vacía (siempre fallaba);
+  `SGI_KB_VERSION` de Conocimiento se quedó en 1.2.32 cuando el manifest pasó a 1.2.33.
 - **Requisición con renglones sin producto** (10 veces): «Crear órdenes de compra» tronaba dentro de Odoo;
   ahora dice qué renglón corregir.
 
@@ -67,6 +99,114 @@ protección para que la siguiente se vea el mismo día.
   `sgi_control_plan_id`, `sgi_dev_review_date`, `sgi_dev_approved_date`) dejan de tronar y aparecen como
   faltante; corregirlas es captura en la actividad, no código.
 
+## 19.0.57.208.1 — 2026-12-10
+
+### Corregido
+- Elemento 11 del PPAP: con mediciones de producción pero menos de 25 en la ventana decía «no hay Cpk que
+  jalar». Ahora dice cuántas hay por característica y que no alcanzan. Lo vio el piloto de TQ-1 en main: el
+  estudio de Calidad es de jun–ago 2026 y al 10-dic solo 23 de los 35 rollos caen en los últimos 6 meses.
+
+### Agregado
+- Parámetro del sistema `quimibond_sgi.ppap_meses_produccion` (6 si no está): meses de producción que lee
+  una revalidación.
+
+## 19.0.57.208.0 — 2026-12-10
+
+Jose mandó las carpetas de Drive de donde Eduardo Santiago saca los estudios de habilidad. El estudio
+(formato F-IT-P-C14-02-01) vive en el libro de **Rama** de cada artículo: pestañas PESO, ESPESOR, ANCHO…
+sobre los promedios por rollo de PROMEDIOS. Odoo ya daba su **Ppk**; le faltaba el **Cpk** de Calidad.
+
+### Agregado
+- `models/sgi_capability.py` (Python puro): Pp/Ppk con la desviación total (n − 1) y Cp/Cpk con la
+  desviación dentro (rango móvil promedio ÷ 1.128, en el orden en que se midió), igual que el formato de
+  Calidad. Pruebas puras en `tests_puros/estudio_habilidad` con los 35 rollos del estudio de TQ-1
+  WJ042Q22JNN160: dan al centésimo lo que calculó Eduardo.
+- `data/sgi_ppap_precision.xml`: la precisión «Quality Tests» sube a 4 decimales (solo sube). Con 2,
+  Odoo redondeaba el espesor (0.3975 mm → 0.40) y el estudio salía mal.
+
+### Cambiado
+- Resultados de producción del PPAP (`_sgi_production_stats`): Pp, Ppk, Cp y Cpk; las mediciones se
+  toman por fecha de control (sin ella, de alta) y en ese orden. El elemento 11 reporta «Ppk x, Cpk y»
+  y dictamina con Ppk ≥ 1.33 (AIAG, estudios iniciales), como antes. El paquete trae las dos columnas.
+
+## 19.0.57.207.0 — 2026-12-09
+
+Jose subió el listado de Calidad **F-P-C14-01** («Listado de emisión de PPAP», 55 PPAP de 2023 a sep-2025) para
+que el PPAP automático parta de lo que ya se emitió.
+
+### Agregado
+- **Importar listado de PPAP** (Calidad → Calidad preventiva): «Probar» dice renglón por renglón qué se carga y
+  qué no (cliente o artículo que no está en Odoo, nivel no válido, ya cargado); «Cargar» crea cada PPAP como
+  **antecedente** (aprobado o enviado, con sus fechas), sin llenarlo desde Odoo ni crear AMEF, y marca «Exige
+  PPAP» y el nivel del PPAP más reciente en el cliente. Con niveles distintos en el listado, el cliente queda
+  con «Nivel por confirmar». El artículo se busca por clave y, si cambió, por el número de parte del cliente.
+- **Revalidación anual**: cron diario «SGI: Revalidación anual de PPAP» que crea el PPAP de revalidación de cada
+  parte de un cliente con «Exige PPAP» 30 días antes del aniversario del último aprobado (parámetros
+  `quimibond_sgi.ppap_revalidacion_meses` = 12 y `quimibond_sgi.ppap_revalidacion_aviso_dias` = 30), si no hay
+  otro abierto. Campos «Revalidar antes del» y «Revalida a» en el PPAP.
+
+
+## 19.0.57.206.0 — 2026-12-09
+
+Piloto con TQ-1 (Jose, 9-dic: «si» al plan): el PPAP automático de la WJ042Q22JNN160 se comparó contra el PPAP
+real que Calidad mandó a TQ-1 (nivel 3, «Revalidación PPAP | Quimibond», 25-nov-2026).
+
+### Agregado
+- PSW con el formato de Calidad **F-P-C14-06** (AIAG 4a ed. con encabezado de Quimibond, en inglés): casillas de
+  motivo, nivel y resultados, código de proveedor, contacto de compras, aplicación, número de dibujo, proceso y
+  tasa de producción de la declaración. Clave, fecha, área y revisión del formato en parámetros
+  `quimibond_sgi.ppap_psw_clave/fecha/area/rev`.
+- Cliente: «Código de proveedor en el cliente» (pasa al PSW) y «Qué pide en el PPAP además del AIAG».
+- Elemento: **Anexos** (p. ej. en el 17 la hoja de empaque F-P-C14-02, la MSDS y el certificado ISO); los PDF
+  se agregan al paquete. El 17 queda listo con anexos y su nota recuerda lo que pide el cliente.
+- «Proceso confidencial» (activo por omisión), como lo hace hoy Calidad: el paquete no manda completos el
+  diagrama de flujo, el AMEF de proceso ni el plan de control; trae su resumen y la nota de confidencialidad.
+- Revalidación: si el desarrollo no da resultados, los elementos 9, 10 y 11 salen de las **mediciones de
+  producción** (puntos de control con medida, últimos 6 meses): media, mín., máx., fuera de tolerancia y Cpk
+  (≥ 25 mediciones, mínimo 1.33). Palabras que hacen dimensional una característica en
+  `quimibond_sgi.ppap_palabras_dimensionales`.
+
+### Cambiado
+- AMEF de diseño y de proceso de familia: si el producto no tiene uno propio, se toma el ligado a su plan de
+  control (antes solo el de proceso).
+- Ruta (elemento 5, AMEF y paquete): las preparaciones (categorías `quimibond_sgi.ruta_categorias_preparacion`,
+  por omisión «Cocina» y «Aux. acabado») no cuentan como listas sin operaciones; el paquete imprime la ruta
+  completa, crudo incluido.
+- Elementos 2 y 3 en una revalidación: dicen qué hacer (N/A si no hubo cambios) en vez de quedar sin nota.
+
+
+## 19.0.57.205.1 — 2026-12-09
+
+### Corregido
+- PPAP, elemento 5 (diagrama de flujo): recorre la misma ruta que el AMEF, de la materia prima en proceso
+  al terminado (`sgi.fmea._sgi_bom_route`), en lugar de mirar solo la lista de materiales del terminado.
+  Queda «Listo» solo si todas las listas de la ruta tienen operaciones; si alguna no tiene, queda
+  Pendiente y la nota dice cuáles. Lo detectó la prueba en `main` con COPO 362121 (NN040Q66JNT163): el
+  AMEF veía el tejido en la Circular 7 y el elemento 5 decía que no había ruta.
+
+
+## 19.0.57.205.0 — 2026-12-09
+
+Jose (9-dic): «haz lo del AMEF también». En producción no hay ningún AMEF, así que el elemento 6 del PPAP no tenía de dónde salir.
+
+### Agregado
+
+- **AMEF de proceso armado desde Odoo** («Actualizar desde Odoo» en el AMEF en borrador): pasos = la ruta del producto de la materia prima en proceso al terminado (operaciones del desarrollo o de las listas de materiales, bajando a los componentes fabricados); cada punto de control de la operación con característica da «<característica> fuera de especificación» con el punto como control actual; una operación sin punto queda con el renglón vacío para el equipo; las NC del producto de los últimos 12 meses se agrupan por desviación, en su operación si traen centro de trabajo, con «Datos de ocurrencia» (NC contra órdenes terminadas). El modo de falla de una NC es su causa (catálogo «Causa raíz»), si no su desviación; las NC automáticas de devoluciones no dicen el defecto y van juntas en «Devolución del cliente sin defecto registrado en la NC». Columnas nuevas «De dónde sale», «Datos de ocurrencia» y «NC del modo de falla».
+- **Severidad, ocurrencia, detección, efecto y causa no se llenan**: no hay dato en Odoo que las sustente; el AMEF muestra cuántos modos de falla faltan por calificar. Actualizar no duplica renglones ni toca lo escrito por el equipo.
+- El PPAP crea el AMEF de proceso en borrador si el producto no tiene uno, y su elemento 6 dice cuántos renglones faltan por calificar. Los PPAP que genera un ECO se llenan después de ligar su AMEF (no crean otro).
+
+## 19.0.57.204.0 — 2026-12-09
+
+Jose (9-dic): «quiero que se empiece a hacer automático» el PPAP. Había 18 elementos AIAG por expediente, pero se llenaban a mano y no había PSW ni paquete impreso.
+
+### Agregado
+
+- **El PPAP se llena desde Odoo** (al crearse y con «Actualizar desde Odoo»): cada elemento liga su evidencia (`source_ref`) y dice de dónde sale (`source_note`). Solo un elemento Pendiente pasa a Listo, y solo cuando la evidencia está en su estado final; nunca se rebaja lo puesto a mano. Fuentes: 1 especificaciones del producto vigentes o ficha de acabado activa; 2 N/A en producto nuevo (el ECO en `quimibond_sgi_plm`); 3 aprobación del cliente del desarrollo; 4 y 6 AMEF de diseño y de proceso vigentes; 5 ruta del desarrollo o de la lista de materiales; 7 plan de control vigente del producto; 8 MSA aceptable de cada equipo del plan; 9 y 10 resultados de la corrida del desarrollo contra la especificación del cliente (dimensionales por clave del catálogo, parámetro `quimibond_sgi.ppap_codigos_dimensionales`) y CoA emitido; 11 Cpk del pilotaje cerrado; 14 muestra enviada. 12, 13, 15, 16 y 17 quedan con la nota de qué adjuntar.
+- **Datos del PSW** si están vacíos: número de parte y PO del cliente (catálogo de partes confirmado de Ventas, si está instalado), revisión del desarrollo o de la ficha, peso del producto.
+- **Emitir PSW**: exige los elementos a presentar listos (o la explicación si algún resultado no cumple), guarda firma y PDF y deja Listo el elemento 18. **Generar paquete** adjunta el paquete (PSW, índice, ruta, resultados, Cpk, MSA) y el PDF de cada evidencia.
+- Reportes «PSW» y «Paquete PPAP» (`report/report_ppap.xml`).
+- **Al liberar un desarrollo** cuyo cliente tiene «Exige PPAP» se crea su PPAP (producto nuevo, con el «Nivel de PPAP que pide» del cliente, campo nuevo en Cliente automotriz). Botón PPAP en el desarrollo.
+- `quimibond_sgi_plm` 3.3.0: el PPAP que genera un ECO se llena igual y su elemento 2 queda ligado al ECO (Listo si está aplicado).
 
 ## 19.0.57.203.1 — 2026-12-09
 

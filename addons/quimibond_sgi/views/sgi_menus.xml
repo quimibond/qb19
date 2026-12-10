@@ -449,7 +449,7 @@
               action="sgi_format_map_action" sequence="60"/>
     <menuitem id="menu_sgi_config_alert_sources" name="Fuentes de NC automáticas" parent="menu_sgi_config"
               action="sgi_alert_source_action" sequence="70"/>
-    <!-- 57.205.0: lo que antes solo quedaba en el log del servidor. -->
+    <!-- 57.209.0: lo que antes solo quedaba en el log del servidor. -->
     <menuitem id="menu_sgi_config_cron_failures" name="Fallas de procesos automáticos" parent="menu_sgi_config"
               action="sgi_cron_failure_action" sequence="72"/>
     <!-- Sale al satélite automotriz (decisión 5) conservando su res_id;
@@ -573,6 +573,9 @@
               action="sgi_fmea_action" sequence="20"/>
     <menuitem id="menu_sgi_ppap" name="PPAP" parent="menu_sgi_automotive"
               action="sgi_ppap_action" sequence="30"/>
+    <!-- 57.207.0: el listado de emisión de PPAP de Calidad (F-P-C14-01) → antecedentes. -->
+    <menuitem id="menu_sgi_ppap_import" name="Importar listado de PPAP" parent="menu_sgi_automotive"
+              action="sgi_ppap_import_action" sequence="31"/>
     <menuitem id="menu_sgi_metrology" name="Metrología" parent="menu_sgi_automotive" sequence="40"/>
     <menuitem id="menu_sgi_measuring_equipment" name="Equipos de medición"
               parent="menu_sgi_metrology" action="sgi_equipment_action_measuring" sequence="10"/>

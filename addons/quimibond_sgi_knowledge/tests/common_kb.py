@@ -11,7 +11,26 @@ from odoo.tests import TransactionCase, new_test_user
 from odoo.addons.quimibond_sgi.tests.common_documents import sgi_hide_real_documents
 from odoo.addons.quimibond_sgi.tests.common_users import sgi_set_mast
 
-FAKE_PDF = b'%PDF-1.4\n% ZK SGI Conocimiento\n'
+
+def _pdf_minimo():
+    """PDF de una página bien formado (con xref y %EOF). Uno truncado hace que
+    Documentos deje un WARNING con traceback al contar páginas."""
+    objs = [b'<< /Type /Catalog /Pages 2 0 R >>',
+            b'<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+            b'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >>']
+    out = b'%PDF-1.4\n% ZK SGI Conocimiento\n'
+    offsets = []
+    for i, obj in enumerate(objs, 1):
+        offsets.append(len(out))
+        out += b'%d 0 obj\n' % i + obj + b'\nendobj\n'
+    xref = len(out)
+    out += b'xref\n0 %d\n0000000000 65535 f \n' % (len(objs) + 1)
+    out += b''.join(b'%010d 00000 n \n' % o for o in offsets)
+    out += b'trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n' % (len(objs) + 1, xref)
+    return out
+
+
+FAKE_PDF = _pdf_minimo()
 
 
 class KbCase(TransactionCase):
