@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import requests
 
@@ -14,6 +14,9 @@ from .volcado import TIPOS
 _logger = logging.getLogger(__name__)
 
 PARAM_CUENTA = 'qb_calidad_drive.cuenta_servicio'
+# Libros que se bajan de Drive por carpeta en cada pasada. Google permite ~60 lecturas de Sheets por minuto y una
+# petición de Odoo.sh se corta a los pocos minutos: se lee por lotes y el resto sigue en segundo plano.
+LOTE = 20
 ESTADOS = [('pendiente', "Por leer"), ('leido', "Leído"), ('omitido', "No se lee"),
            ('en_odoo', "Se captura en Odoo"), ('error', "Error")]
 
@@ -69,9 +72,23 @@ class QbCalidadDriveCarpeta(models.Model):
             'message': _("Odoo ve la carpeta «%s».", datos.get('name') or self.folder_id)}}
 
     def action_leer(self):
+        """Lista la carpeta y lee un primer lote; lo demás lo sigue la acción planificada en segundo plano."""
+        faltan = 0
         for carpeta in self:
-            carpeta._qb_leer(forzar=True)
-        return True
+            faltan += carpeta._qb_leer() or 0
+        if faltan:
+            self._qb_seguir()
+        mensaje = _("Se leyó un primer lote. Faltan %s libro(s): se siguen leyendo en segundo plano, de %s en %s "
+                    "cada minuto. Actualice la página para ver el avance.", faltan, LOTE, LOTE) if faltan else \
+            _("Lectura terminada.")
+        return {'type': 'ir.actions.client', 'tag': 'display_notification', 'params': {
+            'type': 'info', 'title': _("Libros de Calidad en Drive"), 'message': mensaje}}
+
+    @api.model
+    def _qb_seguir(self):
+        cron = self.env.ref('qb_calidad_drive.cron_leer_drive', raise_if_not_found=False)
+        if cron:
+            cron.sudo()._trigger(fields.Datetime.now() + timedelta(minutes=1))
 
     def action_ver_libros(self):
         self.ensure_one()
@@ -81,7 +98,8 @@ class QbCalidadDriveCarpeta(models.Model):
 
     # ------------------------------------------------------------------ lectura
     def _qb_leer(self, forzar=False):
-        """Lista la carpeta (y subcarpetas), registra los libros y lee los principales que cambiaron."""
+        """Lista la carpeta (y subcarpetas), registra los libros y lee un lote de los principales que cambiaron.
+        Devuelve cuántos libros quedan por leer."""
         self.ensure_one()
         Libro = self.env['qb.calidad.drive.libro'].with_context(active_test=False)
         try:
@@ -89,7 +107,7 @@ class QbCalidadDriveCarpeta(models.Model):
             archivos = cliente.listar(self.folder_id)
         except google_api.ErrorGoogle as exc:
             self.write({'leido_el': fields.Datetime.now(), 'lectura': _("No se pudo leer la carpeta: %s", exc)})
-            return
+            return 0
         actuales = {lib.file_id: lib for lib in Libro.search([('carpeta_id', '=', self.id)])}
         vistos = set()
         for f in archivos:
@@ -104,26 +122,32 @@ class QbCalidadDriveCarpeta(models.Model):
         quitados = Libro.browse([lib.id for fid, lib in actuales.items() if fid not in vistos and lib.active])
         quitados.write({'active': False})
         libros = Libro.browse([lib.id for fid, lib in actuales.items() if fid in vistos])
-        leidos = libros._qb_leer(cliente, forzar=forzar)
+        leidos, faltan = libros._qb_leer(cliente, forzar=forzar, limite=LOTE)
         resumen = dict.fromkeys([k for k, _l in ESTADOS], 0)
         for lib in libros:
             resumen[lib.estado] += 1
         etiquetas = dict(ESTADOS)
         self.write({'leido_el': fields.Datetime.now(), 'lectura': _(
-            "%(n)s libro(s) en la carpeta; %(l)s leído(s) en esta pasada; %(q)s ya no están en Drive (se archivaron "
-            "con sus mediciones). Por estado: %(e)s.", n=len(libros), l=leidos, q=len(quitados),
+            "%(n)s libro(s) en la carpeta; %(l)s leído(s) en esta pasada y %(f)s por leer (siguen en segundo "
+            "plano); %(q)s ya no están en Drive (se archivaron con sus mediciones). Por estado: %(e)s.",
+            n=len(libros), l=leidos, f=faltan, q=len(quitados),
             e=', '.join('%s %s' % (etiquetas[k], v) for k, v in resumen.items() if v))})
+        return faltan
 
     @api.model
     def cron_qb_leer_drive(self):
-        """Cada hora: las carpetas activas. Una carpeta que falla no detiene a las demás."""
+        """Cada hora (y cada minuto mientras queden libros por leer): un lote por carpeta. Una carpeta que falla no
+        detiene a las demás."""
+        faltan = 0
         for carpeta in self.search([]):
             try:
                 with self.env.cr.savepoint():
-                    carpeta._qb_leer()
+                    faltan += carpeta._qb_leer() or 0
             except Exception as exc:  # noqa: BLE001 — se anota y sigue con la siguiente carpeta
                 _logger.exception("No se pudo leer la carpeta de Drive %s", carpeta.id)
                 carpeta.write({'leido_el': fields.Datetime.now(), 'lectura': _("Error al leer: %s", exc)})
+        if faltan:
+            self._qb_seguir()
 
 
 class QbCalidadDriveLibro(models.Model):
@@ -171,8 +195,22 @@ class QbCalidadDriveLibro(models.Model):
         self.ensure_one()
         return False
 
-    def _qb_leer(self, cliente, forzar=False):
-        """Lee los libros que cambiaron. Devuelve cuántos se leyeron.
+    def _qb_por_leer(self, forzar=False):
+        """¿Hay que bajar este libro de Drive? Los que no son el libro principal se omiten sin bajarse."""
+        self.ensure_one()
+        if self.estado == 'en_odoo' and not forzar:
+            return False
+        if forzar or self.modificado_leido != self.modificado_drive:
+            return True
+        if self.estado == 'error':
+            # Sin cambios en Drive, un libro con error (sin producto, límite de Google) se reintenta cada hora: si
+            # se reintentara en cada pasada, la lectura en segundo plano nunca terminaría.
+            return not self.leido_el or self.leido_el < fields.Datetime.now() - timedelta(hours=1)
+        return self.estado == 'pendiente'
+
+    def _qb_leer(self, cliente, forzar=False, limite=None):
+        """Lee los libros que cambiaron, a lo más ``limite`` (los nunca leídos primero). Devuelve ``(leídos,
+        faltan)``.
 
         1. Los que no son el libro principal (plantillas, copias, versiones) no se leen.
         2. De los demás se baja CAPTURA LAB si cambiaron en Drive y se saca el artículo del encabezado.
@@ -180,20 +218,26 @@ class QbCalidadDriveLibro(models.Model):
            no se leen y pierden sus mediciones (traerían los mismos rollos dos veces).
         4. Si el artículo ya se captura en un libro de Odoo, el de Drive deja de leerse y conserva lo que ya pasó.
         """
-        hojas = {}
+        hojas, pendientes = {}, self.browse()
         for libro in self:
             motivo = google_api.motivo_no_principal(libro.name)
             if motivo:
-                libro._qb_omitir(motivo)
+                if libro.estado != 'omitido' or libro.motivo != motivo:
+                    libro._qb_omitir(motivo)
                 continue
-            if libro.estado == 'en_odoo' and not forzar:
-                continue
-            if not forzar and libro.estado in ('leido', 'omitido') and libro.modificado_leido == libro.modificado_drive:
-                continue
+            if libro._qb_por_leer(forzar):
+                pendientes |= libro
+        pendientes = pendientes.sorted(lambda lib: (bool(lib.leido_el), lib.leido_el or datetime.min, lib.id))
+        faltan = 0
+        if limite is not None and len(pendientes) > limite:
+            faltan = len(pendientes) - limite
+            pendientes = pendientes[:limite]
+        for libro in pendientes:
             try:
                 valores = cliente.valores(libro.file_id, lector.HOJA_CAPTURA)
             except google_api.ErrorGoogle as exc:
                 libro.write({'estado': 'error', 'motivo': False, 'leido_el': fields.Datetime.now(),
+                             'modificado_leido': libro.modificado_drive,
                              'lectura': _("No se pudo bajar la hoja: %s", exc)})
                 continue
             if valores is None:
@@ -224,7 +268,7 @@ class QbCalidadDriveLibro(models.Model):
                 continue
             libro._qb_volcar(celdas)
             leidos += 1
-        return leidos
+        return leidos, faltan
 
     def _qb_omitir(self, motivo):
         self.ensure_one()
@@ -240,6 +284,7 @@ class QbCalidadDriveLibro(models.Model):
         ahora = fields.Datetime.now()
         if not self.articulo or not producto:
             self.write({'estado': 'error', 'leido_el': ahora, 'product_id': False,
+                        'modificado_leido': self.modificado_drive,
                         'motivo': _("Sin producto en Odoo para el artículo «%s» del encabezado.",
                                     self.articulo or '?'),
                         'lectura': False})

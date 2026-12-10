@@ -34,6 +34,11 @@ sus subcarpetas, y se leen las hojas de cálculo que cambiaron en Drive desde la
   dictamina), puntos «Bajo pedido» creados con la especificación del libro si no existen, y Rama en puntos propios
   «X · RAMA». Una celda que cambia se corrige y una que se borra quita su inspección en la siguiente lectura.
 * Un archivo que ya no está en la carpeta se archiva con sus mediciones.
+* **Por lotes** (desde 1.0.1): cada pasada baja a lo más 20 libros por carpeta, primero los nunca leídos. «Leer
+  ahora» lee el primer lote y deja lo demás a la acción planificada, que se vuelve a lanzar cada minuto hasta
+  terminar. Leer ~90 libros en una sola petición topaba con el límite de tiempo de Odoo.sh (y se deshacía todo) y con
+  el de Google (unas 60 lecturas de Sheets por minuto). Un libro con error que no cambió en Drive se reintenta cada
+  hora, no en cada pasada.
 
 ## De Drive a los libros de Odoo
 
