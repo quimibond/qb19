@@ -24,6 +24,9 @@ _logger = logging.getLogger(__name__)
 
 PARAM_DESDE = 'qb_calidad_mediciones.alertas_desde'
 PARAM_USUARIO = 'qb_calidad_mediciones.usuario_alertas'
+# Tope de avisos nuevos por lectura de un libro: un libro con muchos rollos atrasados no inunda la bandeja; los que
+# no caben salen en las lecturas siguientes (la clave del SGI evita repetir los que ya están).
+MAX_AVISOS_POR_LIBRO = 20
 RAZONES = {'limite': "fuera de los límites de control (media ± 3 σ)",
            'racha': "7 rollos seguidos del mismo lado de la media"}
 
@@ -69,6 +72,8 @@ class QualityCheck(models.Model):
             return
         try:
             with self.env.cr.savepoint():
+                # Sin correo de «se le asignó una actividad»: el aviso queda en la campana y en Mis pendientes.
+                nuevos = nuevos.with_context(mail_activity_quick_update=True, qb_avisos_cupo=[MAX_AVISOS_POR_LIBRO])
                 nuevos._qb_avisar_fuera_spec()
                 nuevos._qb_avisar_fuera_control()
         except Exception:  # noqa: BLE001 — un aviso que falla nunca detiene la lectura del libro
@@ -76,6 +81,11 @@ class QualityCheck(models.Model):
 
     def _qb_avisar(self, tipo, titulo, detalle):
         """Un aviso por punto y orden (``tipo`` es la clave); ``self`` = las mediciones que lo disparan."""
+        cupo = self.env.context.get('qb_avisos_cupo')
+        if cupo is not None:
+            if cupo[0] <= 0:
+                return
+            cupo[0] -= 1
         primera = self.sorted(lambda c: (c.qb_fecha_libro or fields.Date.today(), c.id))[0]
         punto = primera.point_id
         grupo = primera._qb_grupo()

@@ -26,6 +26,7 @@ _logger = logging.getLogger(__name__)
 
 PARAM_AUTO = 'qb_calidad_mediciones.coa_automatico'
 DIAS_REINTENTO = 30
+LOTE_CRON = 50  # salidas por corrida: las demás siguen en la próxima hora
 DICTAMEN = {'conforme': "Conforme / Pass", 'no_conforme': "No conforme / Fail",
             'sin_tolerancia': "Ver especificación / See spec", 'sin_datos': "—"}
 
@@ -100,11 +101,11 @@ class StockPicking(models.Model):
                 'name': 'CoA %s.pdf' % picking.name.replace('/', '-'), 'type': 'binary', 'raw': pdf,
                 'mimetype': 'application/pdf', 'res_model': 'stock.picking', 'res_id': picking.id})
             picking._sgi_coa_register(adjunto)
-            picking.message_post(body=_("CoA generado con las mediciones del libro de Inspección (%s lote(s)). "
+            picking.message_post(subtype_xmlid='mail.mt_note', body=_("CoA generado con las mediciones del libro de Inspección (%s lote(s)). "
                                         "Revíselo y mándelo con «Enviar CoA».", len(lineas)),
                                  attachment_ids=adjunto.ids)
             self.env['sgi.cron'].sudo()._sgi_schedule(
-                picking, _("CoA listo para enviar: %s", picking.name),
+                picking.with_context(mail_activity_quick_update=True), _("CoA listo para enviar: %s", picking.name),
                 _("El CoA se generó con las mediciones del laboratorio. Revíselo y mándelo al cliente con «Enviar "
                   "CoA»; el aviso se cierra solo."),
                 picking._sgi_coa_notice_user_id(), key='qb_coa_listo:%d' % picking.id)
@@ -115,7 +116,7 @@ class StockPicking(models.Model):
         if len(self) == 1 and problemas:
             raise UserError(_("No se generó el CoA:\n%s", '\n'.join(problemas[self])))
         for picking, faltan in problemas.items():
-            picking.message_post(body=_("No se pudo generar el CoA con las mediciones: %s", ' '.join(faltan)))
+            picking.message_post(subtype_xmlid='mail.mt_note', body=_("No se pudo generar el CoA con las mediciones: %s", ' '.join(faltan)))
         hechos = len(self.filtered(lambda p: p.sgi_coa_status == 'adjunto'))
         return {'type': 'ir.actions.client', 'tag': 'display_notification', 'params': {
             'type': 'success' if not problemas else 'warning', 'title': _("CoA con las mediciones"),
@@ -147,29 +148,17 @@ class StockPicking(models.Model):
         valor = self.env['ir.config_parameter'].sudo().get_param(PARAM_AUTO) or ''
         return valor.strip().lower() in ('1', 'true', 'yes', 'si', 'sí')
 
-    def _action_done(self):
-        res = super()._action_done()
-        if self._qb_coa_automatico():
-            pendientes = self.filtered(lambda p: p.state == 'done' and p.sgi_coa_status == 'pendiente')
-            for picking in pendientes:
-                try:
-                    with self.env.cr.savepoint():
-                        problemas = picking._qb_coa_generar()
-                        if problemas:
-                            picking.message_post(body=_("No se generó el CoA con las mediciones: %s",
-                                                        ' '.join(problemas[picking])))
-                except Exception:  # noqa: BLE001 — el CoA nunca detiene el embarque
-                    _logger.exception("No se pudo generar el CoA de la salida %s", picking.id)
-        return res
-
     @api.model
     def cron_qb_coa_pendientes(self):
-        """Cada noche: salidas de los últimos 30 días que siguen pendientes (las mediciones llegan después)."""
+        """Cada hora: salidas hechas de los últimos 30 días que siguen pendientes (las mediciones llegan después).
+
+        Desde 1.0.4 el CoA ya no se genera al validar la salida: generar el PDF dentro de la validación alarga el
+        surtido y no debe poder estorbarlo. Lo hace esta acción planificada, fuera de la transacción del almacén."""
         if not self._qb_coa_automatico():
             return
         desde = fields.Datetime.now() - timedelta(days=DIAS_REINTENTO)
         pendientes = self.sudo().search([('sgi_coa_status', '=', 'pendiente'), ('state', '=', 'done'),
-                                         ('date_done', '>=', desde)])
+                                         ('date_done', '>=', desde)], order='date_done desc', limit=LOTE_CRON)
         for picking in pendientes:
             try:
                 with self.env.cr.savepoint():
