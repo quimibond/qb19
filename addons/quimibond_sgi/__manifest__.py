@@ -210,6 +210,7 @@ mano. Documentación: docs/sgi/ del repositorio; cambios: CHANGELOG.md.
         'report/report_mgmt_review.xml',
         'report/report_coa.xml',
         'report/report_fmea.xml',
+        'report/report_control_plan.xml',  # 57.213.0: plan de control AIAG
         'report/report_incident.xml',
         'report/report_procedure.xml',
         'report/report_doc_change.xml',

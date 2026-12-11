@@ -24,6 +24,25 @@ AMEF con las columnas del manual AIAG-VDA (Jose, 11-dic: «Los dos», después d
 - Para marcar vigente un AMEF, un modo de falla con AP alta necesita acción o justificación escrita. El candado del NPR sigue igual.
 - El formato impreso del AMEF pasa al formato AIAG-VDA en carta horizontal (también en el paquete PPAP).
 
+## 19.0.57.213.0 — 2026-12-11
+
+Plan de control con el formato del manual AIAG (Jose, 11-dic: «Los dos», primero el plan de control).
+
+- Punto de control: núm. de parte o proceso, nombre de la operación, máquina o herramental, característica de producto o proceso, especificación y tolerancia, técnica de medición, tamaño de muestra, frecuencia, método de control y responsable de la reacción.
+- Plan de control: pestaña «Encabezado AIAG» (contacto clave, equipo, fechas de origen y revisión, nivel de cambio, código de proveedor tomado del cliente, aprobaciones de planta, ingeniería y calidad del cliente) y la fase «Lanzamiento seguro».
+- Botón «Imprimir formato AIAG» (carta horizontal). Lo que no se capturó sale de lo que el punto ya tiene (paso de la ruta, tolerancias, equipo, frecuencia); lo que no hay queda vacío.
+- PPAP: el elemento 7 dice qué columnas AIAG quedan vacías, y el paquete incluye el plan de control impreso.
+
+## 19.0.57.212.0 — 2026-12-11
+
+### Agregado
+
+- Código de proveedor por planta del cliente (Ventas, 11-dic-2026: Saltillo Lamination factura a una razón social,
+  pero cada planta le dio a Quimibond un número de proveedor). En el contacto, «Códigos de proveedor por planta»
+  (planta, código y fuente; lo capturan SGI, Calidad y Ventas). En el PPAP, «Planta del cliente» pasa su código al
+  PSW. Al llenar el PPAP: la planta elegida o la única que haya; con varias y ninguna elegida, el código se queda
+  vacío.
+
 ## 19.0.57.210.2 — 2026-12-10
 
 ### Corregido

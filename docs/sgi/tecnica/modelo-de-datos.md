@@ -2,7 +2,7 @@
 
 # Modelo de datos del SGI
 
-Modelos que definen el núcleo y sus satélites (184) y modelos de otras apps que extienden (57). El detalle de cada uno está en `diccionario/`.
+Modelos que definen el núcleo y sus satélites (185) y modelos de otras apps que extienden (57). El detalle de cada uno está en `diccionario/`.
 
 ## Modelos propios
 
@@ -49,7 +49,7 @@ Modelos que definen el núcleo y sus satélites (184) y modelos de otras apps qu
 | [`sgi.company.fix`](diccionario/sgi.company.fix.md) | Empresa del SGI en documentos controlados | Empresa del SGI en los documentos controlados que no tienen empresa (D-06 de datos). | TransientModel | 8 | `addons/quimibond_sgi/models/sgi_company_fix.py` |
 | [`sgi.competence.gap`](diccionario/sgi.competence.gap.md) | Brecha de competencia (DNC) | Vista SQL: brechas entre las competencias esperadas del puesto (hr.job.skill) y las que tiene el empleado (hr.employee.skill). | Model | 10 | `addons/quimibond_sgi/models/sgi_competence.py` |
 | [`sgi.config`](diccionario/sgi.config.md) | Configuración SGI | Utilidades de configuración del SGI (siembra idempotente). | AbstractModel | 0 | `addons/quimibond_sgi/models/sgi_format_map.py` |
-| [`sgi.control.plan`](diccionario/sgi.control.plan.md) | Plan de control (P-C11) | Plan de control (P-C11): puntos de control de calidad por producto y fase, con su AMEF. Estados borrador, vigente y obsoleto. | Model | 12 | `addons/quimibond_sgi/models/sgi_control_plan.py` |
+| [`sgi.control.plan`](diccionario/sgi.control.plan.md) | Plan de control (P-C11) | Plan de control (P-C11): puntos de control de calidad por producto y fase, con su AMEF. Estados borrador, vigente y obsoleto. | Model | 26 | `addons/quimibond_sgi/models/sgi_control_plan.py` |
 | [`sgi.cron`](diccionario/sgi.cron.md) | Tareas programadas SGI | Tareas programadas del SGI. Cada método ``cron_*`` es una acción planificada (ver ``docs/sgi/tecnica/crons.md``); agendan actividades con ``_sgi_schedule`` (idempotente por clave) y cada paso corre e… | AbstractModel | 0 | `addons/quimibond_sgi/models/sgi_cron.py` |
 | [`sgi.cron.failure`](diccionario/sgi.cron.failure.md) | Falla de un proceso automático del SGI | Falla de un proceso automático del SGI: qué proceso, sobre qué registro, con qué error, cuántas veces y desde cuándo. La escribe el motor de crons; se archiva sola cuando el proceso vuelve a correr b… | Model | 11 | `addons/quimibond_sgi/models/sgi_cron_failure.py` |
 | [`sgi.csh.finding`](diccionario/sgi.csh.finding.md) | Hallazgo del recorrido de la Comisión de Seguridad e Higiene | Hallazgo de un recorrido de la Comisión de Seguridad e Higiene, con severidad y responsable; puede generar NC. | Model | 9 | `addons/quimibond_sgi/models/sgi_hse_records.py` |
@@ -167,7 +167,7 @@ Modelos que definen el núcleo y sus satélites (184) y modelos de otras apps qu
 | [`sgi.pin`](diccionario/sgi.pin.md) | Validación del PIN del empleado (checklist y SGI en planta) | Validación del PIN del empleado (checklist y SGI en planta). No guarda registros. | AbstractModel | 0 | `addons/quimibond_sgi/models/sgi_pin.py` |
 | [`sgi.pin.signature.mixin`](diccionario/sgi.pin.signature.mixin.md) | Firma con PIN en una tableta de planta | Firma con PIN en una tableta de planta: la tableta y la hora. Cada modelo dice quién firmó con ``_sgi_pin_employee``. | AbstractModel | 3 | `addons/quimibond_sgi/models/sgi_pin.py` |
 | [`sgi.policy`](diccionario/sgi.policy.md) | Política integral del SGI | Política integral del SGI con sus objetivos. Solo una vigente; «Generar acuses» la difunde con firma a los puestos del documento controlado donde se publica. | Model | 8 | `addons/quimibond_sgi/models/sgi_policy.py` |
-| [`sgi.ppap`](diccionario/sgi.ppap.md) | PPAP - Proceso de Aprobación de Partes de Producción (P-C15) | Expediente PPAP (P-C15) de un producto para un cliente, con sus elementos y la decisión del cliente. | Model | 39 | `addons/quimibond_sgi/models/sgi_ppap.py` |
+| [`sgi.ppap`](diccionario/sgi.ppap.md) | PPAP - Proceso de Aprobación de Partes de Producción (P-C15) | Expediente PPAP (P-C15) de un producto para un cliente, con sus elementos y la decisión del cliente. | Model | 41 | `addons/quimibond_sgi/models/sgi_ppap.py` |
 | [`sgi.ppap.element`](diccionario/sgi.ppap.element.md) | Elemento de un PPAP | Elemento de un PPAP con su documento, AMEF o plan de control y su estado. | Model | 13 | `addons/quimibond_sgi/models/sgi_ppap.py` |
 | [`sgi.ppap.element.template`](diccionario/sgi.ppap.element.template.md) | Elemento PPAP (catálogo AIAG) | Catálogo de elementos PPAP (AIAG); ``is_psw`` marca la carta de garantía. | Model | 4 | `addons/quimibond_sgi/models/sgi_ppap.py` |
 | [`sgi.ppap.import`](diccionario/sgi.ppap.import.md) | Importar el listado de PPAP de Calidad (F-P-C14-01) | — | TransientModel | 5 | `addons/quimibond_sgi/models/sgi_ppap_import.py` |
@@ -186,6 +186,7 @@ Modelos que definen el núcleo y sus satélites (184) y modelos de otras apps qu
 | [`sgi.sign.request.wizard`](diccionario/sgi.sign.request.wizard.md) | Crear solicitud de firma ligada a un registro | Asistente para crear una solicitud de firma ligada a un registro del SGI. | TransientModel | 5 | `addons/quimibond_sgi/models/sgi_sign_record.py` |
 | [`sgi.staff.efficiency`](diccionario/sgi.staff.efficiency.md) | Eficiencias de personal (F-P-A01-32/34) | Hoja mensual de eficiencias de personal de un área: carga empleados, calcula y la recibe RH. Los importes solo los ve el grupo de salarios. | Model | 13 | `addons/quimibond_sgi/models/sgi_staff_efficiency.py` |
 | [`sgi.staff.efficiency.line`](diccionario/sgi.staff.efficiency.line.md) | Calificación mensual de un empleado | Calificación mensual de un empleado (eficiencia, calidad, orden, asistencia) y su importe. | Model | 17 | `addons/quimibond_sgi/models/sgi_staff_efficiency.py` |
+| [`sgi.supplier.code`](diccionario/sgi.supplier.code.md) | Código de proveedor de Quimibond en una planta del cliente | — | Model | 5 | `addons/quimibond_sgi/models/sgi_supplier_code.py` |
 | [`sgi.supplier.eval`](diccionario/sgi.supplier.eval.md) | Evaluación de proveedor SGI (8.4) | Evaluación trimestral de un proveedor (8.4): entrega a tiempo, NC y clase. La crea el cron; se puede recalcular y aplicar al contacto. | Model | 9 | `addons/quimibond_sgi/models/sgi_supplier_eval.py` |
 | [`sgi.system.rule`](diccionario/sgi.system.rule.md) | Regla del sistema del SGI | 57.162.0: regla que el sistema hace cumplir con candados y avisos (no es una actividad). La liga a sus cláusulas y a la pantalla donde se ve; el Manual del SGI (5.2) imprime estas reglas. | Model | 7 | `addons/quimibond_sgi/models/sgi_norm.py` |
 | [`sgi.training.effectiveness`](diccionario/sgi.training.effectiveness.md) | Eficacia de la capacitación | Eficacia de la capacitación (ISO 9001 7.2 c): a los 90 días de otorgar una competencia por examen o curso, el jefe inmediato dice si fue eficaz. | Model | 16 | `addons/quimibond_sgi/models/sgi_competence_grant.py` |
@@ -239,10 +240,10 @@ Modelos que definen el núcleo y sus satélites (184) y modelos de otras apps qu
 | [`quality.alert.stage`](diccionario/quality.alert.stage.md) | 2 | `addons/quimibond_sgi/models/sgi_nonconformity.py` |
 | [`quality.alert.team`](diccionario/quality.alert.team.md) | 1 | `addons/quimibond_sgi/models/sgi_nonconformity.py` |
 | [`quality.check`](diccionario/quality.check.md) | 1 | `addons/quimibond_sgi/models/sgi_calibration.py` |
-| [`quality.point`](diccionario/quality.point.md) | 9 | `addons/quimibond_sgi/models/sgi_control_plan.py` |
+| [`quality.point`](diccionario/quality.point.md) | 19 | `addons/quimibond_sgi/models/sgi_control_plan.py` |
 | [`res.company`](diccionario/res.company.md) | 0 | `addons/quimibond_sgi/models/sgi_kpi_account.py` |
 | [`res.config.settings`](diccionario/res.config.settings.md) | 61 | `addons/quimibond_sgi/models/sgi_dev_escalation.py`, `addons/quimibond_sgi/models/sgi_dev_process.py`, `addons/quimibond_sgi/models/sgi_epp_sign.py`, `addons/quimibond_sgi/models/sgi_my_procedure_sign.py`, `addons/quimibond_sgi/models/sgi_settings.py` |
-| [`res.partner`](diccionario/res.partner.md) | 23 | `addons/quimibond_sgi/models/sgi_coa.py`, `addons/quimibond_sgi/models/sgi_integration.py`, `addons/quimibond_sgi/models/sgi_ppap.py`, `addons/quimibond_sgi/models/sgi_ppap_auto.py`, `addons/quimibond_sgi/models/sgi_supplier_eval.py`, `addons/quimibond_sgi/models/sgi_work_permit.py` |
+| [`res.partner`](diccionario/res.partner.md) | 24 | `addons/quimibond_sgi/models/sgi_coa.py`, `addons/quimibond_sgi/models/sgi_integration.py`, `addons/quimibond_sgi/models/sgi_ppap.py`, `addons/quimibond_sgi/models/sgi_ppap_auto.py`, `addons/quimibond_sgi/models/sgi_supplier_code.py`, `addons/quimibond_sgi/models/sgi_supplier_eval.py`, `addons/quimibond_sgi/models/sgi_work_permit.py` |
 | [`res.users`](diccionario/res.users.md) | 3 | `addons/quimibond_sgi/models/sgi_daily_pending.py`, `addons/quimibond_sgi/models/sgi_kpi_hr.py`, `addons/quimibond_sgi/models/sgi_weekly_overdue.py` |
 | [`sale.order`](diccionario/sale.order.md) | 5 | `addons/quimibond_sgi/models/sgi_coa.py`, `addons/quimibond_sgi/models/sgi_dev_product.py`, `addons/quimibond_sgi/models/sgi_format_map.py`, `addons/quimibond_sgi/models/sgi_kpi_sales.py`, `addons/quimibond_sgi/models/sgi_sale_commitment.py` |
 | [`sign.request`](diccionario/sign.request.md) | 0 | `addons/quimibond_sgi/models/sgi_doc_change_sign.py`, `addons/quimibond_sgi/models/sgi_my_procedure_sign.py` |
@@ -255,4 +256,4 @@ Modelos que definen el núcleo y sus satélites (184) y modelos de otras apps qu
 | [`survey.survey`](diccionario/survey.survey.md) | 3 | `addons/quimibond_sgi/models/sgi_competence_grant.py` |
 | [`survey.user_input`](diccionario/survey.user_input.md) | 0 | `addons/quimibond_sgi/models/sgi_competence_grant.py` |
 
-Modelos propios sin docstring de clase: 29 de 184.
+Modelos propios sin docstring de clase: 30 de 185.

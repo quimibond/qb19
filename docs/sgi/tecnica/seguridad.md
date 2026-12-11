@@ -20,7 +20,7 @@
 | `quimibond_sgi.group_sgi_csh` | Comisión de Seguridad e Higiene (SGI) | `+quimibond_sgi.group_sgi_user` | `addons/quimibond_sgi/security/sgi_security.xml` |
 | `quimibond_sgi.group_sgi_floor_tablet` | Tableta de planta (SGI) | `+base.group_user` | `addons/quimibond_sgi/security/sgi_security.xml` |
 
-## Permisos por modelo (416 renglones del CSV)
+## Permisos por modelo (420 renglones del CSV)
 
 l = leer, e = escribir, c = crear, b = borrar. Es el CSV tal cual; el permiso efectivo suma lo que implican los grupos y lo que quitan las reglas.
 
@@ -414,6 +414,10 @@ l = leer, e = escribir, c = crear, b = borrar. Es el CSV tal cual; el permiso ef
 | `sgi.staff.efficiency.line` | `hr.group_hr_user` | lecb | quimibond_sgi |
 | `sgi.staff.efficiency.line` | `quimibond_sgi.group_sgi_efficiency_capture` | lecb | quimibond_sgi |
 | `sgi.staff.efficiency.line` | `quimibond_sgi.group_sgi_manager` | l | quimibond_sgi |
+| `sgi.supplier.code` | `group_sgi_auditor` | l | quimibond_sgi |
+| `sgi.supplier.code` | `group_sgi_user` | lecb | quimibond_sgi |
+| `sgi.supplier.code` | `quality.group_quality_user` | lecb | quimibond_sgi |
+| `sgi.supplier.code` | `sales_team.group_sale_salesman` | lecb | quimibond_sgi |
 | `sgi.supplier.eval` | `group_sgi_auditor` | l | quimibond_sgi |
 | `sgi.supplier.eval` | `group_sgi_manager` | lecb | quimibond_sgi |
 | `sgi.supplier.eval` | `group_sgi_user` | lec | quimibond_sgi |
@@ -443,7 +447,7 @@ l = leer, e = escribir, c = crear, b = borrar. Es el CSV tal cual; el permiso ef
 | `survey.survey` | `group_sgi_manager` | le | quimibond_sgi |
 | `survey.user_input` | `group_sgi_auditor` | l | quimibond_sgi |
 
-## Reglas de registro (71)
+## Reglas de registro (72)
 
 | Regla | Nombre | Modelo | Dominio | Grupos | Archivo |
 |---|---|---|---|---|---|
@@ -514,6 +518,7 @@ l = leer, e = escribir, c = crear, b = borrar. Es el CSV tal cual; el permiso ef
 | `quimibond_sgi.rule_sgi_staff_eff_line_payroll_all` | SGI: Salarios de eficiencias ve todos los renglones | `sgi.staff.efficiency.line` | `[(1, '=', 1)]` | [(4, ref('group_sgi_salary'))] | `addons/quimibond_sgi/security/sgi_security.xml` |
 | `quimibond_sgi.rule_sgi_staff_eff_payroll_all` | SGI: Salarios de eficiencias ve todas las hojas | `sgi.staff.efficiency` | `[(1, '=', 1)]` | [(4, ref('group_sgi_salary'))] | `addons/quimibond_sgi/security/sgi_security.xml` |
 | `quimibond_sgi.rule_sgi_staff_efficiency_company` | SGI: Eficiencia de personal por empresa | `sgi.staff.efficiency` | `['\|', ('company_id', '=', False), ('company_id', 'in', company_ids)]` |  | `addons/quimibond_sgi/security/sgi_security.xml` |
+| `quimibond_sgi.rule_sgi_supplier_code_company` | SGI: códigos de proveedor por planta por compañía | `sgi.supplier.code` | `[('company_id', 'in', company_ids)]` |  | `addons/quimibond_sgi/security/sgi_security.xml` |
 | `quimibond_sgi.rule_sgi_training_effectiveness_all` | SGI: eficacia de la capacitación, RH y Jefe MAST ven todas | `sgi.training.effectiveness` | `[(1, '=', 1)]` | [(4, ref('hr.group_hr_user')), (4, ref('group_sgi_manager'))] | `addons/quimibond_sgi/security/sgi_security.xml` |
 | `quimibond_sgi.rule_sgi_training_effectiveness_company` | SGI: eficacia de la capacitación por compañía | `sgi.training.effectiveness` | `[('company_id', 'in', company_ids)]` |  | `addons/quimibond_sgi/security/sgi_security.xml` |
 | `quimibond_sgi.rule_sgi_training_effectiveness_own` | SGI: eficacia de la capacitación, solo las que evalúo | `sgi.training.effectiveness` | `[('evaluator_id', '=', user.id)]` | [(4, ref('base.group_user'))] | `addons/quimibond_sgi/security/sgi_security.xml` |

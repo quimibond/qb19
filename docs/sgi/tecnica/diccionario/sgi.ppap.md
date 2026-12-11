@@ -8,9 +8,9 @@ Expediente PPAP (P-C15) de un producto para un cliente, con sus elementos y la d
 
 Orden: `folio desc`.
 
-Archivos: `addons/quimibond_sgi/models/sgi_ppap.py`, `addons/quimibond_sgi/models/sgi_links.py`, `addons/quimibond_sgi/models/sgi_ppap_auto.py`, `addons/quimibond_sgi/models/sgi_ppap_import.py`, `addons/quimibond_sgi/models/sgi_ppap_sample.py`, `addons/quimibond_sgi_plm/models/mrp_eco.py`.
+Archivos: `addons/quimibond_sgi/models/sgi_ppap.py`, `addons/quimibond_sgi/models/sgi_links.py`, `addons/quimibond_sgi/models/sgi_ppap_auto.py`, `addons/quimibond_sgi/models/sgi_ppap_import.py`, `addons/quimibond_sgi/models/sgi_ppap_sample.py`, `addons/quimibond_sgi/models/sgi_supplier_code.py`, `addons/quimibond_sgi_plm/models/mrp_eco.py`.
 
-## Campos (39)
+## Campos (41)
 
 | Campo | Tipo | Etiqueta | Ayuda | Req. | Relación | Cálculo | Grupos | Dónde |
 |---|---|---|---|---|---|---|---|---|
@@ -45,6 +45,7 @@ Archivos: `addons/quimibond_sgi/models/sgi_ppap.py`, `addons/quimibond_sgi/model
 | `sample_ids` | One2many | Tabla de 10 rollos |  |  | `sgi.ppap.sample` |  |  | `addons/quimibond_sgi/models/sgi_ppap_sample.py:64` |
 | `sample_lots` | Char | Lotes de la tabla | Lotes u órdenes de los 10 rollos de la tabla. |  |  |  |  | `addons/quimibond_sgi/models/sgi_ppap_sample.py:65` |
 | `sample_period` | Char | Periodo de la tabla | Meses en que se midieron los 10 rollos. |  |  |  |  | `addons/quimibond_sgi/models/sgi_ppap_sample.py:66` |
+| `sgi_commercial_partner_id` | Many2one | Empresa del cliente |  |  |  | related `partner_id.commercial_partner_id`, sin guardar |  | `addons/quimibond_sgi/models/sgi_supplier_code.py:58` |
 | `sgi_filled_at` | Datetime | Actualizado desde Odoo el |  |  |  |  |  | `addons/quimibond_sgi/models/sgi_ppap_auto.py:127` |
 | `sgi_import_ref` | Char | Referencia del listado |  |  |  |  |  | `addons/quimibond_sgi/models/sgi_ppap_import.py:262` |
 | `sgi_is_history` | Boolean | Antecedente | PPAP emitido antes de Odoo, cargado del listado de Calidad F-P-C14-01. No se llena desde Odoo. |  |  |  |  | `addons/quimibond_sgi/models/sgi_ppap_import.py:259` |
@@ -52,6 +53,7 @@ Archivos: `addons/quimibond_sgi/models/sgi_ppap.py`, `addons/quimibond_sgi/model
 | `sgi_process_confidential` | Boolean | Proceso confidencial | Como en los PPAP que hoy manda Calidad: el diagrama de flujo, el AMEF de proceso y el plan de control no se mandan completos; el paquete trae su resumen y la nota de confidencialidad. |  |  |  |  | `addons/quimibond_sgi/models/sgi_ppap_auto.py:123` |
 | `sgi_revalidation_due` | Date | Revalidar antes del | Aprobación + meses de revalidación (parámetro quimibond_sgi.ppap_revalidacion_meses, 12). |  |  | compute `_compute_sgi_revalidation_due`, guardado |  | `addons/quimibond_sgi/models/sgi_ppap_import.py:265` |
 | `sgi_revalidation_of_id` | Many2one | Revalida a | El PPAP aprobado cuyo aniversario originó esta revalidación. |  | `sgi.ppap` |  |  | `addons/quimibond_sgi/models/sgi_ppap_import.py:263` |
+| `sgi_supplier_code_id` | Many2one | Planta del cliente | Planta a la que va el PPAP cuando el cliente tiene un código de proveedor por planta. |  | `sgi.supplier.code` |  |  | `addons/quimibond_sgi/models/sgi_supplier_code.py:54` |
 | `state` | Selection | Estado | Preparación, enviado, aprobado, interino o rechazado. | sí |  |  |  | `addons/quimibond_sgi/models/sgi_ppap.py:73` |
 
 ## Métodos públicos (11)
