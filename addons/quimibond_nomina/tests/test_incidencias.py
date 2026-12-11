@@ -60,13 +60,29 @@ class TestIncidenciasCalculo(TransactionCase):
         self.assertEqual(r['he_propuestas'], 0)
         self.assertEqual(r['salidas_antes'], 0)
 
-    def test_falta_quita_el_dia_y_dos_horas(self):
+    def test_falta_quita_las_horas_del_dia(self):
+        # Sin castigo de 2 horas: RH y NOI quitan solo las 10 del martes (semana 51 de 2026).
         marcas = [m for m in _semana_normal() if m.day != 13]
         r = calc.calcular_semana(LUNES, HORARIO, marcas, hoy=HOY)
         self.assertEqual(r['dias'][1], '0')
         self.assertEqual(r['faltas'], 1)
-        self.assertEqual(r['falta_horas'], 12.0)
+        self.assertEqual(r['falta_horas'], 10.0)
         self.assertEqual(r['horas_base'], 38.0)
+
+    def test_falta_en_turno_2_quita_10_horas(self):
+        marcas = [m + timedelta(hours=1) for m in _semana_normal() if m.day != 13]
+        r = calc.calcular_semana(LUNES, HORARIO, marcas, hoy=HOY, turno='2')
+        self.assertEqual((r['faltas'], r['falta_horas']), (1, 10.0))
+
+    def test_falta_en_turno_de_12_quita_12_horas(self):
+        marcas = []
+        for d in (12, 14, 15, 16):
+            marcas += _dia(d, (6, 58), (19, 0))
+        r = calc.calcular_semana(LUNES, HORARIO, marcas, hoy=HOY, turno='3')
+        self.assertEqual(r['faltas'], 0, 'el turno 3 trabaja 4 de sus 5 días')
+        marcas = [m for m in marcas if m.day != 14]
+        r = calc.calcular_semana(LUNES, HORARIO, marcas, hoy=HOY, turno='3')
+        self.assertEqual((r['faltas'], r['falta_horas']), (1, 12.0))
 
     def test_falta_en_viernes_sin_castigo(self):
         marcas = [m for m in _semana_normal() if m.day != 16]
@@ -580,7 +596,7 @@ class TestIncidenciasGenerar(TransactionCase):
         linea2 = siguiente.linea_ids.filtered(lambda l: l.employee_id == self.empleado)
         self.assertEqual((linea2.ant_faltas, linea2.ant_he), (1, 6))
         self.assertEqual(linea2.faltas, 1)
-        self.assertEqual(linea2.falta_horas, 8.0, 'el viernes no lleva las 2 horas de castigo')
+        self.assertEqual(linea2.falta_horas, 8.0, 'el viernes quita sus 8 horas')
         self.assertEqual(linea2.he_propuestas, 6, 'el sábado; la del miércoles ya se pagó')
         self.assertIn('Semana anterior (del 15/10 al domingo)', linea2.observaciones)
         self.assertIn('Vi falta', linea2.observaciones)
