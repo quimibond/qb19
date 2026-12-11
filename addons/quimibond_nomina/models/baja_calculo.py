@@ -177,6 +177,12 @@ def mas_dias_habiles(fecha, dias, inhabiles=()):
     return actual
 
 
+def limite_aviso_imss(fecha_baja, inhabiles=()):
+    """Último día para el aviso de baja al IMSS: 5 días hábiles contando el día de la baja si es
+    hábil (LSS art. 15 fracc. I). Lorena, 9-dic-2026: baja el viernes 11-dic → vence el jueves 17."""
+    return mas_dias_habiles(fecha_baja - timedelta(days=1), 5, inhabiles)
+
+
 def resolver_monto(neto_de, objetivo, x0=0.0, x1=None, tolerancia=CENTAVO, maximo=25):
     """El importe ``x`` ≥ 0 que hace ``neto_de(x) == objetivo`` (método de la secante).
 

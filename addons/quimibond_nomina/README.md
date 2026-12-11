@@ -1833,6 +1833,21 @@ solo existía en producción), se crea al actualizar en lugar de detener la baja
 Prueba en main (recibo 5832, Oscar con baja 11-dic): sueldo, premios, vacaciones, aguinaldo y fondo de
 ahorro a 1–3 centavos del finiquito de RH.
 
+**1.57.0 (9-dic-2026, respuesta de Lorena y OK de Jose):**
+* El pago adicional de una salida negociada va por default como **gratificación** (entrada
+  `FIN_GRATIF`, regla `GRATIF_FIN` de la estructura 11: prestación gravada, concepto P038 «Otros
+  ingresos por salarios», cuenta 501.06.28), por recomendación del abogado y como lo paga NOI.
+  El campo «Pago adicional como» permite volver a indemnización (exenta hasta 90 UMA por año y con
+  ISR de separación). La indemnización legal (despido sin causa) sigue en `FIN_INDEM`. La regla se
+  crea solo si falta (en producción se creó a mano el 9-dic, id 541).
+* El aviso de baja al IMSS vence a los 5 días hábiles **contando el día de la baja** (baja viernes
+  11-dic → jueves 17-dic), como lo cuenta RH.
+* Regla `ISR` (487) de la estructura 11, editada en producción el 9-dic con OK de Jose: sin recibo
+  normal en el periodo, el finiquito hace siempre el ajuste mensual (es la última nómina del mes del
+  trabajador) y el aguinaldo y la prima gravados entran al gravable del mes, como NOI. Oscar: ISR
+  10,155.19 contra 10,155.23 de NOI, neto 64,634.67 contra 64,634.74; Reyes e Ivi sin cambio.
+  Respaldo de la fórmula anterior en los archivos del proyecto (`nomina/reglas/`).
+
 ### 50. Quincenal con incidencias desfasadas (1.53.0)
 
 RH (10-dic-2026): en NOI la quincenal también va desfasada, como la semanal con su corte

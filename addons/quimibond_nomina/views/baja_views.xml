@@ -108,6 +108,7 @@
                     <group>
                         <group string="Negociación">
                             <field name="neto_negociado"/>
+                            <field name="forma_pago_adicional"/>
                             <field name="escenario_recibo"/>
                             <field name="payslip_id"/>
                             <field name="calculado"/>

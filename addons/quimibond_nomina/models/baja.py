@@ -43,6 +43,10 @@ ESCENARIOS = [
     ('legal', "Legal completo"),
     ('negociado', "Negociado"),
 ]
+FORMAS_PAGO_ADICIONAL = [
+    ('gratificacion', "Gratificación"),
+    ('indemnizacion', "Indemnización"),
+]
 BASES_INDEMNIZACION = [
     ('integrado', "Salario integrado (con prestaciones y premios)"),
     ('sdi_imss', "SDI del IMSS"),
@@ -56,6 +60,7 @@ ENTRADAS = {
     'FIN_AGUI': "Finiquito: días de aguinaldo proporcional",
     'FIN_PANT': "Finiquito: prima de antigüedad (importe)",
     'FIN_INDEM': "Finiquito: indemnización (importe)",
+    'FIN_GRATIF': "Finiquito: gratificación (importe)",
     'FIN_FONDO': "Finiquito: fondo de ahorro acumulado a devolver (importe)",
     'DEDUCTION': "Deducción",
 }
@@ -74,6 +79,13 @@ fap = result_rules['FAP']['total'] if 'FAP' in result_rules else 0
 fae = -result_rules['FAE']['total'] if 'FAE' in result_rules else 0
 result = round(acumulado + fap + fae, 2)
 """
+# Pago adicional negociado como gratificación (Jose, 9-dic-2026, por recomendación del abogado:
+# así lo paga NOI y evita problemas en una demanda o revisión de la STPS). Ingreso ordinario
+# gravado: entra a la regla ISR del recibo, no a ISR_SEP ni a la exención de 90 UMA.
+FORMULA_GRATIF = """# Gratificación por terminación (pago adicional negociado), quimibond_nomina 1.57.0.
+result = round(sum(l.amount for l in payslip.input_line_ids if l.input_type_id.code == 'FIN_GRATIF'), 2)
+"""
+
 CONDICION_FONDO = """result = any(l.input_type_id.code == 'FIN_FONDO' for l in payslip.input_line_ids) or \\
     'SIN FONDO DE AHORRO' not in employee.category_ids.mapped('name')
 """
@@ -185,6 +197,13 @@ class NominaBaja(models.Model):
     neto_negociado = fields.Monetary(string="Neto acordado", tracking=True,
                                      help="Lo que recibe el trabajador en mano, ya con impuestos, fondo de ahorro "
                                           "y préstamos descontados. Odoo busca el pago adicional que lo da.")
+    forma_pago_adicional = fields.Selection(
+        FORMAS_PAGO_ADICIONAL, string="Pago adicional como", required=True, default='gratificacion',
+        tracking=True,
+        help="Cómo va en el recibo lo que se paga arriba del finiquito en una salida negociada. "
+             "Gratificación (recomendación del abogado, como NOI): ingreso gravado con el ISR del recibo. "
+             "Indemnización: exenta hasta 90 UMA por año de servicio y con ISR de separación; paga menos "
+             "ISR pero el abogado no la recomienda para salidas negociadas.")
     escenario_recibo = fields.Selection(ESCENARIOS, string="Escenario del recibo", required=True,
                                         default='irrenunciable', tracking=True,
                                         help="Con qué escenario queda el recibo en borrador.")
@@ -203,13 +222,13 @@ class NominaBaja(models.Model):
     neg_deducciones = fields.Monetary(string="Deducciones (negociado)", readonly=True, copy=False)
     neg_neto = fields.Monetary(string="Neto (negociado)", readonly=True, copy=False)
     neg_pago_adicional = fields.Monetary(string="Pago adicional negociado", readonly=True, copy=False,
-                                         help="Indemnización/gratificación que da el neto acordado.")
+                                         help="Gratificación o indemnización (según «Pago adicional como») que da el neto acordado.")
     neg_pct_legal = fields.Float(string="Negociado contra legal (%)", digits=(16, 1), readonly=True, copy=False,
                                  help="Neto negociado ÷ neto legal completo.")
 
     # ---- Pendientes ---------------------------------------------------------------------------
     fecha_limite_idse = fields.Date(string="Aviso de baja al IMSS a más tardar", compute='_compute_idse',
-                                    help="5 días hábiles después de la baja (LSS art. 15 fracc. I).")
+                                    help="5 días hábiles contando el día de la baja (LSS art. 15 fracc. I).")
     aviso_idse = fields.Boolean(string="Aviso de baja presentado (IDSE)", tracking=True)
     baja_en_contrato = fields.Boolean(string="Baja capturada en el contrato", compute='_compute_baja_en_contrato')
     convenio_ratificado = fields.Boolean(string="Convenio ratificado", tracking=True,
@@ -392,7 +411,7 @@ class NominaBaja(models.Model):
     @api.depends('fecha_baja')
     def _compute_idse(self):
         for rec in self:
-            rec.fecha_limite_idse = calc.mas_dias_habiles(rec.fecha_baja, 5) if rec.fecha_baja else False
+            rec.fecha_limite_idse = calc.limite_aviso_imss(rec.fecha_baja) if rec.fecha_baja else False
 
     @api.depends('version_id.contract_date_end', 'fecha_baja')
     def _compute_baja_en_contrato(self):
@@ -493,8 +512,14 @@ class NominaBaja(models.Model):
         if nuevas:
             self.env['hr.payslip.input'].create(nuevas)
 
-    def _calcular_recibo(self, slip, tipos, indemnizacion):
+    def _calcular_recibo(self, slip, tipos, indemnizacion, adicional=0.0):
+        """``indemnizacion``: la legal (FIN_INDEM). ``adicional``: el pago negociado, como
+        gratificación (FIN_GRATIF) o sumado a la indemnización según ``forma_pago_adicional``."""
         entradas = dict(self._entradas_base(), FIN_INDEM=indemnizacion)
+        if self.forma_pago_adicional == 'indemnizacion':
+            entradas['FIN_INDEM'] = indemnizacion + adicional
+        else:
+            entradas['FIN_GRATIF'] = adicional
         self._poner_entradas(slip, tipos, entradas)
         slip.compute_sheet()
         return self._resumen(slip)
@@ -550,18 +575,19 @@ class NominaBaja(models.Model):
                         "lo irrenunciable no se puede negociar a la baja.",
                         acordado=rec.neto_negociado, irr=irr))
                 def neto_de(x):
-                    return rec._calcular_recibo(slip, tipos, round(max(x, 0.0), 2))['neto']
+                    return rec._calcular_recibo(slip, tipos, 0.0, round(max(x, 0.0), 2))['neto']
                 x0 = rec.indem_legal or 0.0
                 x, _neto = calc.resolver_monto(neto_de, rec.neto_negociado, x0=0.0,
                                                x1=x0 or rec.neto_negociado - irr, tolerancia=TOLERANCIA_NETO)
                 pago_negociado = round(max(x, 0.0), 2)
-                resultados['negociado'] = rec._calcular_recibo(slip, tipos, pago_negociado)
+                resultados['negociado'] = rec._calcular_recibo(slip, tipos, 0.0, pago_negociado)
             # El recibo queda con el escenario elegido.
             escenario = rec.escenario_recibo
             if escenario == 'negociado' and 'negociado' not in resultados:
                 escenario = 'legal' if rec.indem_legal else 'irrenunciable'
-            indem = {'irrenunciable': 0.0, 'legal': rec.indem_legal, 'negociado': pago_negociado}[escenario]
-            rec._calcular_recibo(slip, tipos, indem)
+            indem = {'irrenunciable': 0.0, 'legal': rec.indem_legal, 'negociado': 0.0}[escenario]
+            adicional = pago_negociado if escenario == 'negociado' else 0.0
+            rec._calcular_recibo(slip, tipos, indem, adicional)
             rec._guardar(resultados, pago_negociado, escenario)
         return True
 
@@ -754,4 +780,23 @@ class HrPayslip(models.Model):
                                  'condition_select': 'python', 'condition_python': CONDICION_FONDO,
                                  'amount_select': 'code', 'amount_python_compute': FORMULA_FONDO})
                     _logger.info('quimibond_nomina: regla FONDO_FIN creada en %s', ESTRUCTURA_FINIQUITO)
+        if 'GRATIF_FIN' not in existentes:
+            # Copia de INDEM_TAX (prestación gravada) con otra fórmula, concepto P038 «Otros ingresos
+            # por salarios» y la cuenta 501.06.28 «Gratificación / bono» si existen (1.57.0).
+            origen = Rule.search([('struct_id', '=', fin.id), ('code', '=', 'INDEM_TAX')], limit=1)
+            if origen:
+                vals = {'code': 'GRATIF_FIN', 'sequence': 25, 'name': "Gratificación por terminación",
+                        'condition_select': 'none', 'amount_select': 'code',
+                        'amount_python_compute': FORMULA_GRATIF}
+                concepto = False
+                if 'l10n.mx.concept' in self.env:
+                    concepto = self.env['l10n.mx.concept'].sudo().search(
+                        [('name', 'ilike', 'Otros ingresos por salarios'), ('name', 'not ilike', 'Ajuste')], limit=1)
+                if concepto:
+                    vals['l10n_mx_concept'] = concepto.id
+                cuenta = self.env['account.account'].sudo().search([('code', '=', '501.06.28')], limit=1)
+                if cuenta:
+                    vals['account_debit'] = cuenta.id
+                origen.copy(vals)
+                _logger.info('quimibond_nomina: regla GRATIF_FIN creada en %s', ESTRUCTURA_FINIQUITO)
         return True
