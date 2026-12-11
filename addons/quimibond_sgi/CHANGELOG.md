@@ -36,6 +36,11 @@ Revisión de lo nuevo de PPAP y AMEF (Jose, 10-dic).
   `sgi_live_parts`), `sgi.my.pending._sgi_summary`, `_sgi_pending_by_employee`,
   `action_mp_instruction` de la pantalla de Mi procedimiento y `sgi.ppap.element.action_sgi_open_source`.
 
+## 19.0.57.214.1 — 2026-12-11
+
+### Corregido
+
+- Plan de control AIAG impreso: un punto con «MIN x» de los libros de Calidad (tolerancia mínima x, máxima 0) se imprimía «(70 a 0)»; ahora dice «mín. 70». En main hay 12 puntos así (elongaciones de Rama).
 
 ## 19.0.57.214.0 — 2026-12-11
 
