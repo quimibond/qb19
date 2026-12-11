@@ -18,7 +18,7 @@ mano. Documentación: docs/sgi/ del repositorio; cambios: CHANGELOG.md.
     'author': "Quimibond",
     'website': "https://www.quimibond.com",
     'category': 'Services/SGI',
-    'version': '19.0.57.212.0',
+    'version': '19.0.57.213.0',
     'license': 'OPL-1',
     'application': True,
     # 57.9.0 (A-011, A-012, A-015, A-014, A-010): solo las dependencias
@@ -210,6 +210,7 @@ mano. Documentación: docs/sgi/ del repositorio; cambios: CHANGELOG.md.
         'report/report_mgmt_review.xml',
         'report/report_coa.xml',
         'report/report_fmea.xml',
+        'report/report_control_plan.xml',  # 57.213.0: plan de control AIAG
         'report/report_incident.xml',
         'report/report_procedure.xml',
         'report/report_doc_change.xml',

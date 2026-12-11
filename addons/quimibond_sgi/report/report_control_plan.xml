@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- 57.213.0 · Plan de control en el formato del manual AIAG (Control Plan, horizontal).
+         Cada columna lleva lo capturado en el punto; si falta, lo que el punto ya tiene en Odoo
+         (quality.point._sgi_cp_row). Lo que no hay queda vacío: no se inventa. -->
+    <record id="action_report_control_plan" model="ir.actions.report">
+        <field name="name">Plan de control (AIAG)</field>
+        <field name="model">sgi.control.plan</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">quimibond_sgi.report_control_plan_document</field>
+        <field name="report_file">quimibond_sgi.report_control_plan_document</field>
+        <field name="print_report_name">'Plan de control - %s' % (object.folio or object.name)</field>
+        <field name="paperformat_id" ref="paperformat_sgi_carta_horizontal"/>
+        <field name="binding_model_id" ref="model_sgi_control_plan"/>
+        <field name="binding_type">report</field>
+    </record>
+
+    <template id="report_control_plan_document">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="doc">
+                <t t-call="quimibond_sgi.sgi_report_layout">
+                    <t t-set="sgi_rec" t-value="doc"/>
+                    <t t-set="sgi_fmt_ref" t-value="False"/>
+                    <div class="page" style="font-size:8px;">
+                        <h3 class="text-center">PLAN DE CONTROL</h3>
+                        <table class="table table-sm table-bordered mb-2">
+                            <tr>
+                                <td colspan="2">
+                                    <t t-foreach="doc._fields['phase'].selection" t-as="ph">
+                                        <span t-out="'☒' if doc.phase == ph[0] else '☐'"/> <span t-out="ph[1]"/>&#160;&#160;
+                                    </t>
+                                </td>
+                                <td><strong>Contacto clave / teléfono:</strong>
+                                    <span t-field="doc.key_contact_id"/>
+                                    <span t-if="doc.key_contact_id.partner_id.phone" t-out="' / ' + doc.key_contact_id.partner_id.phone"/>
+                                </td>
+                                <td><strong>Fecha (origen):</strong> <span t-field="doc.date_origin"/></td>
+                                <td><strong>Fecha (revisión):</strong> <span t-field="doc.date_revision"/></td>
+                            </tr>
+                            <tr>
+                                <td><strong>Núm. de plan de control:</strong> <span t-field="doc.folio"/></td>
+                                <td><strong>Revisión:</strong> <span t-field="doc.revision"/></td>
+                                <td colspan="2"><strong>Equipo:</strong>
+                                    <span t-out="', '.join(doc.team_ids.mapped('name'))"/></td>
+                                <td><strong>Aprobación de ingeniería del cliente / fecha:</strong>
+                                    <span t-field="doc.customer_eng_approval"/>
+                                    <span t-field="doc.customer_eng_date"/></td>
+                            </tr>
+                            <tr>
+                                <td colspan="2"><strong>Núm. de parte / nivel de cambio:</strong>
+                                    <span t-out="', '.join(p for p in doc.product_tmpl_ids.mapped('default_code') if p)"/>
+                                    <span t-if="doc.change_level" t-out="' / ' + doc.change_level"/></td>
+                                <td><strong>Cliente:</strong> <span t-field="doc.partner_id"/></td>
+                                <td><strong>Aprobación de planta / fecha:</strong>
+                                    <span t-field="doc.plant_approval_id"/>
+                                    <span t-field="doc.plant_approval_date"/></td>
+                                <td><strong>Aprobación de calidad del cliente / fecha:</strong>
+                                    <span t-field="doc.customer_quality_approval"/>
+                                    <span t-field="doc.customer_quality_date"/></td>
+                            </tr>
+                            <tr>
+                                <td colspan="2"><strong>Nombre / descripción de la parte:</strong>
+                                    <span t-out="', '.join(doc.product_tmpl_ids.mapped('name'))"/></td>
+                                <td><strong>Organización / planta:</strong> <span t-out="doc.env.company.name"/></td>
+                                <td><strong>Código de proveedor:</strong> <span t-field="doc.supplier_code"/></td>
+                                <td><strong>Otra aprobación / fecha:</strong>
+                                    <span t-field="doc.other_approval"/>
+                                    <span t-field="doc.other_approval_date"/></td>
+                            </tr>
+                        </table>
+
+                        <table class="table table-sm table-bordered">
+                            <thead>
+                                <tr>
+                                    <th rowspan="2">Núm. de parte / proceso</th>
+                                    <th rowspan="2">Nombre del proceso / descripción de la operación</th>
+                                    <th rowspan="2">Máquina, dispositivo, plantilla, herramientas</th>
+                                    <th colspan="3" class="text-center">Características</th>
+                                    <th rowspan="2">Clase de caract. especial</th>
+                                    <th colspan="5" class="text-center">Métodos</th>
+                                    <th rowspan="2">Plan de reacción</th>
+                                    <th rowspan="2">Responsable de la reacción</th>
+                                </tr>
+                                <tr>
+                                    <th>Núm.</th>
+                                    <th>Producto</th>
+                                    <th>Proceso</th>
+                                    <th>Especificación / tolerancia de producto o proceso</th>
+                                    <th>Técnica de evaluación / medición</th>
+                                    <th>Tamaño de muestra</th>
+                                    <th>Frecuencia</th>
+                                    <th>Método de control</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <t t-foreach="doc._sgi_cp_points()" t-as="point">
+                                    <t t-set="row" t-value="point._sgi_cp_row()"/>
+                                    <tr>
+                                        <td t-out="row['operation_no']"/>
+                                        <td t-out="row['operation']"/>
+                                        <td t-out="row['machine']"/>
+                                        <td t-out="point_index + 1"/>
+                                        <td t-out="row['product']"/>
+                                        <td t-out="row['process']"/>
+                                        <td class="text-center" t-out="row['special']"/>
+                                        <td t-out="row['spec']"/>
+                                        <td t-out="row['technique']"/>
+                                        <td t-out="row['sample']"/>
+                                        <td t-out="row['frequency']"/>
+                                        <td t-out="row['control_method']"/>
+                                        <td t-out="row['reaction']"/>
+                                        <td t-out="row['owner']"/>
+                                    </tr>
+                                </t>
+                            </tbody>
+                        </table>
+                        <p class="text-muted">Clase de característica especial: F = Función, R = Regulación, S = Seguridad.</p>
+                    </div>
+                </t>
+            </t>
+        </t>
+    </template>
+</odoo>
