@@ -14,7 +14,7 @@ Secciones posibles dentro de una entrada: Agregado, Cambiado, Corregido,
 Retirado, Seguridad, Migración, Datos de producción.
 
 
-## 19.0.57.213.0 — 2026-12-11
+## 19.0.57.214.0 — 2026-12-11
 
 Revisión del SGI por persona (Jose, 9-dic): la firma electrónica es donde la gente deja la evidencia que el SGI buscaba en módulos que no se usan.
 
@@ -29,7 +29,16 @@ Revisión del SGI por persona (Jose, 9-dic): la firma electrónica es donde la g
 
 ### Migración
 
-- `migrations/19.0.57.213.0/post-migrate.py` corre `_sgi_conectar()` otra vez y luego `_sgi_auto_close()`. Idempotente.
+- `migrations/19.0.57.214.0/post-migrate.py` corre `_sgi_conectar()` otra vez y luego `_sgi_auto_close()`. Idempotente.
+
+## 19.0.57.213.0 — 2026-12-11
+
+Plan de control con el formato del manual AIAG (Jose, 11-dic: «Los dos», primero el plan de control).
+
+- Punto de control: núm. de parte o proceso, nombre de la operación, máquina o herramental, característica de producto o proceso, especificación y tolerancia, técnica de medición, tamaño de muestra, frecuencia, método de control y responsable de la reacción.
+- Plan de control: pestaña «Encabezado AIAG» (contacto clave, equipo, fechas de origen y revisión, nivel de cambio, código de proveedor tomado del cliente, aprobaciones de planta, ingeniería y calidad del cliente) y la fase «Lanzamiento seguro».
+- Botón «Imprimir formato AIAG» (carta horizontal). Lo que no se capturó sale de lo que el punto ya tiene (paso de la ruta, tolerancias, equipo, frecuencia); lo que no hay queda vacío.
+- PPAP: el elemento 7 dice qué columnas AIAG quedan vacías, y el paquete incluye el plan de control impreso.
 
 ## 19.0.57.212.0 — 2026-12-11
 
