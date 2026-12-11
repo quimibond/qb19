@@ -32,13 +32,12 @@ Archivos: `addons/quimibond_sgi/models/sgi_dev_coa.py`.
 | `shipment_id` | Many2one | Envío de muestra | Envío al que acompaña el certificado; el PDF se adjunta ahí al emitir. |  | `sgi.dev.shipment` |  |  | `addons/quimibond_sgi/models/sgi_dev_coa.py:39` |
 | `state` | Selection | Estado |  | sí |  |  |  | `addons/quimibond_sgi/models/sgi_dev_coa.py:53` |
 
-## Métodos públicos (6)
+## Métodos públicos (5)
 
 | Método | Qué hace (docstring) |
 |---|---|
 | `action_emit` | — |
 | `action_load_lines` | Carga los renglones «En certificado» de la tabla que aún no están, con el valor de la corrida. |
-| `action_open_lines` | — |
 | `action_print` | — |
 | `create` | — |
 | `unlink` | — |

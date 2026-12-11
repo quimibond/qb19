@@ -1309,11 +1309,6 @@ class SgiMyPending(models.Model):
         return (len(rows), late, worst)
 
     @api.model
-    def _sgi_summary(self, users):
-        """{usuario.id: (total, atrasadas, peor estado)} para botones y Mi equipo."""
-        return {uid: self._sgi_count(rows) for uid, rows in self._sgi_pending_values(users).items()}
-
-    @api.model
     def _sgi_summary_employees(self, employees):
         """{empleado.id: (total, atrasadas, peor estado)}, con o sin usuario."""
         return {eid: self._sgi_count(rows)
@@ -2265,13 +2260,6 @@ class HrEmployeePublicPending(models.Model):
         string="Qué tiene atrasado", compute='_compute_sgi_mp_pending',
         help="Los pendientes atrasados de la persona por tipo, el más común primero "
              "(«3 Actividad atrasada, 1 Acuse de lectura»).")
-
-    @api.model
-    def _sgi_pending_by_employee(self, employees):
-        """56.36.0 (I-021): el semáforo sale de la persona; sin usuario, de
-        sus actividades atrasadas y acuses pendientes."""
-        summary = self.env['sgi.my.pending']._sgi_summary_employees(employees.sudo())
-        return {emp.id: summary.get(emp.id, (0, 0, False)) for emp in employees}
 
     @staticmethod
     def _sgi_late_reason(rows):

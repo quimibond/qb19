@@ -303,12 +303,19 @@ class SgiPpapRevalidation(models.Model):
                 '&', ('state', '=', 'aprobado'), ('date_decision', '>', old.date_decision)])
             if newer:
                 continue
-            new = self.create({
-                'partner_id': old.partner_id.id, 'product_tmpl_id': old.product_tmpl_id.id,
-                'level': partner.sgi_ppap_level or old.level, 'reason': 'recertificacion',
-                'customer_part_number': old.customer_part_number, 'sgi_revalidation_of_id': old.id,
-                'notes': "Revalidación anual de %s (aprobado el %s, revalidar antes del %s)." % (
-                    old.folio, old.date_decision, old.sgi_revalidation_due),
-            })
+            # 57.215.0: una parte que falla (producto archivado, ruta rota) no detiene a las demás ni deshace
+            # las ya creadas, y queda en «Fallas de procesos automáticos».
+            try:
+                with self.env.cr.savepoint():
+                    new = self.create({
+                        'partner_id': old.partner_id.id, 'product_tmpl_id': old.product_tmpl_id.id,
+                        'level': partner.sgi_ppap_level or old.level, 'reason': 'recertificacion',
+                        'customer_part_number': old.customer_part_number, 'sgi_revalidation_of_id': old.id,
+                        'notes': "Revalidación anual de %s (aprobado el %s, revalidar antes del %s)." % (
+                            old.folio, old.date_decision, old.sgi_revalidation_due),
+                    })
+            except Exception:  # noqa: BLE001 — se registra y sigue con la siguiente parte
+                self.env['sgi.cron']._sgi_record_failure("Revalidación anual de PPAP", old)
+                continue
             created |= new
         return created

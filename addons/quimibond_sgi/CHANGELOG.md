@@ -14,6 +14,28 @@ Secciones posibles dentro de una entrada: Agregado, Cambiado, Corregido,
 Retirado, Seguridad, Migración, Datos de producción.
 
 
+## 19.0.57.215.0 — 2026-12-11
+
+Búsqueda de código sin uso y repetido (Jose, 10-dic). De 2,941 campos y todos los métodos del SGI, sin
+referencia en el repositorio ni en las vistas de producción quedaron solo estos.
+
+Revisión de lo nuevo de PPAP y AMEF (Jose, 10-dic).
+
+### Corregido
+- PPAP, elementos 9 y 10: un resultado **no conforme** de la corrida del desarrollo ya no queda «Listo» porque
+  haya mediciones de producción dentro de tolerancia. Solo la revalidación se dictamina con producción.
+- Revalidación anual de PPAP: si el PPAP de una parte no se puede crear, las demás partes se revalidan igual y
+  la falla queda en «Fallas de procesos automáticos» (antes una sola falla deshacía toda la corrida de la noche).
+- Paquete PPAP: un anexo PDF sin contenido ya no detiene «Generar paquete».
+- Prueba `TestPpapAuto.test_13`: sus inspecciones llevan fecha de control (desde 57.210.1 las que no la traen
+  no cuentan).
+
+### Retirado
+- Métodos que nadie llama (ni código, ni vistas, ni datos): `_sgi_product` de las fichas de proceso,
+  `sgi.dev.coa.action_open_lines`, `sgi.format.map._revision_of` (compatibilidad de antes de
+  `sgi_live_parts`), `sgi.my.pending._sgi_summary`, `_sgi_pending_by_employee`,
+  `action_mp_instruction` de la pantalla de Mi procedimiento y `sgi.ppap.element.action_sgi_open_source`.
+
 ## 19.0.57.214.1 — 2026-12-11
 
 ### Corregido
@@ -30,6 +52,7 @@ AMEF con las columnas del manual AIAG-VDA (Jose, 11-dic: «Los dos», después d
 - Para marcar vigente un AMEF, un modo de falla con AP alta necesita acción o justificación escrita. El candado del NPR sigue igual.
 - El formato impreso del AMEF pasa al formato AIAG-VDA en carta horizontal (también en el paquete PPAP).
 
+
 ## 19.0.57.213.0 — 2026-12-11
 
 Plan de control con el formato del manual AIAG (Jose, 11-dic: «Los dos», primero el plan de control).
@@ -38,6 +61,7 @@ Plan de control con el formato del manual AIAG (Jose, 11-dic: «Los dos», prime
 - Plan de control: pestaña «Encabezado AIAG» (contacto clave, equipo, fechas de origen y revisión, nivel de cambio, código de proveedor tomado del cliente, aprobaciones de planta, ingeniería y calidad del cliente) y la fase «Lanzamiento seguro».
 - Botón «Imprimir formato AIAG» (carta horizontal). Lo que no se capturó sale de lo que el punto ya tiene (paso de la ruta, tolerancias, equipo, frecuencia); lo que no hay queda vacío.
 - PPAP: el elemento 7 dice qué columnas AIAG quedan vacías, y el paquete incluye el plan de control impreso.
+
 
 ## 19.0.57.212.0 — 2026-12-11
 

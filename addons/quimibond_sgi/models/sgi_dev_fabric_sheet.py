@@ -120,9 +120,6 @@ class SgiDevProcessSheetMixin(models.AbstractModel):
     sgi_measured_date = fields.Datetime(string="Medida el", readonly=True, copy=False)
 
     # ------------------------------------------------------------------
-    def _sgi_product(self):
-        """Artículo de la ficha (el crudo en tejido, el acabado en acabado)."""
-        return self.env['product.product']
 
     def action_sgi_load_readings(self):
         """Un renglón por parámetro de la ficha que todavía no tiene el suyo."""
@@ -228,9 +225,6 @@ class FichaTecnicaTejidoSgi(models.Model):
 
     sgi_reading_ids = fields.One2many('sgi.dev.process.reading', 'tejido_id', string="Valores de la corrida")
 
-    def _sgi_product(self):
-        return self.product_proceso_id
-
     def _sgi_reading_parent_field(self):
         return 'tejido_id'
 
@@ -249,9 +243,6 @@ class FichaTecnicaAcabadoSgi(models.Model):
     sgi_tint_validated_by_id = fields.Many2one('res.users', string="Validó la tintorería (Supervisor Tintorería)",
                                                readonly=True, copy=False)
     sgi_tint_validated_date = fields.Datetime(string="Tintorería validada el", readonly=True, copy=False)
-
-    def _sgi_product(self):
-        return self.product_acabado_id
 
     def _sgi_reading_parent_field(self):
         return 'acabado_id'

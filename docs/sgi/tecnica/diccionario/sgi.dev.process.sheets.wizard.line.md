@@ -12,15 +12,15 @@ Archivos: `addons/quimibond_sgi/models/sgi_dev_fabric_sheet.py`.
 
 | Campo | Tipo | Etiqueta | Ayuda | Req. | Relación | Cálculo | Grupos | Dónde |
 |---|---|---|---|---|---|---|---|---|
-| `acabado_id` | Many2one | Ficha de acabado |  |  | `ficha.tecnica.acabado` |  |  | `addons/quimibond_sgi/models/sgi_dev_fabric_sheet.py:423` |
-| `can_create` | Boolean |  |  |  |  | compute `_compute_status`, sin guardar |  | `addons/quimibond_sgi/models/sgi_dev_fabric_sheet.py:425` |
-| `has_sheet` | Boolean |  |  |  |  | compute `_compute_status`, sin guardar |  | `addons/quimibond_sgi/models/sgi_dev_fabric_sheet.py:424` |
-| `product_id` | Many2one | Artículo |  | sí | `product.product` |  |  | `addons/quimibond_sgi/models/sgi_dev_fabric_sheet.py:421` |
-| `sequence` | Integer |  |  |  |  |  |  | `addons/quimibond_sgi/models/sgi_dev_fabric_sheet.py:419` |
-| `stage` | Selection | Etapa |  | sí |  |  |  | `addons/quimibond_sgi/models/sgi_dev_fabric_sheet.py:420` |
-| `status` | Char | Estado |  |  |  | compute `_compute_status`, sin guardar |  | `addons/quimibond_sgi/models/sgi_dev_fabric_sheet.py:426` |
-| `tejido_id` | Many2one | Ficha de tejido |  |  | `ficha.tecnica.tejido` |  |  | `addons/quimibond_sgi/models/sgi_dev_fabric_sheet.py:422` |
-| `wizard_id` | Many2one |  |  | sí | `sgi.dev.process.sheets.wizard` |  |  | `addons/quimibond_sgi/models/sgi_dev_fabric_sheet.py:418` |
+| `acabado_id` | Many2one | Ficha de acabado |  |  | `ficha.tecnica.acabado` |  |  | `addons/quimibond_sgi/models/sgi_dev_fabric_sheet.py:414` |
+| `can_create` | Boolean |  |  |  |  | compute `_compute_status`, sin guardar |  | `addons/quimibond_sgi/models/sgi_dev_fabric_sheet.py:416` |
+| `has_sheet` | Boolean |  |  |  |  | compute `_compute_status`, sin guardar |  | `addons/quimibond_sgi/models/sgi_dev_fabric_sheet.py:415` |
+| `product_id` | Many2one | Artículo |  | sí | `product.product` |  |  | `addons/quimibond_sgi/models/sgi_dev_fabric_sheet.py:412` |
+| `sequence` | Integer |  |  |  |  |  |  | `addons/quimibond_sgi/models/sgi_dev_fabric_sheet.py:410` |
+| `stage` | Selection | Etapa |  | sí |  |  |  | `addons/quimibond_sgi/models/sgi_dev_fabric_sheet.py:411` |
+| `status` | Char | Estado |  |  |  | compute `_compute_status`, sin guardar |  | `addons/quimibond_sgi/models/sgi_dev_fabric_sheet.py:417` |
+| `tejido_id` | Many2one | Ficha de tejido |  |  | `ficha.tecnica.tejido` |  |  | `addons/quimibond_sgi/models/sgi_dev_fabric_sheet.py:413` |
+| `wizard_id` | Many2one |  |  | sí | `sgi.dev.process.sheets.wizard` |  |  | `addons/quimibond_sgi/models/sgi_dev_fabric_sheet.py:409` |
 
 ## Métodos públicos (1)
 

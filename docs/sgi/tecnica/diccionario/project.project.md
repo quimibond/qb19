@@ -24,8 +24,8 @@ Archivos: `addons/quimibond_sgi/models/sgi_dev_analysis.py`, `addons/quimibond_s
 | `sgi_dev_can_review_approve` | Boolean | Puede aprobar análisis y factibilidad | Quien aprueba C1.02 / C1.03 según el SGI (o cualquiera si el SGI no lo tiene configurado). |  |  | compute `_compute_sgi_dev_button_access`, sin guardar |  | `addons/quimibond_sgi/models/sgi_dev_buttons.py:31` |
 | `sgi_dev_change_request_count` | Integer |  |  |  |  | compute `_compute_sgi_dev_change_request_count`, sin guardar |  | `addons/quimibond_sgi/models/sgi_dev_change.py:175` |
 | `sgi_dev_change_request_ids` | One2many | Solicitudes de modificación | Cada cambio que pide el cliente o que no dio el resultado esperado: causa, 5 porqués, solución y fases afectadas. Al firmarla Dirección de Operaciones se abre la revisión siguiente y se vuelve a la muestra; los cambios a la especificación quedan en la bitácora. |  | `sgi.dev.change.request` |  |  | `addons/quimibond_sgi/models/sgi_dev_change.py:171` |
-| `sgi_dev_coa_count` | Integer |  |  |  |  | compute `_compute_sgi_dev_coa_count`, sin guardar |  | `addons/quimibond_sgi/models/sgi_dev_coa.py:226` |
-| `sgi_dev_coa_ids` | One2many | Reportes de conformidad |  |  | `sgi.dev.coa` |  |  | `addons/quimibond_sgi/models/sgi_dev_coa.py:225` |
+| `sgi_dev_coa_count` | Integer |  |  |  |  | compute `_compute_sgi_dev_coa_count`, sin guardar |  | `addons/quimibond_sgi/models/sgi_dev_coa.py:220` |
+| `sgi_dev_coa_ids` | One2many | Reportes de conformidad |  |  | `sgi.dev.coa` |  |  | `addons/quimibond_sgi/models/sgi_dev_coa.py:219` |
 | `sgi_dev_code_acabado_code` | Char | Código acabado | Código propuesto del acabado (J). |  |  | compute `_compute_sgi_dev_codes`, sin guardar |  | `addons/quimibond_sgi/models/sgi_dev_product.py:202` |
 | `sgi_dev_code_acabado_id` | Many2one | Acabado (15-16) | Posiciones 15 y 16, opcionales: el acabado especial. |  | `ficha.tecnica.clave.codigo` |  |  | `addons/quimibond_sgi/models/sgi_dev_product.py:191` |
 | `sgi_dev_code_ancho` | Integer | Ancho acabado (12-14, cm) | Posiciones 12 a 14 del acabado: ancho de tela abierta en cm. Se toma de la tabla. |  |  |  |  | `addons/quimibond_sgi/models/sgi_dev_product.py:185` |
@@ -157,8 +157,8 @@ Archivos: `addons/quimibond_sgi/models/sgi_dev_analysis.py`, `addons/quimibond_s
 | `sgi_ft_folio` | Char | Folio FT | Folio del desarrollo (FT-039-2026). Lo asigna la secuencia al pasar a «Muestra»; un folio histórico se puede capturar a mano. |  |  |  |  | `addons/quimibond_sgi/models/sgi_dev_project.py:257` |
 | `sgi_is_ft` | Boolean | Desarrollo de producto | El proyecto es un desarrollo de producto (procedimiento C1): habilita las pestañas de desarrollo, el folio FT, las etapas de avance y las mediciones del SGI. Las plantillas de Diseño y Desarrollo ya lo traen marcado. |  |  |  |  | `addons/quimibond_sgi/models/sgi_dev_request.py:29` |
 | `sgi_is_improvement` | Boolean | Proyecto de mejora SGI |  |  |  |  |  | `addons/quimibond_sgi/models/sgi_improvement.py:9` |
-| `sgi_ppap_count` | Integer | PPAP del desarrollo |  |  |  | compute `_compute_sgi_ppap_count`, sin guardar |  | `addons/quimibond_sgi/models/sgi_ppap_auto.py:817` |
-| `sgi_ppap_ids` | One2many | PPAP |  |  | `sgi.ppap` |  |  | `addons/quimibond_sgi/models/sgi_ppap_auto.py:816` |
+| `sgi_ppap_count` | Integer | PPAP del desarrollo |  |  |  | compute `_compute_sgi_ppap_count`, sin guardar |  | `addons/quimibond_sgi/models/sgi_ppap_auto.py:819` |
+| `sgi_ppap_ids` | One2many | PPAP |  |  | `sgi.ppap` |  |  | `addons/quimibond_sgi/models/sgi_ppap_auto.py:818` |
 
 ## Métodos públicos (57)
 

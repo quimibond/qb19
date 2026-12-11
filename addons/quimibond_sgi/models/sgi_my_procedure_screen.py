@@ -413,12 +413,6 @@ class SgiActivityRoleMyProcedureScreen(models.Model):
         self.ensure_one()
         return self.activity_id.sudo().action_open_odoo()
 
-    def action_mp_instruction(self):
-        """«Ver instructivo»: el archivo del IT de la actividad."""
-        self.ensure_one()
-        return self.activity_id.action_open_instruction()
-
-
 class SgiMyProcedure(models.TransientModel):
     """Pantalla de Mi procedimiento de una persona o un puesto: actividades por rol, documentos,
     indicadores, EPP y acuse. Se arma al abrirla."""

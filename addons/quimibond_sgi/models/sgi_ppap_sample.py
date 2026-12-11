@@ -188,11 +188,14 @@ class SgiPpapSampleFill(models.Model):
             return (None, False, note + " NO OK: %s; explíquelo en el PSW." % ", ".join(bad.mapped('name')))
         return (None, 'listo', note + " Todas OK.")
 
-    def _sgi_prod_fallback(self, found, dimensional):
-        """57.210.0: sin resultados del desarrollo, primero la tabla de 10 rollos; si no hay, la estadística."""
+    def _sgi_prod_fallback(self, found, dimensional, project=None):
+        """57.210.0: sin resultados del desarrollo, primero la tabla de 10 rollos; si no hay, la estadística.
+        57.215.0: un no conforme de la corrida del desarrollo tampoco se tapa con la tabla."""
         if found and found[1]:
             return found
-        prod = super()._sgi_prod_fallback(found, dimensional)
+        if self._sgi_dev_no_conforme(project, dimensional):
+            return found
+        prod = super()._sgi_prod_fallback(found, dimensional, project)
         table = self._sgi_sample_found(dimensional)
         if not table:
             return prod

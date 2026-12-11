@@ -67,13 +67,12 @@ Archivos: `addons/quimibond_sgi/models/sgi_catalog.py`, `addons/quimibond_sgi/mo
 | `substitute_job_id` | Many2one | Suplente (puesto) | Solo para «Aprueba»: puesto que también aprueba, nombrado por Dirección. Vacío = sin suplente. Si el titular es quien pide o ejecuta, aprueba el suplente; sin suplente nadie aprueba y el SGI avisa. La aprobación nunca sube sola al jefe. |  | `hr.job` |  |  | `addons/quimibond_sgi/models/sgi_catalog.py:178` |
 | `target_type` | Selection | Asignado a | A quién toca: un puesto, una familia de puestos o un rol relativo (el solicitante, quien detecta, el dueño del proceso…). | sí |  |  |  | `addons/quimibond_sgi/models/sgi_catalog.py:147` |
 
-## Métodos públicos (17)
+## Métodos públicos (16)
 
 | Método | Qué hace (docstring) |
 |---|---|
 | `action_mp_article` | «Leer en Conocimiento». |
 | `action_mp_go` | «Ir a hacerlo»: el menú real de Odoo donde se ejecuta el paso. |
-| `action_mp_instruction` | «Ver instructivo»: el archivo del IT de la actividad. |
 | `action_mp_propose_change` | — |
 | `action_open_activity` | — |
 | `action_sgi_activate_suggested` | «Activar las sugeridas como solicitud»: las aprobaciones sin configurar cuya sugerencia es una solicitud en Aprobaciones (no bloquean ningún botón) se activan de una vez. Las de botón quedan para el … |
