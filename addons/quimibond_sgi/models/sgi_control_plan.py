@@ -103,7 +103,11 @@ class QualityPoint(models.Model):
         spec = self.sgi_cp_spec or ''
         if not spec and self.test_type == 'measure' and (self.tolerance_min or self.tolerance_max):
             unit = (" %s" % self.norm_unit) if self.norm_unit else ''
-            spec = "%s%s (%s a %s)" % (self.norm, unit, self.tolerance_min, self.tolerance_max)
+            if self.tolerance_min > 0 and not self.tolerance_max:
+                # «MIN x» de los libros de Calidad: mínima x, máxima 0 = sin máximo.
+                spec = "mín. %s%s" % (self.tolerance_min, unit)
+            else:
+                spec = "%s%s (%s a %s)" % (self.norm, unit, self.tolerance_min, self.tolerance_max)
         sample = self.sgi_cp_sample_size or ''
         if not sample and self.measure_frequency_type == 'all':
             sample = "100 %"

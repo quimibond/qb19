@@ -64,3 +64,7 @@ class TestControlPlanAiag(TransactionCase):
                      'Método de control', 'Responsable de la reacción'):
             self.assertIn(text, html)
         self.assertLess(html.index('Tejido'), html.index('Libro de Rama'))
+
+    def test_05_minimo_sin_maximo(self):
+        point = self._point(norm=80, tolerance_min=70, tolerance_max=0)
+        self.assertEqual(point._sgi_cp_row()['spec'], 'mín. 70.0')
