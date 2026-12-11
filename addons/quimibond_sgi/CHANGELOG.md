@@ -14,6 +14,12 @@ Secciones posibles dentro de una entrada: Agregado, Cambiado, Corregido,
 Retirado, Seguridad, Migración, Datos de producción.
 
 
+## 19.0.57.214.1 — 2026-12-11
+
+### Corregido
+
+- Plan de control AIAG impreso: un punto con «MIN x» de los libros de Calidad (tolerancia mínima x, máxima 0) se imprimía «(70 a 0)»; ahora dice «mín. 70». En main hay 12 puntos así (elongaciones de Rama).
+
 ## 19.0.57.214.0 — 2026-12-11
 
 AMEF con las columnas del manual AIAG-VDA (Jose, 11-dic: «Los dos», después del plan de control).
