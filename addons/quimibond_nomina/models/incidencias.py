@@ -61,6 +61,7 @@ CAMPOS_SUMA = ('horas_base', 'faltas', 'falta_horas', 'incap_dias', 'horas_sin_g
                'salidas_antes', 'salida_min', 'extra_horas', 'he_propuestas', 'dias_con_extra', 'dom_horas',
                'comida_min', 'comidas_largas', 'festivos_trabajados')
 ESTADOS_CHECADA_FUERA = ('ignorada', 'sin_empleado', 'error')
+MINUTOS_MARCA_REPETIDA = 2      # una asistencia a mano a menos de esto de una checada es la misma
 CODIGOS_INCAPACIDAD = ('LEAVE1000', 'LEAVE1100', 'LEAVE1200')
 CODIGO_SIN_GOCE = 'LEAVE90'
 CODIGO_VACACIONES = 'LEAVE120'
@@ -357,7 +358,33 @@ class QbNominaIncidencias(models.Model):
         for ch in checadas:
             local = ch.timestamp.replace(tzinfo=timezone.utc).astimezone(zona).replace(tzinfo=None)
             marcas[ch.employee_id.id].append(local)
+        # Lo que RH captura a mano en Asistencias (olvidó checar) también cuenta (1.56.0, RH 11-dic-2026: la
+        # asistencia del 23-nov de Q-126 no le quitaba la falta): la entrada que no puso el checador y la salida
+        # que no puso el checador ni el cierre en cero.
+        for emp_id, hora in self._marcas_capturadas(empleados, desde, hasta):
+            local = hora.replace(tzinfo=timezone.utc).astimezone(zona).replace(tzinfo=None)
+            if not any(abs((m - local).total_seconds()) < MINUTOS_MARCA_REPETIDA * 60 for m in marcas[emp_id]):
+                marcas[emp_id].append(local)
+        for emp_id in marcas:
+            marcas[emp_id].sort()
         return marcas
+
+    def _marcas_capturadas(self, empleados, desde, hasta):
+        """``[(employee_id, hora UTC)]`` de las asistencias capturadas a mano entre ``desde`` y ``hasta``."""
+        asistencias = self.env['hr.attendance'].sudo().search([
+            ('employee_id', 'in', empleados.ids),
+            ('check_in', '>=', desde), ('check_in', '<', hasta),
+            '|', ('in_mode', '!=', 'checador'), ('out_mode', 'not in', ('checador', 'technical')),
+        ])
+        horas = []
+        for a in asistencias:
+            if a.in_mode != 'checador':
+                horas.append((a.employee_id.id, a.check_in))
+            # Una asistencia cerrada en cero (salida = entrada) no es salida: es una checada que quedó sola.
+            if (a.check_out and a.out_mode not in ('checador', 'technical')
+                    and (a.check_out - a.check_in).total_seconds() >= 60):
+                horas.append((a.employee_id.id, a.check_out))
+        return horas
 
     def _ausencias(self, empleados, programado_por_empleado, lunes=None):
         """``{employee_id: {date: (código, horas_sin_goce)}}`` de las ausencias aprobadas."""
@@ -395,17 +422,20 @@ class QbNominaIncidencias(models.Model):
 
     def _turno_semana(self, empleado, version, marcas, ausencias, hoy, lunes=None):
         """``(código, nota)``: el turno con que se mide la semana. El del checador, con el de RH como
-        confirmación; si no coinciden gana el del checador y queda la nota. Sin checadas, el de RH."""
+        confirmación; si no coinciden gana el del checador y queda la nota, salvo que RH lo tenga en «Turno
+        fijo»: entonces manda el de RH. Sin checadas, el de RH."""
         rh = empleado.sudo().qb_turno or None
         codigo, _puntajes = calc.inferir_turno(
             lunes or self.fecha_inicio, marcas, ausencias, version.contract_date_start, version.contract_date_end,
             hoy, preferido=rh)
         if not codigo:
             return rh, None
+        if rh and codigo != rh and empleado.sudo().qb_turno_fijo:
+            # Turno fijo (1.56.0, Jose 11-dic-2026): manda el de RH. Q-91 checó dos jornadas de 12 h la semana
+            # del 23-nov, el checador lo midió en el 3 (4 de 5 días) y de sus dos faltas solo contaba una.
+            return rh, _("Turno %(r)s (fijo, de RH); el checador lo veía en el %(c)s", r=rh, c=codigo)
         if rh and codigo != rh:
-            fijo = _(" (turno fijo)") if empleado.sudo().qb_turno_fijo else ""
-            return codigo, _("Turno %(c)s según checador; RH lo tiene en el %(r)s%(f)s",
-                             c=codigo, r=rh, f=fijo)
+            return codigo, _("Turno %(c)s según checador; RH lo tiene en el %(r)s", c=codigo, r=rh)
         if not rh:
             return codigo, _("Turno %(c)s según checador; RH no le tiene turno", c=codigo)
         return codigo, None
