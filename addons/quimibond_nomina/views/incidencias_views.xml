@@ -10,6 +10,7 @@
                 <field name="name"/>
                 <field name="nomina"/>
                 <field name="fecha_inicio"/>
+                <field name="desde" optional="show"/>
                 <field name="corte" optional="show"/>
                 <field name="n_lineas"/>
                 <field name="n_faltas"/>
@@ -35,7 +36,10 @@
                             invisible="state != 'borrador' or not linea_ids"/>
                     <button name="action_pasar_a_recibos" type="object" string="Pasar a recibos" class="btn-primary"
                             invisible="state != 'revisada'"
-                            confirm="Se crea la corrida si no hay, se crean los recibos que falten con el contrato vigente, se escriben FALTAS, HE_DOBLE, H_SENCILLA, DOM, HE_DIAS y FESTIVO y se recalculan. No se valida nada. ¿Continuar?"/>
+                            confirm="Se crea la corrida si no hay, se crean los recibos que falten con el contrato vigente, se escriben FALTAS, HE_DOBLE, H_SENCILLA, DOM, HE_DIAS, FESTIVO y VALES y se recalculan. No se valida nada. ¿Continuar?"/>
+                    <button name="action_importar_movimientos" type="object" string="Vales de despensa"
+                            invisible="state == 'pasada' or not linea_ids"
+                            help="Importar la plantilla «Movimientos a la nómina» de NOI o poner el mismo importe a todos."/>
                     <button name="action_borrador" type="object" string="Regresar a borrador"
                             invisible="state == 'borrador'"/>
                     <field name="state" widget="statusbar"/>
@@ -49,6 +53,7 @@
                             <field name="nomina" readonly="state != 'borrador' or linea_ids"/>
                             <field name="fecha_inicio" readonly="state != 'borrador'"/>
                             <field name="fecha_fin"/>
+                            <field name="desde" readonly="state != 'borrador'" invisible="nomina == 'semanal'"/>
                             <field name="corte" readonly="state != 'borrador'"/>
                             <field name="corte_aplicado" invisible="not corte_aplicado"/>
                             <field name="pendientes_desde" invisible="not pendientes_desde"/>
@@ -65,6 +70,11 @@
                     <div class="alert alert-info mb-3" role="status" invisible="linea_ids">
                         Elija la nómina (semanal, quincenal Toluca o quincenal CDMX), el lunes de la semana o el
                         1 o 16 de la quincena, y use «Generar desde el checador».
+                    </div>
+                    <div class="alert alert-secondary mb-3" role="status" invisible="nomina == 'semanal'">
+                        La quincena se paga completa y las incidencias del checador (faltas, retardos, tiempo
+                        extra, prima dominical, festivos) se cuentan desfasadas, como en NOI: de «Incidencias
+                        desde» al corte (la del 1 al 15, del 23 del mes anterior al 7; la del 16, del 8 al 22).
                     </div>
                     <div class="alert alert-secondary mb-3" role="status" invisible="not pendientes_desde">
                         Esta lista paga la semana hasta el corte y, además, lo de la semana anterior desde
@@ -114,6 +124,7 @@
                             <field name="ant_he" readonly="1" sum="HE sem. anterior" optional="show" column_invisible="parent.nomina != 'semanal'"/>
                             <field name="ant_dom" readonly="1" sum="Prima dominical sem. anterior" optional="hide" column_invisible="parent.nomina != 'semanal'"/>
                             <field name="ant_festivos" readonly="1" optional="hide" column_invisible="parent.nomina != 'semanal'"/>
+                            <field name="vales" sum="Vales de despensa" optional="show"/>
                             <field name="sin_checadas" readonly="1" optional="hide"/>
                             <field name="proyectado" readonly="1" optional="hide"/>
                             <field name="observaciones" optional="show"/>
@@ -185,6 +196,7 @@
                 <field name="he_autorizadas" sum="HE autorizadas"/>
                 <field name="dom_horas" sum="Prima dominical"/>
                 <field name="comidas_largas" sum="Comidas largas" optional="show"/>
+                <field name="vales" sum="Vales de despensa" optional="show"/>
                 <field name="observaciones" optional="show"/>
             </list>
         </field>
@@ -221,6 +233,39 @@
         <field name="name">Incidencias por persona</field>
         <field name="res_model">qb.nomina.incidencias.linea</field>
         <field name="view_mode">list</field>
+    </record>
+
+    <!-- Vales de despensa a varios trabajadores (1.54.0). -->
+    <record id="view_qb_nomina_incidencias_importar_form" model="ir.ui.view">
+        <field name="name">qb.nomina.incidencias.importar.form</field>
+        <field name="model">qb.nomina.incidencias.importar</field>
+        <field name="arch" type="xml">
+            <form>
+                <group>
+                    <field name="incidencias_id" readonly="1"/>
+                    <field name="modo" widget="radio"/>
+                    <field name="archivo" filename="archivo_nombre" invisible="modo != 'archivo'"
+                           required="modo == 'archivo'"/>
+                    <field name="archivo_nombre" invisible="1"/>
+                    <field name="reemplazar" invisible="modo != 'archivo'"/>
+                    <field name="importe" invisible="modo != 'todos'" required="modo == 'todos'"/>
+                </group>
+                <div class="alert alert-info" role="status" invisible="modo != 'archivo'">
+                    La misma plantilla de NOI («Movimientos a la nómina»): una fila por trabajador con
+                    «Clave trabajador» (el número, sin S-, Q- ni C-: lo pone la lista), «Per/Ded» = P,
+                    «Núm Per/Ded» = 14 y «Monto o fórmula» con el importe. Las demás columnas no se usan.
+                    Excel (.xls, .xlsx) o CSV.
+                </div>
+                <div class="alert alert-secondary" role="status">
+                    Se llena la columna «Vales de despensa» de la lista; «Pasar a recibos» la escribe en la
+                    entrada VALES de cada recibo. Se puede corregir a mano en la lista antes de pasarla.
+                </div>
+                <footer>
+                    <button name="action_aplicar" type="object" string="Cargar" class="btn-primary"/>
+                    <button string="Cancelar" special="cancel"/>
+                </footer>
+            </form>
+        </field>
     </record>
 
     <!-- ================= Menús =================

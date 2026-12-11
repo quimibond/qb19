@@ -57,6 +57,9 @@ artículo y no duplica rollos.
   **borrador** con los puntos que salieron de sus libros (Rama e Inspección). Nunca vigente solo: Calidad completa
   criticidad, equipo de medición y plan de reacción, y lo libera. El criterio de muestreo va en la nota del plan desde
   el parámetro `qb_calidad_drive.plan_muestreo` (vacío: «por definir»).
+* Desde 1.0.8 la «# ORDEN» del libro solo liga una orden de fabricación del mismo artículo (o su par con «I»): hay
+  órdenes llamadas «1» a «5» de otros productos y ligar la medición a una hacía tronar la lectura de toda la carpeta.
+  Además, un libro que truena queda en «Error» con su motivo y los demás siguen.
 * Desde 1.0.7 la lectura no deja notas ni seguidores en el chatter de cada inspección (antes, «creado» de OdooBot por
   cada una: 235 mil mensajes en main) y «Leer ahora» del libro lo deja para la acción planificada en lugar de leerlo
   dentro de la petición (un libro grande se cortaba por tiempo).

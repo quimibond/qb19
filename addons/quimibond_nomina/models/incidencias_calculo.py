@@ -18,11 +18,14 @@ respuestas de RH del 20 y 21 de octubre de 2026:
   entrada de referencia**, la más cercana entre las entradas de la planta
   (07:00 y 19:00): el turno de 19:00 a 07:00 es del día en que entra.
 * **Falta**: un día con horario, dentro del contrato, sin turno y sin ausencia
-  registrada. Quita el día y 2 horas más de lunes a jueves (12 horas; el viernes
-  solo las 8), como la lista de RH; NOI lo descuenta como horas / 8.
+  registrada. Quita las horas que le tocaban ese día: las de su turno (12 en los
+  turnos de 12 horas, 10 de lunes a jueves y 8 el viernes en los turnos 1 y 2) o,
+  sin turno, las del horario. Así lo calcula RH en la lista F-P-A01-49 y NOI
+  (horas / 48 × 7 días; semana 51 de 2026: falta de martes en turno 2 = 10 h).
+  Hasta la 1.54.0 se sumaban 2 horas de castigo de lunes a jueves.
 * **Incapacidad** (ausencia del IMSS): «I», sin castigo; cuenta días naturales.
   **Vacaciones y permisos con goce**: el día se paga. **Permiso sin goce**: se
-  quitan sus horas, sin las 2 de castigo.
+  quitan sus horas.
 * **Retardo**: desde el minuto 1 después de la entrada de referencia (los 10
   minutos de tolerancia son para entrar a la planta, no para el premio). Las
   **salidas antes** no se descuentan (se reponen); solo se anotan.
@@ -132,8 +135,6 @@ SEPARACION_TURNOS = timedelta(hours=8)
 TURNO_MAX = timedelta(hours=16)
 DUPLICADA = timedelta(minutes=2)    # checó dos veces seguidas: es la misma checada
 ENTRADAS_DEFAULT = (time(7, 0), time(19, 0))
-HORAS_CASTIGO_FALTA = 2          # lunes a jueves, como la lista de RH
-DIA_SIN_CASTIGO = 4              # viernes: la falta quita solo las horas del día
 COMIDA_MAX_DEFAULT = 60          # minutos de comida antes de anotar «comida larga»
 HE_DOBLES_TOPE = 9               # por semana (LFT art. 66-68)
 DOM_TOPE = 12.0                  # horas de prima dominical por semana, como las paga RH
@@ -528,7 +529,8 @@ def calcular_semana(lunes, programado, marcas, ausencias=None, contrato_desde=No
         else:
             r['dias'][i] = '0'
             r['faltas'] += 1
-            r['falta_horas'] += prog + (HORAS_CASTIGO_FALTA if i < DIA_SIN_CASTIGO else 0)
+            # Las horas del turno ese día (12 en los de 12 horas); sin turno, las del horario.
+            r['falta_horas'] += del_turno[1] if del_turno else prog
             r['notas'].append('%s falta' % NOMBRES_DIA[i])
 
     # Turnos: retardos, salidas antes, tiempo extra y prima dominical.

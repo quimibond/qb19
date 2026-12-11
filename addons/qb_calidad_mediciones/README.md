@@ -13,6 +13,9 @@ Pedido de Dirección (10-dic-2026, «Todas»), revisado contra los libros de Dri
   se liga con los lotes del mismo artículo (o su par en kg, «I…») cuyo nombre es ese folio con esa letra. No confunde
   «200231» con «20023» (`models/calculos.py`, `lote_de_la_orden`). Comprobado: el lote «20023 J2» de WJ042Q22JNN160
   salió a TQ-1 en TL/OUT/13207.
+* **Un lote que se llama solo con un número no cuenta** (1.0.5): «1», «2»… son lotes de carga de inventario (producción
+  tiene 111, uno por artículo) y el «# ROLLO» del libro es el número de rollo de la orden; tomarlos ligaba órdenes
+  distintas al mismo lote. Se descartan y manda la orden del libro.
 * **Lo que anotó el laboratorio** queda en la medición: etapa (Rama o Inspección), especificación como viene en el libro
   («42 +5/-5», «MÁX -3»), orden, rollo, máquina de tejido, rama, operador de rama, laboratorista e hilo con su lote.
 * Calidad → **Mediciones de los libros**: lista, carta (gráfica por fecha) y pivote, con filtros por etapa, fuera de
@@ -31,7 +34,7 @@ regla que `qb_calidad_drive` 1.0.3). El CoA y el Cpk usan solo el límite que ha
 Al pasar un libro se revisan sus mediciones con **fecha del libro** («FECHA» del rollo, campo `qb_fecha_libro`) desde
 `qb_calidad_mediciones.alertas_desde` hasta hoy (se pone sola con la fecha de instalación: el historial no avisa;
 vaciarlo apaga los avisos). Un rollo sin fecha en el libro (o con una que no se entiende) no avisa ni entra a la carta
-ni al tablero de capacidad: su fecha de medición sería la de la lectura (en main, 10-dic-2026, eso abrió ~10,500 avisos
+ni al tablero de capacidad (desde 1.0.6, una fecha futura, como 2029 por 2025, queda vacía): su fecha de medición sería la de la lectura (en main, 10-dic-2026, eso abrió ~10,500 avisos
 de todo el historial; 1.0.3 los borra y vuelve a leer). Desde 1.0.4 los datos del rollo se escriben sin notas en el
 chatter de la inspección:
 

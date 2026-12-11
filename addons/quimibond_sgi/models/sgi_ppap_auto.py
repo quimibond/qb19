@@ -575,7 +575,7 @@ class SgiPpapAuto(models.Model):
         """Si el desarrollo no da resultados, los de producción (mediciones de los puntos de control)."""
         if found and found[1]:
             return found
-        # 57.211.0: un resultado no conforme de la corrida del desarrollo no se tapa con las mediciones de
+        # 57.213.0: un resultado no conforme de la corrida del desarrollo no se tapa con las mediciones de
         # producción (salía «Listo» con la nota de producción). Solo la revalidación se dictamina con producción.
         if self._sgi_dev_no_conforme(project, dimensional):
             return found

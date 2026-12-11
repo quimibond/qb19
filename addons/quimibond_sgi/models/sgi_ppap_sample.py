@@ -190,7 +190,7 @@ class SgiPpapSampleFill(models.Model):
 
     def _sgi_prod_fallback(self, found, dimensional, project=None):
         """57.210.0: sin resultados del desarrollo, primero la tabla de 10 rollos; si no hay, la estadística.
-        57.211.0: un no conforme de la corrida del desarrollo tampoco se tapa con la tabla."""
+        57.213.0: un no conforme de la corrida del desarrollo tampoco se tapa con la tabla."""
         if found and found[1]:
             return found
         if self._sgi_dev_no_conforme(project, dimensional):

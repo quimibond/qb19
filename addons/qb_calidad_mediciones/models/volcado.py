@@ -53,6 +53,11 @@ class QbCalidadVolcado(models.AbstractModel):
     def _qb_rollo(self, rollo):
         lote, orden = super()._qb_rollo(rollo)
         producto = self.env['product.product'].browse(self.env.context.get('qb_volcado_producto'))
+        # Un lote que se llama solo con un número («1», «2») no es el del rollo: son lotes de carga de inventario
+        # (producción tiene 111, uno por artículo) y el «# ROLLO» del libro es el número de rollo de la orden. En main
+        # ligaba 8,500 mediciones de órdenes distintas al lote «1». Se descarta y manda la orden del libro.
+        if lote and all(nombre.strip().isdigit() for nombre in lote.mapped('name')):
+            lote = self.env['stock.lot']
         if not lote and rollo.get('orden') and producto:
             lote = self._qb_lote_por_orden(rollo['orden'], producto)
         return lote, orden
@@ -70,6 +75,7 @@ class QbCalidadVolcado(models.AbstractModel):
     def _qb_completar_datos(self, celdas, tipo, ref_base):
         """Etapa, especificación y datos del rollo en las inspecciones que salieron de este libro."""
         caracteristicas, rollos = lector.leer_captura(celdas)
+        hoy = fields.Date.context_today(self)
         specs = {car['nombre']: car['spec'] or False for car in caracteristicas}
         # Sin seguimiento ni notas en el chatter: son datos del libro, no cambios de una persona.
         checks = self.env['quality.check'].sudo().with_context(tracking_disable=True, mail_notrack=True).search(
@@ -82,7 +88,9 @@ class QbCalidadVolcado(models.AbstractModel):
             vals = {campo: (str(rollo.get(clave)).strip() if rollo.get(clave) not in (None, '') else False)
                     for clave, campo in DATOS_ROLLO.items()}
             vals['qb_etapa'] = tipo
-            vals['qb_fecha_libro'] = rollo['fecha'] if isinstance(rollo.get('fecha'), date) else False
+            # Una fecha futura es de captura (2029 por 2025): queda vacía, como el control_date de Drive (1.0.6).
+            fecha = rollo.get('fecha')
+            vals['qb_fecha_libro'] = fecha if isinstance(fecha, date) and fecha <= hoy else False
             for check, car in por_columna.get(lector.col_a_letras(rollo['columna']), []):
                 nuevos = dict(vals, qb_especificacion=specs.get(car, False))
                 cambio = {k: v for k, v in nuevos.items() if (check[k] or False) != v}
