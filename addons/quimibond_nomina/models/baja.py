@@ -82,7 +82,7 @@ result = round(acumulado + fap + fae, 2)
 # Pago adicional negociado como gratificación (Jose, 9-dic-2026, por recomendación del abogado:
 # así lo paga NOI y evita problemas en una demanda o revisión de la STPS). Ingreso ordinario
 # gravado: entra a la regla ISR del recibo, no a ISR_SEP ni a la exención de 90 UMA.
-FORMULA_GRATIF = """# Gratificación por terminación (pago adicional negociado), quimibond_nomina 1.54.0.
+FORMULA_GRATIF = """# Gratificación por terminación (pago adicional negociado), quimibond_nomina 1.55.0.
 result = round(sum(l.amount for l in payslip.input_line_ids if l.input_type_id.code == 'FIN_GRATIF'), 2)
 """
 
@@ -782,7 +782,7 @@ class HrPayslip(models.Model):
                     _logger.info('quimibond_nomina: regla FONDO_FIN creada en %s', ESTRUCTURA_FINIQUITO)
         if 'GRATIF_FIN' not in existentes:
             # Copia de INDEM_TAX (prestación gravada) con otra fórmula, concepto P038 «Otros ingresos
-            # por salarios» y la cuenta 501.06.28 «Gratificación / bono» si existen (1.54.0).
+            # por salarios» y la cuenta 501.06.28 «Gratificación / bono» si existen (1.55.0).
             origen = Rule.search([('struct_id', '=', fin.id), ('code', '=', 'INDEM_TAX')], limit=1)
             if origen:
                 vals = {'code': 'GRATIF_FIN', 'sequence': 25, 'name': "Gratificación por terminación",
