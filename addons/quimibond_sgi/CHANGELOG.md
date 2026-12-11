@@ -14,7 +14,7 @@ Secciones posibles dentro de una entrada: Agregado, Cambiado, Corregido,
 Retirado, Seguridad, Migración, Datos de producción.
 
 
-## 19.0.57.214.0 — 2026-12-11
+## 19.0.57.215.0 — 2026-12-11
 
 Revisión del SGI por persona (Jose, 9-dic): la firma electrónica es donde la gente deja la evidencia que el SGI buscaba en módulos que no se usan.
 
@@ -29,7 +29,17 @@ Revisión del SGI por persona (Jose, 9-dic): la firma electrónica es donde la g
 
 ### Migración
 
-- `migrations/19.0.57.214.0/post-migrate.py` corre `_sgi_conectar()` otra vez y luego `_sgi_auto_close()`. Idempotente.
+- `migrations/19.0.57.215.0/post-migrate.py` corre `_sgi_conectar()` otra vez y luego `_sgi_auto_close()`. Idempotente.
+
+## 19.0.57.214.0 — 2026-12-11
+
+AMEF con las columnas del manual AIAG-VDA (Jose, 11-dic: «Los dos», después del plan de control).
+
+- Modo de falla: elemento del proceso, tipo 4M y elemento de trabajo, las tres funciones del paso 3, controles de prevención (PC) y de detección (DC) por separado («Controles actuales» se queda y el formato lo usa si no hay DC), característica especial y Prioridad de Acción (AP) antes y después de las acciones.
+- AMEF: cliente, modelo o plataforma, fecha de revisión, responsable del proceso, nivel de confidencialidad y conteo de AP alta.
+- Tabla «Prioridad de acción del AMEF» (SGI → Configuración, modelo `sgi.fmea.ap.rule`): se instala vacía y la llena Calidad con el manual (las plantillas que se recibieron traen la tabla rota, #REF!). Gana el primer renglón que aplica; sin renglón no hay AP. Al cambiar la tabla se recalculan los renglones.
+- Para marcar vigente un AMEF, un modo de falla con AP alta necesita acción o justificación escrita. El candado del NPR sigue igual.
+- El formato impreso del AMEF pasa al formato AIAG-VDA en carta horizontal (también en el paquete PPAP).
 
 ## 19.0.57.213.0 — 2026-12-11
 
