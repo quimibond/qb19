@@ -212,3 +212,47 @@ def rendimiento(peso_gm2, ancho_m):
     if not peso_gm2 or not ancho_m:
         return None
     return 1000.0 / (peso_gm2 * ancho_m)
+
+
+# --------------------------------------------------------------------------------------------- ancho relajado
+def es_ancho_de_tela(caracteristica):
+    """El ancho del libro («ANCHO DE TELA», «ANCHO DE TELA RELAJADA», con o sin « · RAMA»). No el encogimiento ni la
+    elongación a lo ancho."""
+    nombre = str(caracteristica or '').strip().upper()
+    return nombre.startswith('ANCHO DE TELA')
+
+
+def limites_spec_ficha(limite, nominal, mas, menos, en_pct=False, minimo=0.0, maximo=0.0):
+    """(nominal, LIE, LSE) de un renglón de la pestaña Características de la ficha (``ficha.tecnica.spec``).
+
+    ``limite``: 'tol' (nominal ± tolerancia, en unidades o en % si ``en_pct``), 'range' (mínimo a máximo, nominal al
+    centro), 'max' o 'min' (un solo lado). None del lado que no tiene; sin datos, (None, None, None)."""
+    nominal, mas, menos = nominal or 0.0, mas or 0.0, menos or 0.0
+    minimo, maximo = minimo or 0.0, maximo or 0.0
+    if limite == 'range':
+        if not (minimo or maximo) or maximo < minimo:
+            return None, None, None
+        return round((minimo + maximo) / 2.0, 10), minimo, maximo
+    if limite == 'max':
+        return (None, None, maximo) if maximo else (None, None, None)
+    if limite == 'min':
+        return (None, minimo, None) if minimo else (None, None, None)
+    if not nominal or not (mas or menos):
+        return None, None, None
+    if en_pct:
+        mas, menos = nominal * mas / 100.0, nominal * menos / 100.0
+    return nominal, round(nominal - menos, 10), round(nominal + mas, 10)
+
+
+def texto_especificacion(nominal, lie, lse):
+    """Especificación como la escribe el libro, para que ``qb_calidad_drive.models.libro.especificacion`` la lea igual:
+    «1.71 +0.03/-0.025»; un solo lado, «MIN 1.6» o «MÁX 1.8»."""
+    if nominal is not None and lie is not None and lse is not None:
+        return '%g +%g/-%g' % (nominal, round(lse - nominal, 10), round(nominal - lie, 10))
+    if lie is not None and lse is not None:
+        return '%g – %g' % (lie, lse)
+    if lie is not None:
+        return 'MIN %g' % lie
+    if lse is not None:
+        return 'MÁX %g' % lse
+    return ''

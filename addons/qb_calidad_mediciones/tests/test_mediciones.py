@@ -137,3 +137,25 @@ class TestMediciones(TransactionCase):
         lineas = picking._qb_coa_lineas()
         self.assertEqual(lineas[0]['caracteristicas'][0]['dictamen'], 'conforme')
         self.assertEqual(lineas[0]['caracteristicas'][0]['n'], 2)
+
+    def test_05_ancho_contra_tela_relajada_de_la_ficha(self):
+        """1.0.7: el punto de ancho toma la tela relajada de la ficha (aquí simulada) en lugar del libro."""
+        Volcado = self.env['qb.calidad.volcado']
+        car = {'nombre': 'ANCHO DE TELA', 'unidad': 'm', 'metodo': 'MT002', 'spec': '1.6 +0.05/-0.02',
+               'nominal': 1.6, 'minimo': 1.58, 'maximo': 1.65}
+        rel = {'nominal': 1.71, 'lie': 1.685, 'lse': 1.74, 'ficha': 'WJ996MEDICION', 'texto': '1.71 +0.03/-0.025'}
+        with patch.object(type(Volcado), '_qb_ancho_relajado', lambda s, p: rel):
+            punto = Volcado._qb_punto(self.producto, car, 'inspeccion', 'Prueba', {})
+        self.assertAlmostEqual(punto.tolerance_min, 1.685)
+        self.assertAlmostEqual(punto.tolerance_max, 1.74)
+        self.assertEqual(Volcado._qb_limites(punto), (1.685, 1.74))
+        # Otra característica no se toca, y sin ficha el ancho se queda con el libro.
+        peso = dict(car, nombre='PESO', unidad='gr/m2', spec='38 +5/-3', nominal=38, minimo=35, maximo=43)
+        with patch.object(type(Volcado), '_qb_ancho_relajado', lambda s, p: rel):
+            punto_peso = Volcado._qb_punto(self.producto, peso, 'inspeccion', 'Prueba', {})
+        self.assertAlmostEqual(punto_peso.tolerance_max, 43)
+        otro = self.env['product.product'].create({'name': 'Sin ficha', 'default_code': 'WJ995SINFICHA'})
+        with patch.object(type(Volcado), '_qb_ancho_relajado', lambda s, p: None):
+            punto_libro = Volcado._qb_punto(otro, car, 'inspeccion', 'Prueba', {})
+        self.assertAlmostEqual(punto_libro.tolerance_min, 1.58)
+        self.assertAlmostEqual(punto_libro.tolerance_max, 1.65)

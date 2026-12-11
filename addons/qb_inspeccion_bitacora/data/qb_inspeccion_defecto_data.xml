@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Catálogo de defectos visuales de Calidad («Defectos_Inspeccion.xlsx», correo de Jose del 5-nov-2026). Calidad
+         lo edita en Calidad → Bitácora de Inspección → Defectos; una clave nueva de la bitácora se agrega sola
+         con «En el catálogo» apagado. -->
+    <data noupdate="1">
+        <record id="defecto_ad" model="qb.inspeccion.defecto"><field name="code">AD</field><field name="name">Anchos diferentes</field></record>
+        <record id="defecto_agu" model="qb.inspeccion.defecto"><field name="code">AGU</field><field name="name">Agujeros</field></record>
+        <record id="defecto_ap" model="qb.inspeccion.defecto"><field name="code">AP</field><field name="name">Aguja picando</field></record>
+        <record id="defecto_arg" model="qb.inspeccion.defecto"><field name="code">ARG</field><field name="name">Arrugas</field></record>
+        <record id="defecto_bdf" model="qb.inspeccion.defecto"><field name="code">BDF</field><field name="name">Baja solidez al frote</field></record>
+        <record id="defecto_brd" model="qb.inspeccion.defecto"><field name="code">BRD</field><field name="name">Barrado</field></record>
+        <record id="defecto_cas" model="qb.inspeccion.defecto"><field name="code">CAS</field><field name="name">Cascarilla</field></record>
+        <record id="defecto_cda" model="qb.inspeccion.defecto"><field name="code">CDA</field><field name="name">Caida</field></record>
+        <record id="defecto_con_r" model="qb.inspeccion.defecto"><field name="code">CON-R</field><field name="name">Contaminacion por rama</field></record>
+        <record id="defecto_da" model="qb.inspeccion.defecto"><field name="code">DA</field><field name="name">Desgaste de aguja</field></record>
+        <record id="defecto_ddt" model="qb.inspeccion.defecto"><field name="code">DDT</field><field name="name">Dibujo diferente de tejido</field></record>
+        <record id="defecto_dot" model="qb.inspeccion.defecto"><field name="code">DOT</field><field name="name">Dobles en el tejido</field></record>
+        <record id="defecto_dt" model="qb.inspeccion.defecto"><field name="code">DT</field><field name="name">Diferencia de tacto</field></record>
+        <record id="defecto_dtt" model="qb.inspeccion.defecto"><field name="code">DTT</field><field name="name">Diferencia de tensión de tejido</field></record>
+        <record id="defecto_ea" model="qb.inspeccion.defecto"><field name="code">EA</field><field name="name">Espesor alto</field></record>
+        <record id="defecto_eb" model="qb.inspeccion.defecto"><field name="code">EB</field><field name="name">Espesor bajo</field></record>
+        <record id="defecto_ec" model="qb.inspeccion.defecto"><field name="code">EC</field><field name="name">Empalme corto</field></record>
+        <record id="defecto_enca" model="qb.inspeccion.defecto"><field name="code">ENCA</field><field name="name">Encogimiento alto</field></record>
+        <record id="defecto_exe" model="qb.inspeccion.defecto"><field name="code">EXE</field><field name="name">Exceso de empalmes</field></record>
+        <record id="defecto_fh" model="qb.inspeccion.defecto"><field name="code">FH</field><field name="name">Falta de hilo</field></record>
+        <record id="defecto_ga" model="qb.inspeccion.defecto"><field name="code">GA</field><field name="name">Goma ancha</field></record>
+        <record id="defecto_gc" model="qb.inspeccion.defecto"><field name="code">GC</field><field name="name">Goma cristalizada</field></record>
+        <record id="defecto_gcr" model="qb.inspeccion.defecto"><field name="code">GCR</field><field name="name">Goma cruda</field></record>
+        <record id="defecto_gd" model="qb.inspeccion.defecto"><field name="code">GD</field><field name="name">Goma delgada</field></record>
+        <record id="defecto_hd" model="qb.inspeccion.defecto"><field name="code">HD</field><field name="name">Hilo delgado</field></record>
+        <record id="defecto_hdb" model="qb.inspeccion.defecto"><field name="code">HDB</field><field name="name">Hilo doble</field></record>
+        <record id="defecto_hdf" model="qb.inspeccion.defecto"><field name="code">HDF</field><field name="name">Hilo desfilamentado</field></record>
+        <record id="defecto_hg" model="qb.inspeccion.defecto"><field name="code">HG</field><field name="name">Hilo grueso</field></record>
+        <record id="defecto_hst" model="qb.inspeccion.defecto"><field name="code">HST</field><field name="name">Hilo sin tejer</field></record>
+        <record id="defecto_ht" model="qb.inspeccion.defecto"><field name="code">HT</field><field name="name">Hilo tenso</field></record>
+        <record id="defecto_idr" model="qb.inspeccion.defecto"><field name="code">IDR</field><field name="name">Inicio de rollo</field></record>
+        <record id="defecto_jls" model="qb.inspeccion.defecto"><field name="code">JLS</field><field name="name">Jalones</field></record>
+        <record id="defecto_lda" model="qb.inspeccion.defecto"><field name="code">LDA</field><field name="name">Linea de aceite</field></record>
+        <record id="defecto_ldc" model="qb.inspeccion.defecto"><field name="code">LDC</field><field name="name">Linea de color</field></record>
+        <record id="defecto_lna" model="qb.inspeccion.defecto"><field name="code">LNA</field><field name="name">Lunas</field></record>
+        <record id="defecto_lt" model="qb.inspeccion.defecto"><field name="code">LT</field><field name="name">Linea transparente</field></record>
+        <record id="defecto_map" model="qb.inspeccion.defecto"><field name="code">MAP</field><field name="name">Marcas de pelusa</field></record>
+        <record id="defecto_mb" model="qb.inspeccion.defecto"><field name="code">MB</field><field name="name">Manchas blancas</field></record>
+        <record id="defecto_mda" model="qb.inspeccion.defecto"><field name="code">MDA</field><field name="name">Manchas de aceite</field></record>
+        <record id="defecto_mdc" model="qb.inspeccion.defecto"><field name="code">MDC</field><field name="name">Manchas de color</field></record>
+        <record id="defecto_mdg" model="qb.inspeccion.defecto"><field name="code">MDG</field><field name="name">Manchas de grasa</field></record>
+        <record id="defecto_mdr" model="qb.inspeccion.defecto"><field name="code">MDR</field><field name="name">Manchas de resequedad</field></record>
+        <record id="defecto_merma" model="qb.inspeccion.defecto"><field name="code">MERMA</field><field name="name">Merma</field></record>
+        <record id="defecto_mll" model="qb.inspeccion.defecto"><field name="code">MLL</field><field name="name">Mallas</field></record>
+        <record id="defecto_mts" model="qb.inspeccion.defecto"><field name="code">MTS</field><field name="name">Motas</field></record>
+        <record id="defecto_omc" model="qb.inspeccion.defecto"><field name="code">OMC</field><field name="name">Orilla mal cortada</field></record>
+        <record id="defecto_ome" model="qb.inspeccion.defecto"><field name="code">OME</field><field name="name">Orilla mal ensartada</field></record>
+        <record id="defecto_osg" model="qb.inspeccion.defecto"><field name="code">OSG</field><field name="name">Orilla sin goma</field></record>
+        <record id="defecto_pa" model="qb.inspeccion.defecto"><field name="code">PA</field><field name="name">Peso alto</field></record>
+        <record id="defecto_pal" model="qb.inspeccion.defecto"><field name="code">PAL</field><field name="name">Palmeado</field></record>
+        <record id="defecto_pb" model="qb.inspeccion.defecto"><field name="code">PB</field><field name="name">Peso bajo</field></record>
+        <record id="defecto_pda" model="qb.inspeccion.defecto"><field name="code">PDA</field><field name="name">Puntos de aceite</field></record>
+        <record id="defecto_pdc" model="qb.inspeccion.defecto"><field name="code">PDC</field><field name="name">Puntos de color</field></record>
+        <record id="defecto_pdm" model="qb.inspeccion.defecto"><field name="code">PDM</field><field name="name">Paro de maquina (tejido)</field></record>
+        <record id="defecto_pdr" model="qb.inspeccion.defecto"><field name="code">PDR</field><field name="name">Paro de rama</field></record>
+        <record id="defecto_pil" model="qb.inspeccion.defecto"><field name="code">PIL</field><field name="name">Presencia de pilling</field></record>
+        <record id="defecto_plg" model="qb.inspeccion.defecto"><field name="code">PLG</field><field name="name">Pliegues</field></record>
+        <record id="defecto_pt" model="qb.inspeccion.defecto"><field name="code">PT</field><field name="name">Platina</field></record>
+        <record id="defecto_st" model="qb.inspeccion.defecto"><field name="code">ST</field><field name="name">Salto de hilo</field></record>
+        <record id="defecto_tde" model="qb.inspeccion.defecto"><field name="code">TDE</field><field name="name">Tensión de enrollado</field></record>
+        <record id="defecto_tlq" model="qb.inspeccion.defecto"><field name="code">TLQ</field><field name="name">Tela quebrada</field></record>
+        <record id="defecto_ts" model="qb.inspeccion.defecto"><field name="code">TS</field><field name="name">Tela sucia</field></record>
+        <record id="defecto_vmc" model="qb.inspeccion.defecto"><field name="code">VMC</field><field name="name">Orilla mal cortada (vmc)</field></record>
+        <record id="defecto_vto" model="qb.inspeccion.defecto"><field name="code">VTO</field><field name="name">Variación de tono</field></record>
+    </data>
+</odoo>

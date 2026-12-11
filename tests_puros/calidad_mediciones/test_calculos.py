@@ -111,3 +111,39 @@ def test_resumen_con_minimo():
     assert res['fuera'] == 1 and res['dictamen'] == 'no_conforme'
     assert calc.resumen([41, 45], 40.0, None)['dictamen'] == 'conforme'
     assert calc.resumen([41], None, None)['dictamen'] == 'sin_tolerancia'
+
+
+# Ancho de tela relajada de la ficha (Ventas, 10-dic-2026: el libro mide la tela relajada; el de venta es el del código).
+@pytest.mark.parametrize('nombre, esperado', [
+    ('ANCHO DE TELA', True), ('ANCHO DE TELA · RAMA', True), ('ANCHO DE TELA RELAJADA', True),
+    ('Ancho de tela relajada · rama', True), ('ENCOGIMIENTO ANCHO', False), ('ELONGACION ANCHO', False),
+    ('', False), (None, False),
+])
+def test_es_ancho_de_tela(nombre, esperado):
+    assert calc.es_ancho_de_tela(nombre) is esperado
+
+
+def test_limites_spec_ficha():
+    # WJ042Q22JNT160 en producción: 1.71 m +0.03 / −0.025.
+    assert calc.limites_spec_ficha('tol', 1.71, 0.03, 0.025) == (1.71, 1.685, 1.74)
+    assert calc.limites_spec_ficha('tol', 1.67, 0.02, 0.02) == (1.67, 1.65, 1.69)
+    assert calc.limites_spec_ficha('tol', 100, 2, 1, en_pct=True) == (100, 99.0, 102.0)
+    assert calc.limites_spec_ficha('range', 0, 0, 0, minimo=1.6, maximo=1.7) == (1.65, 1.6, 1.7)
+    assert calc.limites_spec_ficha('max', 0, 0, 0, maximo=1.8) == (None, None, 1.8)
+    assert calc.limites_spec_ficha('min', 0, 0, 0, minimo=1.6) == (None, 1.6, None)
+    # Sin tolerancia no hay límite: no se inventa.
+    assert calc.limites_spec_ficha('tol', 1.72, 0, 0) == (None, None, None)
+    assert calc.limites_spec_ficha('range', 0, 0, 0) == (None, None, None)
+
+
+def test_texto_especificacion_se_lee_igual():
+    import importlib.util as iu
+    ruta = os.path.join(os.path.dirname(__file__), '..', '..', 'addons', 'qb_calidad_drive', 'models', 'libro.py')
+    spec = iu.spec_from_file_location('qb_calidad_drive_libro', ruta)
+    libro = iu.module_from_spec(spec)
+    spec.loader.exec_module(libro)
+    texto = calc.texto_especificacion(1.71, 1.685, 1.74)
+    assert texto == '1.71 +0.03/-0.025'
+    assert libro.especificacion(texto) == (1.71, 1.685, 1.74)
+    assert calc.texto_especificacion(None, 1.6, None) == 'MIN 1.6'
+    assert calc.texto_especificacion(None, None, None) == ''

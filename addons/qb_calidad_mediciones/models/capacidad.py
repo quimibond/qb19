@@ -199,7 +199,13 @@ class QbCalidadCapacidad(models.Model):
             return {'ficha_estado': 'no_aplica', 'ficha': ficha.display_name if ficha else False}
         campos = calculos.campos_ficha(caracteristica)
         datos = None
-        if ficha and campos:
+        rel = self.env['qb.calidad.volcado']._qb_ancho_relajado(self.env['product.product'].browse(
+            vals['product_id'])) if ficha and calculos.es_ancho_de_tela(caracteristica) else None
+        if rel and rel['nominal'] is not None:
+            # 1.0.7: el ancho del libro es el de tela relajada; se compara contra ese de la ficha, no el de venta.
+            datos = {'nominal': rel['nominal'], 'mas': (rel['lse'] - rel['nominal']) if rel['lse'] is not None else 0.0,
+                     'menos': (rel['nominal'] - rel['lie']) if rel['lie'] is not None else 0.0, 'unidad': 'm'}
+        elif ficha and campos:
             nom, mas, menos, unidad, defecto = campos
             if nom in ficha._fields:
                 datos = {'nominal': ficha[nom], 'mas': ficha[mas] if mas in ficha._fields else 0.0,
