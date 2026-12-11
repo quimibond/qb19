@@ -189,7 +189,9 @@ from . import sgi_dev_release_specs  # 57.192.0: usa la ficha de acabado de sgi_
 from . import sgi_dev_buttons  # 57.197.0: quién ve los botones de aprobación del desarrollo (extiende project.project)
 from . import sgi_conectores  # 57.203.0: actividades manuales que ya dejan registro en Odoo se miden solas
 from . import sgi_fmea_auto  # 57.205.0: AMEF de proceso armado desde la ruta, el plan de control y las NC
+from . import sgi_fmea_aiag_vda  # 57.214.0: AMEF AIAG-VDA (AP, 4M, PC/DC, característica especial)
 from . import sgi_ppap_auto  # 57.204.0: PPAP llenado desde Odoo (usa desarrollo, fichas, pilotaje y sgi_links; va al final)
 from . import sgi_ppap_import  # 57.207.0: listado de Calidad F-P-C14-01 → antecedentes; revalidación anual
 from . import sgi_ppap_sample  # 57.210.0: tabla de 10 rollos (elementos 9 y 10) y anexos solos
+from . import sgi_supplier_code  # 57.212.0: código de proveedor por planta del cliente (extiende sgi.ppap)
 from . import sgi_cron_failure  # 57.209.0: las fallas de los crons quedan a la vista (extiende sgi.cron)

@@ -117,5 +117,6 @@ SGI/Configuración/Fuentes de indicadores | menu_sgi_config_indicator_sources | 
 SGI/Configuración/Características por tipo de desarrollo | menu_sgi_config_dev_char_templates | -
 SGI/Configuración/Listas del desarrollo de producto | menu_sgi_config_dev_options | -
 SGI/Configuración/Recursos del checklist de factibilidad | menu_sgi_config_dev_feasibility | -
+SGI/Configuración/Prioridad de acción del AMEF | menu_sgi_config_fmea_ap | -
 SGI/Configuración/Transición | menu_sgi_transition | quimibond_sgi.group_sgi_manager
 SGI/Configuración/Transición/Traspaso de riesgos ambientales | menu_sgi_config_env_aspect_transfer | -
