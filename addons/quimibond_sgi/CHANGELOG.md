@@ -22,6 +22,7 @@ Plan de control con el formato del manual AIAG (Jose, 11-dic: «Los dos», prime
 - Plan de control: pestaña «Encabezado AIAG» (contacto clave, equipo, fechas de origen y revisión, nivel de cambio, código de proveedor tomado del cliente, aprobaciones de planta, ingeniería y calidad del cliente) y la fase «Lanzamiento seguro».
 - Botón «Imprimir formato AIAG» (carta horizontal). Lo que no se capturó sale de lo que el punto ya tiene (paso de la ruta, tolerancias, equipo, frecuencia); lo que no hay queda vacío.
 - PPAP: el elemento 7 dice qué columnas AIAG quedan vacías, y el paquete incluye el plan de control impreso.
+
 ## 19.0.57.212.0 — 2026-12-11
 
 ### Agregado
