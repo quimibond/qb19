@@ -21,3 +21,4 @@ from . import test_rep
 from . import test_compras
 from . import test_rep_avisos
 from . import test_fecha_contable
+from . import test_fecha_base_efectivo
