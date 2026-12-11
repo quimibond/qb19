@@ -114,4 +114,5 @@ class HrEmployee(models.Model):
              "reconoce el turno de cada semana desde las checadas y usa este como confirmación.")
     qb_turno_fijo = fields.Boolean(
         string="Turno fijo", groups='hr.group_hr_user',
-        help="No rota cada 15 días. Si el checador ve otro turno, la lista lo anota.")
+        help="No rota cada 15 días. La lista de incidencias mide sus faltas con este turno aunque el checador "
+             "vea otro (lo anota).")

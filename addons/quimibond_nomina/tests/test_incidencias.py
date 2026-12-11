@@ -526,6 +526,39 @@ class TestIncidenciasGenerar(TransactionCase):
         self.assertEqual(linea.he_propuestas, 6, 'turno 4: 6 HE fijas por completar el jueves')
         self.assertIn('Turno 4 según checador', linea.observaciones)
 
+    def test_turno_fijo_manda_el_de_rh(self):
+        """1.56.0 (Jose, 11-dic-2026): con «Turno fijo» la semana se mide con el turno de RH aunque el checador
+        vea otro; queda la nota."""
+        otro = self.env['hr.employee'].create({'name': 'Prueba Turno Fijo', 'registration_number': 'Q-902',
+                                               'qb_turno': '3', 'qb_turno_fijo': True})
+        otro.version_id.write({'schedule_pay': 'weekly', 'contract_date_start': date(2026, 1, 1),
+                               'resource_calendar_id': self.calendario.id})
+        self.env['qb.checada'].create([{
+            'equipo_id': self.equipo.id, 'pin': '2902', 'employee_id': otro.id,
+            'timestamp': m + timedelta(hours=6), 'state': 'emparejada',
+        } for m in _noches((12, 13, 14, 15))])
+        lista = self.env['qb.nomina.incidencias'].create({'fecha_inicio': LUNES, 'corte': date(2026, 10, 18)})
+        lista.action_generar()
+        linea = lista.linea_ids.filtered(lambda l: l.employee_id == otro)
+        self.assertEqual(linea.turno, '3', 'turno fijo: manda el de RH')
+        self.assertIn('el checador lo veía en el 4', linea.observaciones)
+
+    def test_asistencia_capturada_a_mano_quita_la_falta(self):
+        """1.56.0 (RH, 11-dic-2026): quien olvidó checar y RH le captura la asistencia en Asistencias ya no
+        sale con falta (Q-126, lunes 23-nov)."""
+        self.empleado.qb_turno = '1'
+        self._checar([m for m in _semana_normal() if m.day != 13])
+        lista = self.env['qb.nomina.incidencias'].create({'fecha_inicio': LUNES, 'corte': date(2026, 10, 18)})
+        lista.action_generar()
+        linea = lista.linea_ids.filtered(lambda l: l.employee_id == self.empleado)
+        self.assertEqual(linea.faltas, 1)
+        self.env['hr.attendance'].create({
+            'employee_id': self.empleado.id, 'in_mode': 'manual', 'out_mode': 'manual',
+            'check_in': dt(2026, 10, 13, 13, 0), 'check_out': dt(2026, 10, 13, 23, 0),   # 07:00 a 17:00 local
+        })
+        lista.action_generar()
+        self.assertEqual(linea.faltas, 0)
+
     def test_solo_entrada_sin_extra_ni_salidas(self):
         """Vendedor que solo checa entrada: el día con entrada cuenta trabajado, el que no checó es falta,
         y no hay salidas antes ni tiempo extra (el sábado tampoco)."""
