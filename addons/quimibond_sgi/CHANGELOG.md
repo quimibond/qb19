@@ -22,6 +22,15 @@ Plan de control con el formato del manual AIAG (Jose, 11-dic: «Los dos», prime
 - Plan de control: pestaña «Encabezado AIAG» (contacto clave, equipo, fechas de origen y revisión, nivel de cambio, código de proveedor tomado del cliente, aprobaciones de planta, ingeniería y calidad del cliente) y la fase «Lanzamiento seguro».
 - Botón «Imprimir formato AIAG» (carta horizontal). Lo que no se capturó sale de lo que el punto ya tiene (paso de la ruta, tolerancias, equipo, frecuencia); lo que no hay queda vacío.
 - PPAP: el elemento 7 dice qué columnas AIAG quedan vacías, y el paquete incluye el plan de control impreso.
+## 19.0.57.212.0 — 2026-12-11
+
+### Agregado
+
+- Código de proveedor por planta del cliente (Ventas, 11-dic-2026: Saltillo Lamination factura a una razón social,
+  pero cada planta le dio a Quimibond un número de proveedor). En el contacto, «Códigos de proveedor por planta»
+  (planta, código y fuente; lo capturan SGI, Calidad y Ventas). En el PPAP, «Planta del cliente» pasa su código al
+  PSW. Al llenar el PPAP: la planta elegida o la única que haya; con varias y ninguna elegida, el código se queda
+  vacío.
 
 ## 19.0.57.210.2 — 2026-12-10
 
