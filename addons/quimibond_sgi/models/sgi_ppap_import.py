@@ -303,7 +303,7 @@ class SgiPpapRevalidation(models.Model):
                 '&', ('state', '=', 'aprobado'), ('date_decision', '>', old.date_decision)])
             if newer:
                 continue
-            # 57.213.0: una parte que falla (producto archivado, ruta rota) no detiene a las demás ni deshace
+            # 57.214.0: una parte que falla (producto archivado, ruta rota) no detiene a las demás ni deshace
             # las ya creadas, y queda en «Fallas de procesos automáticos».
             try:
                 with self.env.cr.savepoint():

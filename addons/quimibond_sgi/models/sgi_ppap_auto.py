@@ -412,11 +412,16 @@ class SgiPpapAuto(models.Model):
         plan = self.product_tmpl_id.sgi_control_plan_id
         if not plan:
             return (None, False, "El producto no tiene plan de control.")
+        # 57.213.0: avisa qué columnas del formato AIAG quedan vacías (no detiene el elemento).
+        missing = plan._sgi_cp_missing()
+        aiag = (" Columnas AIAG vacías en %d de %d punto(s): %s." % (
+            len(missing), len(plan.point_ids),
+            ", ".join(sorted({label for labels in missing.values() for label in labels})))) if missing else ""
         if plan.state == 'vigente':
-            return (plan, 'listo', "Plan de control %s vigente, %d punto(s) de control." % (
-                plan.display_name, len(plan.point_ids)))
-        return (plan, False, "Plan de control %s en estado «%s»: márquelo vigente." % (
-            plan.display_name, dict(plan._fields['state'].selection).get(plan.state)))
+            return (plan, 'listo', "Plan de control %s vigente, %d punto(s) de control.%s" % (
+                plan.display_name, len(plan.point_ids), aiag))
+        return (plan, False, "Plan de control %s en estado «%s»: márquelo vigente.%s" % (
+            plan.display_name, dict(plan._fields['state'].selection).get(plan.state), aiag))
 
     # 8. MSA
     def _sgi_source_08(self, project):
@@ -575,7 +580,7 @@ class SgiPpapAuto(models.Model):
         """Si el desarrollo no da resultados, los de producción (mediciones de los puntos de control)."""
         if found and found[1]:
             return found
-        # 57.213.0: un resultado no conforme de la corrida del desarrollo no se tapa con las mediciones de
+        # 57.214.0: un resultado no conforme de la corrida del desarrollo no se tapa con las mediciones de
         # producción (salía «Listo» con la nota de producción). Solo la revalidación se dictamina con producción.
         if self._sgi_dev_no_conforme(project, dimensional):
             return found
@@ -716,6 +721,7 @@ class SgiPpapAuto(models.Model):
             'sgi.fmea': 'quimibond_sgi.report_fmea_document',
             'project.project': 'quimibond_sgi.report_dev_flow_document',
             'sgi.dev.coa': 'quimibond_sgi.report_dev_coa_document',
+            'sgi.control.plan': 'quimibond_sgi.report_control_plan_document',  # 57.213.0
         }
         out, seen = [], set()
         for element in self.sudo().element_ids.sorted('sequence'):

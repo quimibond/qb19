@@ -84,7 +84,7 @@ class TestPpapImport(TransactionCase):
         self.assertFalse(self.env['sgi.ppap'].cron_sgi_ppap_revalidation(), "No se repite con una abierta")
 
     def test_03_una_parte_que_falla_no_detiene_la_revalidacion(self):
-        """57.213.0: si el PPAP de una parte no se puede crear, las demás se crean y la falla queda registrada."""
+        """57.214.0: si el PPAP de una parte no se puede crear, las demás se crean y la falla queda registrada."""
         self.partner.write({'sgi_requires_ppap': True, 'sgi_ppap_level': '3'})
         otra = self.env['product.product'].create({'name': 'tela listado 2', 'default_code': 'WJ998LISTADO',
                                                    'type': 'consu'})
