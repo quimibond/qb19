@@ -719,4 +719,12 @@
         <field name="perm_create" eval="True"/>
         <field name="perm_unlink" eval="False"/>
     </record>
+
+    <!-- 57.212.0: códigos de proveedor por planta del cliente, por compañía. -->
+    <record id="rule_sgi_supplier_code_company" model="ir.rule">
+        <field name="name">SGI: códigos de proveedor por planta por compañía</field>
+        <field name="model_id" ref="model_sgi_supplier_code"/>
+        <field name="global" eval="True"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
 </odoo>
