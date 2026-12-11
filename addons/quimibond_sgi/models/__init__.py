@@ -192,4 +192,5 @@ from . import sgi_fmea_auto  # 57.205.0: AMEF de proceso armado desde la ruta, e
 from . import sgi_ppap_auto  # 57.204.0: PPAP llenado desde Odoo (usa desarrollo, fichas, pilotaje y sgi_links; va al final)
 from . import sgi_ppap_import  # 57.207.0: listado de Calidad F-P-C14-01 → antecedentes; revalidación anual
 from . import sgi_ppap_sample  # 57.210.0: tabla de 10 rollos (elementos 9 y 10) y anexos solos
+from . import sgi_supplier_code  # 57.212.0: código de proveedor por planta del cliente (extiende sgi.ppap)
 from . import sgi_cron_failure  # 57.209.0: las fallas de los crons quedan a la vista (extiende sgi.cron)
