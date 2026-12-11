@@ -207,4 +207,5 @@ from . import test_ppap_sample  # 57.210.0
 from . import test_supplier_code  # 57.212.0
 from . import test_fmea_auto  # 57.205.0
 from . import test_cron_failure  # 57.209.0
+from . import test_fmea_aiag_vda  # 57.214.0
 from . import test_control_plan_aiag  # 57.213.0

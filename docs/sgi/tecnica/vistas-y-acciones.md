@@ -146,6 +146,7 @@ Sacado de los `<menuitem>` del núcleo y los satélites, ordenado por secuencia 
     - **Características por tipo de desarrollo** — `sgi.dev.characteristic.template`
     - **Listas del desarrollo de producto** — `sgi.dev.option`
     - **Recursos del checklist de factibilidad** — `sgi.dev.feasibility.item`
+    - **Prioridad de acción del AMEF** — `sgi.fmea.ap.rule`
     - **Transición** — grupos: quimibond_sgi.group_sgi_manager
       - **Cargar mapa de procesos** — `sgi.mapa.load.wizard`; grupos: quimibond_sgi.group_sgi_admin
       - **Cargar catálogo** — `sgi.catalog.load.wizard`; grupos: quimibond_sgi.group_sgi_admin
@@ -156,7 +157,7 @@ Sacado de los `<menuitem>` del núcleo y los satélites, ordenado por secuencia 
 - **SGI en planta** — `sgi_floor_kiosk_action`; grupos: quimibond_sgi.group_sgi_floor_tablet, quimibond_sgi.group_sgi_manager
 - **Valor del inventario por mes** — `sgi.inventory.value`; bajo `account.menu_finance_reports`
 
-## Acciones (143)
+## Acciones (144)
 
 | Acción | Tipo | Título | Modelo | Vistas | Ayuda de pantalla vacía | Archivo |
 |---|---|---|---|---|---|---|
@@ -230,6 +231,7 @@ Sacado de los `<menuitem>` del núcleo y los satélites, ordenado por secuencia 
 | `quimibond_sgi.sgi_floor_kiosk_action` | client | SGI en planta |  |  |  | `addons/quimibond_sgi/views/sgi_floor_views.xml` |
 | `quimibond_sgi.sgi_floor_tablet_action` | act_window | Tabletas de planta | `sgi.floor.tablet` | list,form | sí | `addons/quimibond_sgi/views/sgi_floor_views.xml` |
 | `quimibond_sgi.sgi_fmea_action` | act_window | AMEF | `sgi.fmea` | list,form,activity | sí | `addons/quimibond_sgi/views/sgi_fmea_views.xml` |
+| `quimibond_sgi.sgi_fmea_ap_rule_action` | act_window | Prioridad de acción del AMEF | `sgi.fmea.ap.rule` | list | sí | `addons/quimibond_sgi/views/sgi_fmea_views.xml` |
 | `quimibond_sgi.sgi_format_map_action` | act_window | Formatos en documentos de Odoo | `sgi.format.map` | list,form | sí | `addons/quimibond_sgi/views/sgi_format_map_views.xml` |
 | `quimibond_sgi.sgi_health_record_action` | act_window | Estudios de higiene y exámenes médicos | `sgi.health.record` | list,form,activity | sí | `addons/quimibond_sgi/views/sgi_hse_views.xml` |
 | `quimibond_sgi.sgi_home_action` | server | SGI | `sgi.my.pending` |  |  | `addons/quimibond_sgi/data/sgi_my_procedure_data.xml` |
@@ -304,7 +306,7 @@ Sacado de los `<menuitem>` del núcleo y los satélites, ordenado por secuencia 
 | `quimibond_sgi_mapa.sgi_mapa_load_wizard_action` | act_window | Cargar mapa de procesos | `sgi.mapa.load.wizard` | form |  | `addons/quimibond_sgi_mapa/views/sgi_mapa_views.xml` |
 | `quimibond_sgi_revisado.mrp_revision_log_action_pareto` | act_window | Pareto de defectos de revisado | `mrp.revision.log` | pivot,graph,list | sí | `addons/quimibond_sgi_revisado/views/mrp_revision_log_views.xml` |
 
-## Vistas por modelo (453; 82 heredan de otra vista, 0 de su propio módulo)
+## Vistas por modelo (454; 82 heredan de otra vista, 0 de su propio módulo)
 
 | Modelo | Vista | Tipo | Hereda de | Archivo |
 |---|---|---|---|---|
@@ -586,6 +588,7 @@ Sacado de los `<menuitem>` del núcleo y los satélites, ordenado por secuencia 
 | `sgi.fmea` | `quimibond_sgi.sgi_fmea_view_form` | form |  | `addons/quimibond_sgi/views/sgi_fmea_views.xml` |
 | `sgi.fmea` | `quimibond_sgi.sgi_fmea_view_list` | list |  | `addons/quimibond_sgi/views/sgi_fmea_views.xml` |
 | `sgi.fmea` | `quimibond_sgi.sgi_fmea_view_search` | search |  | `addons/quimibond_sgi/views/sgi_fmea_views.xml` |
+| `sgi.fmea.ap.rule` | `quimibond_sgi.sgi_fmea_ap_rule_view_list` | list |  | `addons/quimibond_sgi/views/sgi_fmea_views.xml` |
 | `sgi.format.map` | `quimibond_sgi.sgi_format_map_view_form` | form |  | `addons/quimibond_sgi/views/sgi_format_map_views.xml` |
 | `sgi.format.map` | `quimibond_sgi.sgi_format_map_view_list` | list |  | `addons/quimibond_sgi/views/sgi_format_map_views.xml` |
 | `sgi.format.map` | `quimibond_sgi.sgi_format_map_view_search` | search |  | `addons/quimibond_sgi/views/sgi_format_map_views.xml` |

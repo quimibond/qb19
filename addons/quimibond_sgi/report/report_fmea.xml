@@ -9,7 +9,8 @@
         <field name="print_report_name">'AMEF - %s' % (object.folio or object.name)</field>
         <field name="binding_model_id" ref="model_sgi_fmea"/>
         <field name="binding_type">report</field>
-        <field name="paperformat_id" ref="base.paperformat_euro"/>
+        <!-- 57.214.0: formato AIAG-VDA, horizontal. -->
+        <field name="paperformat_id" ref="paperformat_sgi_carta_horizontal"/>
     </record>
 
     <template id="report_fmea_document">
@@ -19,60 +20,106 @@
                     <!-- 57.98.0 (I-01): layout propio, pie controlado en cada hoja. -->
                     <t t-set="sgi_rec" t-value="doc"/>
                     <t t-set="sgi_fmt_ref" t-value="False"/>
-                    <div class="page">
-                        <h2 class="text-center">AMEF</h2>
-                        <table class="table table-sm table-bordered mt-3">
+                    <div class="page" style="font-size:7px;">
+                        <h3 class="text-center">AMEF <span t-out="'DE PROCESO' if doc.fmea_type == 'proceso' else 'DE DISEÑO'"/> (AIAG-VDA)</h3>
+                        <table class="table table-sm table-bordered mb-2" style="font-size:8px;">
                             <tr>
-                                <td><strong>Folio:</strong> <span t-field="doc.folio"/></td>
-                                <td><strong>Nombre:</strong> <span t-field="doc.name"/></td>
-                                <td><strong>Tipo:</strong> <span t-field="doc.fmea_type"/></td>
+                                <td><strong>Empresa:</strong> <span t-out="doc.env.company.name"/></td>
+                                <td><strong>Tema:</strong> <span t-field="doc.name"/></td>
+                                <td><strong>Fecha de inicio:</strong> <span t-field="doc.date"/></td>
+                                <td><strong>Núm. de AMEF:</strong> <span t-field="doc.folio"/></td>
                             </tr>
                             <tr>
+                                <td><strong>Cliente:</strong> <span t-field="doc.partner_id"/></td>
                                 <td><strong>Producto:</strong> <span t-field="doc.product_tmpl_id"/></td>
+                                <td><strong>Fecha de revisión:</strong> <span t-field="doc.date_revision"/>
+                                    (rev. <span t-field="doc.revision"/>)</td>
+                                <td><strong>Responsable del proceso:</strong> <span t-field="doc.responsible_id"/></td>
+                            </tr>
+                            <tr>
+                                <td><strong>Modelo / plataforma:</strong> <span t-field="doc.model_platform"/></td>
                                 <td><strong>Proceso:</strong> <span t-field="doc.process_id"/></td>
-                                <td><strong>Revisión:</strong> <span t-field="doc.revision"/></td>
+                                <td><strong>Equipo:</strong> <span t-out="', '.join(doc.team_ids.mapped('name'))"/></td>
+                                <td><strong>Confidencialidad:</strong> <span t-field="doc.confidentiality"/></td>
                             </tr>
                         </table>
 
-                        <table class="table table-sm table-bordered" style="font-size:9px;">
+                        <table class="table table-sm table-bordered">
                             <thead>
                                 <tr>
-                                    <th>Paso/Función</th>
-                                    <th>Modo de falla</th>
-                                    <th>Efecto</th>
+                                    <th colspan="3" class="text-center">Análisis de estructura (paso 2)</th>
+                                    <th colspan="3" class="text-center">Análisis de funciones (paso 3)</th>
+                                    <th colspan="4" class="text-center">Análisis de fallas (paso 4)</th>
+                                    <th colspan="7" class="text-center">Análisis de riesgo (paso 5)</th>
+                                    <th colspan="3" class="text-center">Optimización (paso 6)</th>
+                                </tr>
+                                <tr>
+                                    <th>Elemento del proceso</th>
+                                    <th>Paso del proceso</th>
+                                    <th>Elemento de trabajo (4M)</th>
+                                    <th>Función del elemento del proceso</th>
+                                    <th>Función del paso y característica del producto</th>
+                                    <th>Función del elemento de trabajo y característica del proceso</th>
+                                    <th>Efecto de la falla (FE)</th>
                                     <th>S</th>
-                                    <th>Causa</th>
+                                    <th>Modo de falla (FM)</th>
+                                    <th>Causa de la falla (FC)</th>
+                                    <th>Controles de prevención (PC)</th>
                                     <th>O</th>
-                                    <th>Controles</th>
+                                    <th>Controles de detección (DC)</th>
                                     <th>D</th>
+                                    <th>AP</th>
+                                    <th>Caract. especial</th>
                                     <th>NPR</th>
-                                    <th>Acción</th>
-                                    <th>NPR post</th>
+                                    <th>Acciones (tipo, responsable, fecha meta, estado)</th>
+                                    <th>S / O / D post</th>
+                                    <th>AP post</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 <tr t-foreach="doc.line_ids" t-as="line">
+                                    <td><span t-field="line.process_item"/></td>
                                     <td><span t-field="line.step"/></td>
-                                    <td><span t-field="line.failure_mode"/></td>
+                                    <td>
+                                        <span t-field="line.work_element_type"/>
+                                        <span t-if="line.work_element" t-out="(': ' if line.work_element_type else '') + line.work_element"/>
+                                    </td>
+                                    <td><span t-field="line.function_item"/></td>
+                                    <td><span t-field="line.function_step"/></td>
+                                    <td><span t-field="line.function_work"/></td>
                                     <td><span t-field="line.effect"/></td>
                                     <td><span t-field="line.severity"/></td>
+                                    <td><span t-field="line.failure_mode"/></td>
                                     <td><span t-field="line.cause"/></td>
+                                    <td><span t-field="line.prevention_controls"/></td>
                                     <td><span t-field="line.occurrence"/></td>
-                                    <td><span t-field="line.current_controls"/></td>
+                                    <td><span t-out="line._sgi_detection_text()"/></td>
                                     <td><span t-field="line.detection"/></td>
                                     <td>
+                                        <strong t-att-style="'color:red;' if line.action_priority == 'H' else ''"
+                                                t-out="line.action_priority or ''"/>
+                                    </td>
+                                    <td><span t-field="line.special_characteristic"/></td>
+                                    <td>
                                         <strong t-att-style="'color:red;' if line.requires_action else ''"
-                                                t-out="line.npr"/>
+                                                t-out="line.npr or ''"/>
                                     </td>
                                     <td>
-                                        <span t-foreach="line.action_line_ids" t-as="act">
-                                            <span t-field="act.name"/><br/>
-                                        </span>
+                                        <div t-foreach="line.action_line_ids" t-as="act">
+                                            <span t-field="act.action_type"/>: <span t-field="act.name"/>
+                                            (<span t-field="act.responsible_id"/>, <span t-field="act.date_commit"/>,
+                                            <span t-field="act.state"/>)
+                                        </div>
                                     </td>
-                                    <td><span t-field="line.npr_post"/></td>
+                                    <td>
+                                        <span t-if="line.npr_post"
+                                              t-out="'%s / %s / %s' % (line.severity_post, line.occurrence_post, line.detection_post)"/>
+                                    </td>
+                                    <td><span t-out="line.action_priority_post or ''"/></td>
                                 </tr>
                             </tbody>
                         </table>
+                        <p class="text-muted">AP = Prioridad de Acción AIAG-VDA (H alta, M media, L baja), de la tabla que captura Calidad. NPR = S × O × D.</p>
                     </div>
                 </t>
             </t>

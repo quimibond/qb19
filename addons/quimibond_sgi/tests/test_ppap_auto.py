@@ -207,7 +207,7 @@ class TestPpapAuto(TransactionCase):
         ppap.action_sgi_build_package()
 
     def test_15_no_conforme_del_desarrollo_no_se_tapa_con_produccion(self):
-        """57.214.0: la corrida del desarrollo salió fuera de especificación; las mediciones de producción
+        """57.215.0: la corrida del desarrollo salió fuera de especificación; las mediciones de producción
         dentro de tolerancia no dejan «Listo» el elemento 9 (sí en una revalidación)."""
         dev = self._dev()
         dev.sgi_dev_line_ids.filtered(lambda l: l.caracteristica_id == self.car_masa).write(
