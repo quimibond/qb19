@@ -1833,7 +1833,7 @@ solo existía en producción), se crea al actualizar en lugar de detener la baja
 Prueba en main (recibo 5832, Oscar con baja 11-dic): sueldo, premios, vacaciones, aguinaldo y fondo de
 ahorro a 1–3 centavos del finiquito de RH.
 
-**1.55.0 (9-dic-2026, respuesta de Lorena y OK de Jose):**
+**1.57.0 (9-dic-2026, respuesta de Lorena y OK de Jose):**
 * El pago adicional de una salida negociada va por default como **gratificación** (entrada
   `FIN_GRATIF`, regla `GRATIF_FIN` de la estructura 11: prestación gravada, concepto P038 «Otros
   ingresos por salarios», cuenta 501.06.28), por recomendación del abogado y como lo paga NOI.
@@ -1894,3 +1894,17 @@ capturar recibo por recibo.
   guardado `registro_orden` (`S-000002`) y `_order_field_to_sql` que lo usa también al dar clic
   en la columna «Referencia» de «Por persona». Dentro de la ficha de la lista el orden inicial es
   el numérico; el clic en el encabezado de esa tabla lo ordena el navegador por texto.
+
+### 52. Asistencias capturadas a mano y «Turno fijo» en la lista de incidencias (1.56.0)
+
+Dos casos de RH en la quincenal de Toluca del 23-nov al 7-dic de 2026 (Jose, 11-dic):
+
+* **Asistencias capturadas a mano.** La lista solo leía las checadas del reloj (`qb.checada`). Si alguien
+  olvidaba checar y RH le capturaba la asistencia en Asistencias, seguía saliendo con falta (Q-126, lunes 23).
+  Ahora `_marcas` suma la entrada de las asistencias que no abrió el checador (`in_mode != 'checador'`) y la
+  salida que no cerró el checador ni el cierre en cero (`out_mode` fuera de `checador`/`technical`, más de un
+  minuto después de la entrada). Una hora a menos de 2 minutos de una checada no se repite.
+* **«Turno fijo» manda el turno de RH.** El checador reconoce el turno de cada semana y ganaba aunque RH
+  tuviera a la persona en otro. Q-91 checó dos jornadas de 12 h esa semana, se midió en el turno 3 (4 de 5
+  días) y de sus dos faltas solo contaba una. Con «Turno fijo» en la ficha la semana se mide con el turno de
+  RH y queda la nota «el checador lo veía en el …». Sin la casilla todo sigue igual.
