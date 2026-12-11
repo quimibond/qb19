@@ -1,0 +1,9 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_qb_inspeccion_rollo_user,rollo bitácora usuario,model_qb_inspeccion_rollo,quality.group_quality_user,1,0,0,0
+access_qb_inspeccion_rollo_manager,rollo bitácora gerente,model_qb_inspeccion_rollo,quality.group_quality_manager,1,1,1,1
+access_qb_inspeccion_folio_user,folio bitácora usuario,model_qb_inspeccion_folio,quality.group_quality_user,1,0,0,0
+access_qb_inspeccion_folio_manager,folio bitácora gerente,model_qb_inspeccion_folio,quality.group_quality_manager,1,1,1,1
+access_qb_inspeccion_defecto_user,defecto usuario,model_qb_inspeccion_defecto,quality.group_quality_user,1,0,0,0
+access_qb_inspeccion_defecto_manager,defecto gerente,model_qb_inspeccion_defecto,quality.group_quality_manager,1,1,1,1
+access_qb_inspeccion_archivo_user,archivo bitácora usuario,model_qb_inspeccion_archivo,quality.group_quality_user,1,1,1,0
+access_qb_inspeccion_archivo_manager,archivo bitácora gerente,model_qb_inspeccion_archivo,quality.group_quality_manager,1,1,1,1

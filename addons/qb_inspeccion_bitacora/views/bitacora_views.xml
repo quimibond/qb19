@@ -1,0 +1,455 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- ============================================================== Rollos de la bitácora -->
+    <record id="qb_inspeccion_rollo_list" model="ir.ui.view">
+        <field name="name">qb.inspeccion.rollo.list</field>
+        <field name="model">qb.inspeccion.rollo</field>
+        <field name="arch" type="xml">
+            <list create="0" decoration-danger="calidad == 'desperdicio'" decoration-warning="calidad in ('fe', 'segunda')">
+                <field name="fecha"/>
+                <field name="folio"/>
+                <field name="product_id"/>
+                <field name="articulo" optional="hide"/>
+                <field name="lote_texto"/>
+                <field name="lot_ids" widget="many2many_tags" optional="show"/>
+                <field name="rollo"/>
+                <field name="letra" optional="hide"/>
+                <field name="calidad"/>
+                <field name="metros" sum="Metros"/>
+                <field name="kg" sum="Kg"/>
+                <field name="defecto_ids" widget="many2many_tags"/>
+                <field name="clave" optional="hide"/>
+                <field name="orden" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="qb_inspeccion_rollo_form" model="ir.ui.view">
+        <field name="name">qb.inspeccion.rollo.form</field>
+        <field name="model">qb.inspeccion.rollo</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0">
+                <header>
+                    <button name="action_ver_mediciones" type="object" string="Mediciones del lote" class="btn-primary"/>
+                    <button name="action_ver_lote" type="object" string="Rollos del mismo lote"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group string="Rollo">
+                            <field name="fecha"/>
+                            <field name="product_id"/>
+                            <field name="articulo"/>
+                            <field name="clave"/>
+                            <field name="calidad"/>
+                            <field name="metros"/>
+                            <field name="kg"/>
+                            <field name="rollo"/>
+                            <field name="letra"/>
+                        </group>
+                        <group string="Lote y folio">
+                            <field name="lote_texto"/>
+                            <field name="orden"/>
+                            <field name="lot_ids" widget="many2many_tags"/>
+                            <field name="folio"/>
+                            <field name="folio_id"/>
+                            <field name="archivo_id"/>
+                        </group>
+                    </group>
+                    <group string="Defectos visuales">
+                        <field name="defecto_ids" widget="many2many_tags"/>
+                        <field name="defectos_texto"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="qb_inspeccion_rollo_pivot" model="ir.ui.view">
+        <field name="name">qb.inspeccion.rollo.pivot</field>
+        <field name="model">qb.inspeccion.rollo</field>
+        <field name="arch" type="xml">
+            <pivot string="Bitácora de Inspección">
+                <field name="product_id" type="row"/>
+                <field name="calidad" type="col"/>
+                <field name="metros" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="qb_inspeccion_rollo_graph" model="ir.ui.view">
+        <field name="name">qb.inspeccion.rollo.graph</field>
+        <field name="model">qb.inspeccion.rollo</field>
+        <field name="arch" type="xml">
+            <graph string="Bitácora de Inspección" type="bar" stacked="1">
+                <field name="fecha" interval="month"/>
+                <field name="calidad"/>
+                <field name="metros" type="measure"/>
+            </graph>
+        </field>
+    </record>
+
+    <record id="qb_inspeccion_rollo_search" model="ir.ui.view">
+        <field name="name">qb.inspeccion.rollo.search</field>
+        <field name="model">qb.inspeccion.rollo</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="product_id"/>
+                <field name="lote_texto"/>
+                <field name="lot_ids"/>
+                <field name="orden"/>
+                <field name="folio"/>
+                <field name="defecto_ids"/>
+                <filter name="primera" string="Primera" domain="[('calidad', '=', 'primera')]"/>
+                <filter name="fe" string="FE" domain="[('calidad', '=', 'fe')]"/>
+                <filter name="segunda" string="Segunda" domain="[('calidad', '=', 'segunda')]"/>
+                <filter name="desperdicio" string="Desperdicio" domain="[('calidad', '=', 'desperdicio')]"/>
+                <separator/>
+                <filter name="con_defecto" string="Con defecto" domain="[('con_defecto', '=', True)]"/>
+                <filter name="con_lote" string="Con lote de producción" domain="[('lot_ids', '!=', False)]"/>
+                <filter name="sin_lote" string="Sin lote de producción" domain="[('lot_ids', '=', False)]"/>
+                <separator/>
+                <filter name="fecha" string="Fecha" date="fecha"/>
+                <group>
+                    <filter name="por_producto" string="Artículo" context="{'group_by': 'product_id'}"/>
+                    <filter name="por_lote" string="Lote (bitácora)" context="{'group_by': 'lote_texto'}"/>
+                    <filter name="por_calidad" string="Calidad" context="{'group_by': 'calidad'}"/>
+                    <filter name="por_defecto" string="Defecto" context="{'group_by': 'defecto_ids'}"/>
+                    <filter name="por_folio" string="Folio" context="{'group_by': 'folio'}"/>
+                    <filter name="por_mes" string="Mes" context="{'group_by': 'fecha:month'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="qb_inspeccion_rollo_action" model="ir.actions.act_window">
+        <field name="name">Bitácora de Inspección</field>
+        <field name="res_model">qb.inspeccion.rollo</field>
+        <field name="view_mode">list,pivot,graph,form</field>
+        <field name="context">{'create': False}</field>
+        <field name="search_view_id" ref="qb_inspeccion_rollo_search"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Aún no se ha leído la bitácora de Inspección</p>
+            <p>Suba el Excel «FORMATOS DE INSPECCION» en Archivos de la bitácora, o mándelo por correo al buzón
+                bitacora-inspeccion. Cada renglón es un rollo con su calidad, metros, kg, defectos visuales y el lote
+                de producción con el que se cruzan las mediciones de los libros de Calidad.</p>
+        </field>
+    </record>
+
+    <!-- ============================================================== Lotes: bitácora y mediciones -->
+    <record id="qb_inspeccion_lote_list" model="ir.ui.view">
+        <field name="name">stock.lot.list.qb.bitacora</field>
+        <field name="model">stock.lot</field>
+        <field name="priority">90</field>
+        <field name="arch" type="xml">
+            <list create="0">
+                <field name="name"/>
+                <field name="product_id"/>
+                <field name="qb_bit_rollos" sum="Rollos"/>
+                <field name="qb_bit_metros" sum="Metros"/>
+                <field name="qb_bit_primera_pct"/>
+                <field name="qb_bit_fe_pct"/>
+                <field name="qb_bit_segunda_pct"/>
+                <field name="qb_bit_desperdicio_pct"/>
+                <field name="qb_bit_defectos"/>
+                <field name="qb_medicion_count"/>
+                <field name="qb_medicion_fuera"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="qb_inspeccion_lote_search" model="ir.ui.view">
+        <field name="name">stock.lot.search.qb.bitacora</field>
+        <field name="model">stock.lot</field>
+        <field name="priority">90</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="product_id"/>
+                <filter name="bajo_primera" string="Menos de 90 % de primera" domain="[('qb_bit_primera_pct', '&lt;', 90)]"/>
+                <group>
+                    <filter name="por_producto" string="Artículo" context="{'group_by': 'product_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="qb_inspeccion_lote_action" model="ir.actions.act_window">
+        <field name="name">Lotes: Inspección y mediciones</field>
+        <field name="res_model">stock.lot</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('qb_bit_rollos', '>', 0)]</field>
+        <field name="context">{'create': False}</field>
+        <field name="search_view_id" ref="qb_inspeccion_lote_search"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Aún no hay lotes con rollos de la bitácora</p>
+            <p>Cada lote con lo que clasificó Inspección (primera, FE, segunda, desperdicio y defectos) junto a lo que
+                midieron los libros de Rama e Inspección.</p>
+        </field>
+    </record>
+
+    <record id="qb_inspeccion_lote_action_list" model="ir.actions.act_window.view">
+        <field name="sequence">1</field>
+        <field name="view_mode">list</field>
+        <field name="view_id" ref="qb_inspeccion_lote_list"/>
+        <field name="act_window_id" ref="qb_inspeccion_lote_action"/>
+    </record>
+
+    <record id="qb_stock_lot_form_bitacora" model="ir.ui.view">
+        <field name="name">stock.lot.form.qb.bitacora</field>
+        <field name="model">stock.lot</field>
+        <field name="inherit_id" ref="stock.view_production_lot_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[@name='button_box']" position="inside">
+                <button name="action_qb_ver_bitacora" type="object" class="oe_stat_button" icon="fa-eye"
+                        invisible="qb_bit_rollos == 0" groups="quality.group_quality_user">
+                    <field name="qb_bit_rollos" widget="statinfo" string="Rollos inspeccionados"/>
+                </button>
+            </xpath>
+            <xpath expr="//sheet" position="inside">
+                <group string="Inspección (bitácora)" name="qb_bitacora" invisible="qb_bit_rollos == 0"
+                       groups="quality.group_quality_user">
+                    <group>
+                        <field name="qb_bit_metros"/>
+                        <field name="qb_bit_primera_pct"/>
+                        <field name="qb_bit_fe_pct"/>
+                    </group>
+                    <group>
+                        <field name="qb_bit_segunda_pct"/>
+                        <field name="qb_bit_desperdicio_pct"/>
+                        <field name="qb_bit_defectos"/>
+                    </group>
+                </group>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- ============================================================== Folios 2024–2025 -->
+    <record id="qb_inspeccion_folio_list" model="ir.ui.view">
+        <field name="name">qb.inspeccion.folio.list</field>
+        <field name="model">qb.inspeccion.folio</field>
+        <field name="arch" type="xml">
+            <list create="0">
+                <field name="folio"/>
+                <field name="fecha"/>
+                <field name="product_id"/>
+                <field name="articulo" optional="hide"/>
+                <field name="lote_texto"/>
+                <field name="lot_ids" widget="many2many_tags" optional="show"/>
+                <field name="cantidad"/>
+                <field name="metros" sum="Metros" optional="hide"/>
+                <field name="estiramiento" optional="show"/>
+                <field name="clave" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="qb_inspeccion_folio_form" model="ir.ui.view">
+        <field name="name">qb.inspeccion.folio.form</field>
+        <field name="model">qb.inspeccion.folio</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0">
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="folio"/>
+                            <field name="fecha"/>
+                            <field name="product_id"/>
+                            <field name="articulo"/>
+                            <field name="clave"/>
+                        </group>
+                        <group>
+                            <field name="lote_texto"/>
+                            <field name="orden"/>
+                            <field name="lot_ids" widget="many2many_tags"/>
+                            <field name="cantidad"/>
+                            <field name="estiramiento"/>
+                            <field name="archivo_id"/>
+                        </group>
+                    </group>
+                    <field name="rollo_ids" readonly="1">
+                        <list>
+                            <field name="fecha"/>
+                            <field name="lote_texto"/>
+                            <field name="rollo"/>
+                            <field name="calidad"/>
+                            <field name="metros"/>
+                            <field name="defecto_ids" widget="many2many_tags"/>
+                        </list>
+                    </field>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="qb_inspeccion_folio_search" model="ir.ui.view">
+        <field name="name">qb.inspeccion.folio.search</field>
+        <field name="model">qb.inspeccion.folio</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="folio"/>
+                <field name="product_id"/>
+                <field name="articulo"/>
+                <field name="lote_texto"/>
+                <filter name="fecha" string="Fecha" date="fecha"/>
+                <group>
+                    <filter name="por_producto" string="Artículo" context="{'group_by': 'product_id'}"/>
+                    <filter name="por_mes" string="Mes" context="{'group_by': 'fecha:month'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="qb_inspeccion_folio_action" model="ir.actions.act_window">
+        <field name="name">Folios de liberación</field>
+        <field name="res_model">qb.inspeccion.folio</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'create': False}</field>
+        <field name="search_view_id" ref="qb_inspeccion_folio_search"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Aún no hay folios de liberación</p>
+            <p>Los folios de las hojas «CONSECUTIVO» (2024 a principios de 2026): artículo, lote, cantidad y
+                estiramiento por folio, sin rollos ni defectos.</p>
+        </field>
+    </record>
+
+    <!-- ============================================================== Archivos -->
+    <record id="qb_inspeccion_archivo_list" model="ir.ui.view">
+        <field name="name">qb.inspeccion.archivo.list</field>
+        <field name="model">qb.inspeccion.archivo</field>
+        <field name="arch" type="xml">
+            <list decoration-danger="state == 'error'" decoration-muted="state in ('repetido', 'descartado')">
+                <field name="fecha"/>
+                <field name="name"/>
+                <field name="origen"/>
+                <field name="email_from" optional="hide"/>
+                <field name="state"/>
+                <field name="fecha_desde"/>
+                <field name="fecha_hasta"/>
+                <field name="rollos_archivo"/>
+                <field name="rollos_nuevos"/>
+                <field name="rollos_quitados"/>
+                <field name="folios" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="qb_inspeccion_archivo_form" model="ir.ui.view">
+        <field name="name">qb.inspeccion.archivo.form</field>
+        <field name="model">qb.inspeccion.archivo</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_leer" type="object" string="Leer" class="btn-primary"
+                            invisible="state in ('pendiente', 'leido') or not datas"/>
+                    <button name="action_leer" type="object" string="Volver a leer"
+                            invisible="state != 'leido'"/>
+                    <field name="state" widget="statusbar" statusbar_visible="borrador,pendiente,leido"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_ver_rollos" type="object" class="oe_stat_button" icon="fa-list"
+                                invisible="rollos_nuevos == 0">
+                            <field name="rollos_nuevos" widget="statinfo" string="Rollos que agregó"/>
+                        </button>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="name"/>
+                            <field name="datas" filename="name"/>
+                            <field name="fecha"/>
+                            <field name="origen"/>
+                            <field name="email_from" invisible="not email_from"/>
+                        </group>
+                        <group>
+                            <field name="fecha_desde"/>
+                            <field name="fecha_hasta"/>
+                            <field name="rollos_archivo"/>
+                            <field name="rollos_quitados"/>
+                            <field name="descartados"/>
+                            <field name="folios"/>
+                        </group>
+                    </group>
+                    <group string="Resumen de la lectura" invisible="not resumen">
+                        <field name="resumen" nolabel="1" colspan="2"/>
+                    </group>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="qb_inspeccion_archivo_search" model="ir.ui.view">
+        <field name="name">qb.inspeccion.archivo.search</field>
+        <field name="model">qb.inspeccion.archivo</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="email_from"/>
+                <filter name="leidos" string="Leídos" domain="[('state', '=', 'leido')]"/>
+                <filter name="errores" string="Con error" domain="[('state', '=', 'error')]"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="qb_inspeccion_archivo_action" model="ir.actions.act_window">
+        <field name="name">Archivos de la bitácora</field>
+        <field name="res_model">qb.inspeccion.archivo</field>
+        <field name="view_mode">list,form</field>
+        <field name="search_view_id" ref="qb_inspeccion_archivo_search"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Suba el Excel de la bitácora de Inspección</p>
+            <p>Nuevo, adjunte «FORMATOS DE INSPECCION … .xlsx» y presione Leer. También se puede mandar por correo al
+                buzón bitacora-inspeccion. Cada archivo es la bitácora completa: lo que ya estaba no se duplica.</p>
+        </field>
+    </record>
+
+    <!-- ============================================================== Defectos -->
+    <record id="qb_inspeccion_defecto_list" model="ir.ui.view">
+        <field name="name">qb.inspeccion.defecto.list</field>
+        <field name="model">qb.inspeccion.defecto</field>
+        <field name="arch" type="xml">
+            <list editable="bottom" decoration-warning="not en_catalogo">
+                <field name="code"/>
+                <field name="name"/>
+                <field name="en_catalogo"/>
+                <field name="rollo_count"/>
+                <field name="metros"/>
+                <button name="action_ver_rollos" type="object" string="Rollos" icon="fa-list"/>
+                <field name="active" column_invisible="True"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="qb_inspeccion_defecto_search" model="ir.ui.view">
+        <field name="name">qb.inspeccion.defecto.search</field>
+        <field name="model">qb.inspeccion.defecto</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="code"/>
+                <field name="name"/>
+                <filter name="fuera_catalogo" string="Fuera del catálogo" domain="[('en_catalogo', '=', False)]"/>
+                <separator/>
+                <filter name="archivados" string="Archivados" domain="[('active', '=', False)]"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="qb_inspeccion_defecto_action" model="ir.actions.act_window">
+        <field name="name">Defectos visuales</field>
+        <field name="res_model">qb.inspeccion.defecto</field>
+        <field name="view_mode">list</field>
+        <field name="search_view_id" ref="qb_inspeccion_defecto_search"/>
+    </record>
+
+    <!-- ============================================================== Menús -->
+    <menuitem id="menu_qb_inspeccion_bitacora" name="Bitácora de Inspección"
+              parent="quality_control.menu_quality_control" action="qb_inspeccion_rollo_action" sequence="43"/>
+    <menuitem id="menu_qb_inspeccion_lotes" name="Lotes: Inspección y mediciones"
+              parent="quality_control.menu_quality_control" action="qb_inspeccion_lote_action" sequence="44"/>
+    <menuitem id="menu_qb_inspeccion_folios" name="Folios de liberación (2024–2025)"
+              parent="quality_control.menu_quality_control" action="qb_inspeccion_folio_action" sequence="45"/>
+    <menuitem id="menu_qb_inspeccion_archivos" name="Archivos de la bitácora"
+              parent="quality_control.menu_quality_control" action="qb_inspeccion_archivo_action" sequence="46"/>
+    <menuitem id="menu_qb_inspeccion_defectos" name="Defectos visuales"
+              parent="quality_control.menu_quality_control" action="qb_inspeccion_defecto_action" sequence="47"/>
+</odoo>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Buzón de la bitácora: el Excel que llega a bitacora-inspeccion@<dominio de Odoo> se lee solo. Solo se aceptan
+         remitentes de los dominios del parámetro qb_inspeccion_bitacora.dominios (por omisión quimibond.com). -->
+    <data noupdate="1">
+        <record id="mail_alias_bitacora_inspeccion" model="mail.alias">
+            <field name="alias_name">bitacora-inspeccion</field>
+            <field name="alias_model_id" ref="model_qb_inspeccion_archivo"/>
+            <field name="alias_contact">everyone</field>
+            <field name="alias_defaults">{}</field>
+        </record>
+    </data>
+</odoo>
