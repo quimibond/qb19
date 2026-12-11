@@ -24,6 +24,9 @@
                             string="Ligar puntos sueltos" icon="fa-link"
                             invisible="state == 'obsoleto'"
                             help="Puntos de calidad del piso que no pertenecen a ningún plan: se abren con este plan como default para ligarlos en un paso."/>
+                    <button name="action_sgi_print_aiag" type="object"
+                            string="Imprimir formato AIAG" icon="fa-print"
+                            help="Plan de control en el formato del manual AIAG, horizontal."/>
                     <field name="state" widget="statusbar"
                            statusbar_visible="borrador,vigente,obsoleto"/>
                 </header>
@@ -58,15 +61,48 @@
                         <page string="Puntos de control" name="points">
                             <field name="point_ids" context="{'default_sgi_control_plan_id': id}">
                                 <list editable="bottom">
+                                    <field name="sgi_cp_operation_no" optional="show"/>
+                                    <field name="sgi_cp_operation" optional="show"/>
+                                    <field name="sgi_cp_machine" optional="hide"/>
                                     <field name="title"/>
                                     <field name="sgi_characteristic"/>
+                                    <field name="sgi_cp_char_type" optional="show"/>
                                     <field name="sgi_criticality"/>
-                                    <field name="sgi_cpk_target"/>
+                                    <field name="sgi_cp_spec" optional="show"/>
+                                    <field name="sgi_cp_technique" optional="hide"/>
+                                    <field name="sgi_cp_sample_size" optional="show"/>
+                                    <field name="sgi_cp_frequency" optional="show"/>
+                                    <field name="sgi_cp_control_method" optional="show"/>
+                                    <field name="sgi_reaction_plan" optional="hide"/>
+                                    <field name="sgi_cp_reaction_owner" optional="hide"/>
+                                    <field name="sgi_cpk_target" optional="hide"/>
                                     <field name="sgi_in_coa"/>
                                     <field name="sgi_equipment_id"/>
                                     <field name="test_type_id"/>
                                 </list>
                             </field>
+                        </page>
+                        <page string="Encabezado AIAG" name="aiag_header">
+                            <group>
+                                <group string="Plan">
+                                    <field name="key_contact_id"/>
+                                    <field name="team_ids" widget="many2many_tags"/>
+                                    <field name="date_origin"/>
+                                    <field name="date_revision"/>
+                                    <field name="change_level"/>
+                                    <field name="supplier_code"/>
+                                </group>
+                                <group string="Aprobaciones">
+                                    <field name="plant_approval_id"/>
+                                    <field name="plant_approval_date"/>
+                                    <field name="customer_eng_approval"/>
+                                    <field name="customer_eng_date"/>
+                                    <field name="customer_quality_approval"/>
+                                    <field name="customer_quality_date"/>
+                                    <field name="other_approval"/>
+                                    <field name="other_approval_date"/>
+                                </group>
+                            </group>
                         </page>
                         <page string="Notas" name="notes">
                             <field name="notes"/>
@@ -158,6 +194,22 @@
                         <field name="sgi_equipment_id"/>
                     </group>
                     <field name="sgi_reaction_plan" colspan="2"/>
+                </group>
+                <group string="Formato AIAG del plan de control">
+                    <group>
+                        <field name="sgi_cp_operation_no"/>
+                        <field name="sgi_cp_operation"/>
+                        <field name="sgi_cp_machine"/>
+                        <field name="sgi_cp_char_type"/>
+                        <field name="sgi_cp_spec"/>
+                    </group>
+                    <group>
+                        <field name="sgi_cp_technique"/>
+                        <field name="sgi_cp_sample_size"/>
+                        <field name="sgi_cp_frequency"/>
+                        <field name="sgi_cp_control_method"/>
+                        <field name="sgi_cp_reaction_owner"/>
+                    </group>
                 </group>
             </xpath>
         </field>
