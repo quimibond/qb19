@@ -716,7 +716,7 @@ class TestIncidenciasPasarARecibos(TransactionCase):
             'amount_select': 'code', 'amount_python_compute': 'result = version.wage',
         })
         InputType = env['hr.payslip.input.type']
-        for code in ('FALTAS', 'HE_DOBLE', 'H_SENCILLA', 'DOM', 'HE_DIAS', 'FESTIVO'):
+        for code in ('FALTAS', 'HE_DOBLE', 'H_SENCILLA', 'DOM', 'HE_DIAS', 'FESTIVO', 'VALES'):
             if not InputType.search([('code', '=', code)], limit=1):
                 InputType.create({'name': code, 'code': code})
         cls.calendario = env['resource.calendar'].create({'name': 'Planta prueba pasar', 'tz': 'America/Mexico_City'})
@@ -794,6 +794,57 @@ class TestIncidenciasPasarARecibos(TransactionCase):
         with self.assertRaises(UserError):
             lista.action_pasar_a_recibos()
         self.assertEqual(lista.state, 'revisada')
+
+    def test_vales_de_la_lista_van_a_la_entrada_vales(self):
+        """1.54.0 (Lorena, semana 51): los vales cargados en la lista pasan a VALES y reemplazan los del recibo;
+        en cero, la lista no toca los que se capturaron en el recibo."""
+        corrida = self.env['hr.payslip.run'].create({'name': 'Semana de vales', 'date_start': LUNES,
+                                                     'date_end': LUNES + timedelta(days=6)})
+        recibo = self.env['hr.payslip'].create({
+            'name': 'Vales', 'employee_id': self.empleado.id, 'version_id': self.empleado.version_id.id,
+            'struct_id': self.struct.id, 'date_from': LUNES, 'date_to': LUNES + timedelta(days=6),
+            'payslip_run_id': corrida.id})
+        vales = self.env['hr.payslip.input.type'].search([('code', '=', 'VALES')], limit=1)
+        self.env['hr.payslip.input'].create({'payslip_id': recibo.id, 'input_type_id': vales.id, 'amount': 600.0})
+        lista = self._lista(payslip_run_id=corrida.id)
+        lista.action_pasar_a_recibos()
+        self.assertAlmostEqual(self._entrada(recibo, 'VALES'), 600.0, msg='en cero no se tocan')
+        lista.action_borrador()
+        lista.linea_ids.vales = 850.0
+        lista.state = 'revisada'
+        lista.action_pasar_a_recibos()
+        self.assertAlmostEqual(self._entrada(recibo, 'VALES'), 850.0, msg='reemplaza, no suma')
+
+    def test_importar_plantilla_de_noi_y_mismo_importe(self):
+        import base64
+        lista = self._lista()
+        lista.state = 'borrador'
+        csv = 'Clave trabajador,Per/Ded,Núm Per/Ded,Monto o fórmula\n905,P,14,850\n'
+        asistente = self.env['qb.nomina.incidencias.importar'].create({
+            'incidencias_id': lista.id, 'modo': 'archivo', 'archivo_nombre': 'vales.csv',
+            'archivo': base64.b64encode(csv.encode())})
+        asistente.action_aplicar()
+        self.assertAlmostEqual(lista.linea_ids.vales, 850.0)
+        malo = self.env['qb.nomina.incidencias.importar'].create({
+            'incidencias_id': lista.id, 'modo': 'archivo', 'archivo_nombre': 'vales.csv',
+            'archivo': base64.b64encode((csv + '999,P,14,850\n').encode())})
+        with self.assertRaises(UserError):
+            malo.action_aplicar()
+        self.assertAlmostEqual(lista.linea_ids.vales, 850.0, 'una clave que no está no carga nada')
+        self.env['qb.nomina.incidencias.importar'].create({
+            'incidencias_id': lista.id, 'modo': 'todos', 'importe': 700.0}).action_aplicar()
+        self.assertAlmostEqual(lista.linea_ids.vales, 700.0)
+
+    def test_referencia_ordena_por_numero(self):
+        Linea = self.env['qb.nomina.incidencias.linea']
+        lista = self._lista()
+        for ref in ('S-911', 'S-97'):
+            liberar_referencias(self.env, ref)
+            emp = self.env['hr.employee'].create({'name': 'Orden ' + ref, 'registration_number': ref})
+            Linea.create({'incidencias_id': lista.id, 'employee_id': emp.id})
+        self.assertEqual(lista.linea_ids.mapped('registro'), ['S-97', 'S-905', 'S-911'])
+        por_columna = Linea.search([('incidencias_id', '=', lista.id)], order='registro desc')
+        self.assertEqual(por_columna.mapped('registro'), ['S-911', 'S-905', 'S-97'])
 
 
 class TestCatalogoTurnos(TransactionCase):
