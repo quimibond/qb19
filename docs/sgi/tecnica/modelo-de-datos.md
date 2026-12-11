@@ -2,7 +2,7 @@
 
 # Modelo de datos del SGI
 
-Modelos que definen el núcleo y sus satélites (183) y modelos de otras apps que extienden (57). El detalle de cada uno está en `diccionario/`.
+Modelos que definen el núcleo y sus satélites (184) y modelos de otras apps que extienden (57). El detalle de cada uno está en `diccionario/`.
 
 ## Modelos propios
 
@@ -110,8 +110,9 @@ Modelos que definen el núcleo y sus satélites (183) y modelos de otras apps qu
 | [`sgi.epp.delivery.line`](diccionario/sgi.epp.delivery.line.md) | Renglón de la responsiva de EPP | Renglón de la responsiva de EPP: artículo, talla y cantidad. | Model | 7 | `addons/quimibond_sgi/models/sgi_epp_sign.py` |
 | [`sgi.floor.kiosk`](diccionario/sgi.floor.kiosk.md) | SGI en planta: servicios de la pantalla de la tableta | Servicios de la pantalla «SGI en planta». Cada método público valida la tableta, a la persona y su PIN, y escribe con sudo a nombre de la persona. | AbstractModel | 0 | `addons/quimibond_sgi/models/sgi_floor_kiosk.py` |
 | [`sgi.floor.tablet`](diccionario/sgi.floor.tablet.md) | Tableta de planta (SGI en planta) | Tableta de planta: una cuenta compartida, sus departamentos y sus checklists. | Model | 7 | `addons/quimibond_sgi/models/sgi_floor_kiosk.py` |
-| [`sgi.fmea`](diccionario/sgi.fmea.md) | AMEF - Análisis de Modo y Efecto de Falla (P-C10) | AMEF de proceso o de diseño (P-C10) con sus líneas y NPR máximo; ligado al plan de control. No pasa a vigente con NPR alto sin acción. | Model | 15 | `addons/quimibond_sgi/models/sgi_fmea.py` |
-| [`sgi.fmea.line`](diccionario/sgi.fmea.line.md) | Línea de AMEF | Modo de falla de un AMEF: severidad, ocurrencia y detección antes y después de las acciones (NPR). | Model | 22 | `addons/quimibond_sgi/models/sgi_fmea.py` |
+| [`sgi.fmea`](diccionario/sgi.fmea.md) | AMEF - Análisis de Modo y Efecto de Falla (P-C10) | AMEF de proceso o de diseño (P-C10) con sus líneas y NPR máximo; ligado al plan de control. No pasa a vigente con NPR alto sin acción. | Model | 21 | `addons/quimibond_sgi/models/sgi_fmea.py` |
+| [`sgi.fmea.ap.rule`](diccionario/sgi.fmea.ap.rule.md) | Prioridad de Acción del AMEF (tabla AIAG-VDA) | Renglón de la tabla de Prioridad de Acción AIAG-VDA: rangos de S, O y D → H, M o L. | Model | 10 | `addons/quimibond_sgi/models/sgi_fmea_aiag_vda.py` |
+| [`sgi.fmea.line`](diccionario/sgi.fmea.line.md) | Línea de AMEF | Modo de falla de un AMEF: severidad, ocurrencia y detección antes y después de las acciones (NPR). | Model | 33 | `addons/quimibond_sgi/models/sgi_fmea.py` |
 | [`sgi.format.map`](diccionario/sgi.format.map.md) | Formato SGI en documentos de Odoo | Mapeo formato SGI ↔ documento de Odoo que lo sustituye. | Model | 17 | `addons/quimibond_sgi/models/sgi_format_map.py` |
 | [`sgi.format.mixin`](diccionario/sgi.format.mixin.md) | Mixin: clave de formato SGI | Agrega al modelo la clave del formato SGI que sustituye (pantalla y PDF). | AbstractModel | 1 | `addons/quimibond_sgi/models/sgi_format_map.py` |
 | [`sgi.health.record`](diccionario/sgi.health.record.md) | Estudio de higiene o examen médico por trabajador | Estudio de higiene o examen médico de un trabajador, con resultado y vigencia. Dato sensible: solo Salud ocupacional y Jefe MAST. | Model | 14 | `addons/quimibond_sgi/models/sgi_hse_records.py` |
@@ -254,4 +255,4 @@ Modelos que definen el núcleo y sus satélites (183) y modelos de otras apps qu
 | [`survey.survey`](diccionario/survey.survey.md) | 3 | `addons/quimibond_sgi/models/sgi_competence_grant.py` |
 | [`survey.user_input`](diccionario/survey.user_input.md) | 0 | `addons/quimibond_sgi/models/sgi_competence_grant.py` |
 
-Modelos propios sin docstring de clase: 29 de 183.
+Modelos propios sin docstring de clase: 29 de 184.
