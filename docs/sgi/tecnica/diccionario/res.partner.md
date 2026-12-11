@@ -6,9 +6,9 @@ Modelo de otra app que el SGI extiende.
 
 57.96.0 (N-06, 45001 8.1.4): evaluación SST del contratista.
 
-Archivos: `addons/quimibond_sgi/models/sgi_coa.py`, `addons/quimibond_sgi/models/sgi_integration.py`, `addons/quimibond_sgi/models/sgi_ppap.py`, `addons/quimibond_sgi/models/sgi_ppap_auto.py`, `addons/quimibond_sgi/models/sgi_supplier_eval.py`, `addons/quimibond_sgi/models/sgi_work_permit.py`.
+Archivos: `addons/quimibond_sgi/models/sgi_coa.py`, `addons/quimibond_sgi/models/sgi_integration.py`, `addons/quimibond_sgi/models/sgi_ppap.py`, `addons/quimibond_sgi/models/sgi_ppap_auto.py`, `addons/quimibond_sgi/models/sgi_supplier_code.py`, `addons/quimibond_sgi/models/sgi_supplier_eval.py`, `addons/quimibond_sgi/models/sgi_work_permit.py`.
 
-## Campos (23)
+## Campos (24)
 
 | Campo | Tipo | Etiqueta | Ayuda | Req. | Relación | Cálculo | Grupos | Dónde |
 |---|---|---|---|---|---|---|---|---|
@@ -31,6 +31,7 @@ Archivos: `addons/quimibond_sgi/models/sgi_coa.py`, `addons/quimibond_sgi/models
 | `sgi_supplier_approved_date` | Date | Fecha de aprobación | Fecha en que se aprobó al proveedor. |  |  |  |  | `addons/quimibond_sgi/models/sgi_supplier_eval.py:39` |
 | `sgi_supplier_class` | Selection | Clasificación SGI | Sin datos: en el periodo evaluado no hubo recepciones con fecha compromiso ni NC; no hay con qué calificarlo (no es «Baja»). |  |  |  |  | `addons/quimibond_sgi/models/sgi_supplier_eval.py:22` |
 | `sgi_supplier_code` | Char | Código de proveedor en el cliente | El número de proveedor que el cliente le dio a Quimibond (va en el PSW). |  |  |  |  | `addons/quimibond_sgi/models/sgi_ppap_auto.py:789` |
+| `sgi_supplier_code_ids` | One2many | Códigos de proveedor por planta | Si cada planta del cliente le dio a Quimibond un número de proveedor distinto, uno por planta. |  | `sgi.supplier.code` |  |  | `addons/quimibond_sgi/models/sgi_supplier_code.py:45` |
 | `sgi_supplier_critical` | Boolean | Proveedor crítico | Materia prima o maquila: entra a la evaluación trimestral aunque en el periodo no haya comprado productos de las categorías críticas. |  |  |  |  | `addons/quimibond_sgi/models/sgi_supplier_eval.py:42` |
 | `sgi_supplier_score` | Float | Calificación SGI | Calificación de la última evaluación trimestral del proveedor. |  |  |  |  | `addons/quimibond_sgi/models/sgi_supplier_eval.py:46` |
 | `sgi_supplier_status` | Selection | Aprobación SGI (8.4.1) | Aprobación inicial del proveedor (9001 8.4.1). Vacío: fuera del SGI. Bloqueado: no se pueden confirmar órdenes de compra. |  |  |  |  | `addons/quimibond_sgi/models/sgi_supplier_eval.py:29` |

@@ -14,7 +14,7 @@ Secciones posibles dentro de una entrada: Agregado, Cambiado, Corregido,
 Retirado, Seguridad, Migración, Datos de producción.
 
 
-## 19.0.57.211.0 — 2026-12-10
+## 19.0.57.213.0 — 2026-12-11
 
 Revisión del SGI por persona (Jose, 9-dic): la firma electrónica es donde la gente deja la evidencia que el SGI buscaba en módulos que no se usan.
 
@@ -29,7 +29,17 @@ Revisión del SGI por persona (Jose, 9-dic): la firma electrónica es donde la g
 
 ### Migración
 
-- `migrations/19.0.57.211.0/post-migrate.py` corre `_sgi_conectar()` otra vez y luego `_sgi_auto_close()`. Idempotente.
+- `migrations/19.0.57.213.0/post-migrate.py` corre `_sgi_conectar()` otra vez y luego `_sgi_auto_close()`. Idempotente.
+
+## 19.0.57.212.0 — 2026-12-11
+
+### Agregado
+
+- Código de proveedor por planta del cliente (Ventas, 11-dic-2026: Saltillo Lamination factura a una razón social,
+  pero cada planta le dio a Quimibond un número de proveedor). En el contacto, «Códigos de proveedor por planta»
+  (planta, código y fuente; lo capturan SGI, Calidad y Ventas). En el PPAP, «Planta del cliente» pasa su código al
+  PSW. Al llenar el PPAP: la planta elegida o la única que haya; con varias y ninguna elegida, el código se queda
+  vacío.
 
 ## 19.0.57.210.2 — 2026-12-10
 

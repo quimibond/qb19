@@ -135,6 +135,9 @@
                                     <field name="psw_production_rate" readonly="sgi_is_locked"/>
                                 </group>
                                 <group string="Cliente">
+                                    <field name="sgi_commercial_partner_id" invisible="1"/>
+                                    <field name="sgi_supplier_code_id" readonly="sgi_is_locked"
+                                           options="{'no_create': True}"/>
                                     <field name="psw_supplier_code" readonly="sgi_is_locked"/>
                                     <field name="psw_customer_contact" readonly="sgi_is_locked"/>
                                     <field name="psw_application" readonly="sgi_is_locked"/>
