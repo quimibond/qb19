@@ -14,6 +14,23 @@ Secciones posibles dentro de una entrada: Agregado, Cambiado, Corregido,
 Retirado, Seguridad, Migración, Datos de producción.
 
 
+## 19.0.57.215.0 — 2026-12-11
+
+Revisión del SGI por persona (Jose, 9-dic): la firma electrónica es donde la gente deja la evidencia que el SGI buscaba en módulos que no se usan.
+
+### Agregado
+
+- **Conectores a Sign** (`SGI_CONECTORES`, modelo `sign.request`, cuenta lo firmado por fecha de finalización): E2.15 tarjetas STOP (nombre con «STOP»), C5.07 liberación de producto terminado («INV-20…»), E2.01 cambio documental («F-P-G01-06») y S6.02 preventivo de equipo de cómputo («PREVENTIVO PC»). En producción había 31, 253, 69 y 42 firmados en 3 meses.
+
+### Cambiado
+
+- Un conector puede cambiar una actividad que ya se mide «Por su entregable» solo si está en `SGI_CONECTORES_REEMPLAZAN` (C5.07, E2.01, S6.02) **y** el registro nuevo tiene más evidencia en 90 días que el que la mide hoy (C5.07 leía controles de calidad sin registros; E2.01, Aprobaciones con 1; S6.02, solicitudes de mantenimiento con 2).
+- «Ya conectada» compara también modelo y filtro del entregable, no solo su código.
+
+### Migración
+
+- `migrations/19.0.57.215.0/post-migrate.py` corre `_sgi_conectar()` otra vez y luego `_sgi_auto_close()`. Idempotente.
+
 ## 19.0.57.214.1 — 2026-12-11
 
 ### Corregido

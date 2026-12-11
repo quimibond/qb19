@@ -95,3 +95,34 @@ class TestConectores(TransactionCase):
         from ..models.sgi_conectores import SGI_REVISIONES
         numbers = [n for n, _codes in SGI_REVISIONES] + [row[0] for row in SGI_CONECTORES]
         self.assertEqual(len(numbers), len(set(numbers)), "Actividad repetida entre las tablas.")
+
+    def test_06_reemplaza_entregable_con_menos_evidencia(self):
+        """57.215.0: una actividad «Por su entregable» de SGI_CONECTORES_REEMPLAZAN
+        se cambia solo si el registro nuevo tiene más evidencia que el actual."""
+        from ..models import sgi_conectores
+        Deliverable = self.env['sgi.deliverable']
+        # Hoy se mide con un filtro sin registros.
+        self.d_ok.write({'odoo_model_id': self.env['ir.model']._get('res.partner').id,
+                         'measure_domain': "[('name', '=', 'No existe nadie así')]",
+                         'measure_date_field': 'create_date'})
+        self.a_ok.write({'measure_method': 'entregable', 'measure_deliverable_id': self.d_ok.id})
+        row = (('ZCN.01', 'ZCN-OK', 'res.partner', "[('name', '=', 'Evidencia conectores')]",
+                'create_date', 'create_uid', False),)
+        # Fuera de la lista: no se toca.
+        result = Deliverable._sgi_conectar(row, company=self.company)
+        self.assertTrue(result['ZCN.01'].startswith('se mide de otra forma'))
+        original = sgi_conectores.SGI_CONECTORES_REEMPLAZAN
+        sgi_conectores.SGI_CONECTORES_REEMPLAZAN = frozenset({'ZCN.01'})
+        try:
+            result = Deliverable._sgi_conectar(row, company=self.company)
+            self.assertEqual(result['ZCN.01'], 'conectada')
+            self.assertEqual(self.d_ok.measure_domain, row[0][3])
+            again = Deliverable._sgi_conectar(row, company=self.company)
+            self.assertEqual(again['ZCN.01'], 'ya conectada')
+            # Con más evidencia en el entregable actual, no se cambia.
+            self.d_ok.write({'measure_domain': "[]"})
+            kept = Deliverable._sgi_conectar(row, company=self.company)
+            self.assertTrue(kept['ZCN.01'].startswith('su entregable actual tiene más'))
+            self.assertEqual(self.d_ok.measure_domain, "[]")
+        finally:
+            sgi_conectores.SGI_CONECTORES_REEMPLAZAN = original
