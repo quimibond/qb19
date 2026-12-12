@@ -14,6 +14,7 @@ from . import mrp_desperdicio_bolsa  # 3.27.0
 from . import mrp_production
 from . import mrp_production_inspeccion  # 3.1.0: después de mrp_production (llama a su cierre)
 from . import mrp_production_liberacion  # 3.20.0: después de la inspección (extiende su cierre y CLASIFICAR)
+from . import mrp_operacion_permiso  # 3.35.0: permisos para iniciar, pausar y terminar operaciones
 from . import mrp_workorder
 from . import res_config_settings
 from . import stock_picking  # 3.33.0: escaneo y validación de los traslados de rollos de acabado

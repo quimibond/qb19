@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- 3.35.0: iniciar, pausar o terminar una operación con el número de empleado. -->
+    <record id="view_mrp_operacion_wizard_form" model="ir.ui.view">
+        <field name="name">mrp.operacion.wizard.form</field>
+        <field name="model">mrp.operacion.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Operación">
+                <sheet>
+                    <group>
+                        <field name="workorder_id" readonly="1" force_save="1" options="{'no_open': True}"/>
+                        <field name="orden"/>
+                        <field name="centro_id" options="{'no_open': True}"/>
+                        <field name="accion" readonly="1" force_save="1"/>
+                        <field name="es_admin" invisible="1"/>
+                        <field name="empleado_numero" default_focus="1" password="True"
+                               required="not es_admin" placeholder="Tu número de empleado"/>
+                        <field name="empleado_nombre" invisible="not empleado_numero"/>
+                    </group>
+                    <div class="alert alert-info" role="status" invisible="not es_admin">
+                        Eres administrador: puedes dejar el número vacío y la acción se hace sin control por empleado.
+                    </div>
+                </sheet>
+                <footer>
+                    <button name="action_confirmar" type="object" string="CONFIRMAR"
+                            class="btn-primary btn-lg" invisible="not empleado_numero and not es_admin"/>
+                    <button string="CANCELAR" class="btn-secondary btn-lg" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

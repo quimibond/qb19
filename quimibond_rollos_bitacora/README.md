@@ -869,3 +869,30 @@ avance ni lo ya liberado.
 - Los menús están en `quimibond_hojas_calidad` 3.2.4: Calidad → Laboratorio tela acabada → «Órdenes en liberación» y «Liberaciones
   realizadas».
 - Prueba: `test_83d` ampliada.
+
+## 3.35.0 (control por empleado de iniciar, pausar y terminar, 11-dic-2026)
+
+Pruebas en piso: se quiere saber y controlar quién inicia, pausa o termina cada operación. En planta se comparte un usuario de Odoo,
+así que el control real es por número de empleado.
+
+- **Manufactura → Configuración → «Permisos de operaciones»** (`mrp.operacion.permiso`): un registro por acción (Iniciar, Pausar,
+  Terminar) con los **usuarios de Odoo** autorizados y los **empleados** con sus **centros de trabajo** (o «Todos los centros»).
+  Una línea sin centros y sin «Todos» no autoriza nada; un usuario que no esté en la lista no puede hacer la acción.
+- **Interruptor** en Ajustes de Manufactura («Control de operaciones por empleado»), apagado por defecto: apagado todo funciona como antes.
+- Encendido, en la lista de operaciones (también la pestaña de la orden) ▶ ⏸ ✓ se cambian por botones que abren el asistente
+  `mrp.operacion.wizard`: pide el número de empleado (el mismo de «Empleados por botón»), valida usuario + empleado + centro y llama
+  al método nativo. Al teclear el número avisa de inmediato si no tiene permiso. Basta con tener el permiso: no hace falta ser
+  el mismo empleado que inició.
+- **Servidor:** `button_start`, `button_pending` y `button_finish` rechazan la llamada directa de la interfaz web (botón, tableta o
+  acción «Iniciar/Pausar» del menú Acción). Las llamadas internas de Odoo, como Producir (cierre de la orden), no se bloquean.
+- **Quién fue:** el tiempo de la operación guarda el empleado que inició y el que pausó o terminó
+  (`mrp.workcenter.productivity.qb_empleado_inicio_id` / `qb_empleado_fin_id`) y la orden lo anota en el chatter.
+- Los administradores de Manufactura (y del sistema) no tienen control: ven los botones nativos y el asistente les deja el número vacío.
+- **Tableta (Enterprise):** el bloqueo del servidor aplica también ahí, pero sus botones no se pueden cambiar sin ver su vista; con el
+  control encendido la tableta mostrará el aviso de usar el asistente. Pendiente de definir con la vista de qbtesting.
+- Pruebas: `tests/test_operaciones.py` (10).
+
+## 3.35.1 (11-dic-2026)
+
+- «Permisos de operaciones»: la pestaña «Usuarios de Odoo» es una lista con «Agregar una línea» (el widget de etiquetas no mostraba
+  dónde agregar).
