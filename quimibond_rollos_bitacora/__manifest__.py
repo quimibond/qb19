@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Quimibond - Taras y Bitácora de Rollos (Tela Acabada)',
-    'version': '19.0.3.34.4',
+    'version': '19.0.3.35.0',
     'category': 'Manufacturing',
     'summary': 'Tabla de taras por producto y operación, bitácora de rollos y pesaje en Rama de la MO en kg',
     'description': """
@@ -74,6 +74,12 @@ Diseño técnico v5.4, §8, §9, §12.1 y §13.
   solo de referencia; en los tramos de Desperdicio los metros no se capturan: se calculan con el rendimiento de la ficha.
 * 3.34.4: en la orden en kg (Inspección) solo se imprime la etiqueta de Inspección, también al reimprimir; la etiqueta final
   solo se imprime en la orden en metros (OP-M). Se retira el ajuste «Etiqueta al confirmar en la revisadora».
+* 3.35.0 (pruebas en piso, 2026-12-11): control por empleado de iniciar, pausar y terminar operaciones. Manufactura → Configuración →
+  «Permisos de operaciones»: por acción, los usuarios de Odoo autorizados (en piso es uno compartido) y los empleados con sus
+  centros de trabajo (sin centros ni «todos» no autoriza nada). Con el interruptor de Ajustes encendido, ▶ ⏸ ✓ piden el número
+  de empleado (el mismo de «Empleados por botón»), el servidor rechaza la llamada directa a los métodos nativos desde la
+  interfaz y se guarda qué empleado inició y quién pausó o terminó. Producir (cierre de la orden) y los administradores de
+  Manufactura no tienen control. Apagado por defecto.
 * 3.30.0: los rollos clasificados entran todos a Toluca/Stock/Liberación (sin transferencias 10 → 14/15/16/17); el lote de cada
   rollo guarda su clasificación y las siglas de sus defectos. Interruptor en Ajustes para volver al flujo anterior.
 """,
@@ -93,6 +99,7 @@ Diseño técnico v5.4, §8, §9, §12.1 y §13.
         'data/calidad.defecto.tela.csv',
         'data/ir_config_parameter.xml',
         'data/mrp_rollo_acceso_data.xml',
+        'data/mrp_operacion_permiso_data.xml',
         'data/mrp_rollo_metraje_data.xml',
         'views/calidad_defecto_tela_views.xml',
         'views/mrp_inspeccion_restriccion_views.xml',
@@ -102,6 +109,7 @@ Diseño técnico v5.4, §8, §9, §12.1 y §13.
         'views/mrp_rollo_final_views.xml',
         'views/mrp_production_views.xml',
         'views/mrp_workorder_views.xml',
+        'views/mrp_operacion_permiso_views.xml',
         'views/liberacion_views.xml',
         'views/res_config_settings_views.xml',
         'views/stock_lot_views.xml',
@@ -112,6 +120,7 @@ Diseño técnico v5.4, §8, §9, §12.1 y §13.
         'wizard/rollo_empaque_clasificacion_wizard_views.xml',
         'wizard/rollo_liberacion_lab_wizard_views.xml',
         'wizard/rollo_tramos_etiquetar_wizard_views.xml',
+        'wizard/mrp_operacion_wizard_views.xml',
         'report/report_etiqueta_rama.xml',
         'views/mrp_rollo_acceso_views.xml',
         'views/menus.xml',

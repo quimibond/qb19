@@ -26,3 +26,8 @@ access_mrp_desperdicio_bolsa_manager,mrp.desperdicio.bolsa manager,model_mrp_des
 access_rollo_tramos_etiquetar_wizard_user,rollo.tramos.etiquetar.wizard user,model_rollo_tramos_etiquetar_wizard,mrp.group_mrp_user,1,1,1,1
 access_mrp_rollo_metraje_user,mrp.rollo.metraje user,model_mrp_rollo_metraje,mrp.group_mrp_user,1,0,0,0
 access_mrp_rollo_metraje_manager,mrp.rollo.metraje manager,model_mrp_rollo_metraje,mrp.group_mrp_manager,1,1,1,1
+access_mrp_operacion_permiso_user,mrp.operacion.permiso user,model_mrp_operacion_permiso,mrp.group_mrp_user,1,0,0,0
+access_mrp_operacion_permiso_manager,mrp.operacion.permiso manager,model_mrp_operacion_permiso,mrp.group_mrp_manager,1,1,1,1
+access_mrp_operacion_permiso_linea_user,mrp.operacion.permiso.linea user,model_mrp_operacion_permiso_linea,mrp.group_mrp_user,1,0,0,0
+access_mrp_operacion_permiso_linea_manager,mrp.operacion.permiso.linea manager,model_mrp_operacion_permiso_linea,mrp.group_mrp_manager,1,1,1,1
+access_mrp_operacion_wizard_user,mrp.operacion.wizard user,model_mrp_operacion_wizard,mrp.group_mrp_user,1,1,1,1

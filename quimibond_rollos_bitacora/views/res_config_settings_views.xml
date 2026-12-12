@@ -24,6 +24,10 @@
                              help="Todos los rollos entran a Toluca/Stock/Liberación con su clasificación y defectos en el lote; Almacén los traspasa a mano a 14, 15, 16, 17 o 31. Apagado: cada rollo entra a la ubicación de su calidad, como antes de 3.30.0.">
                         <field name="rollos_ingreso_liberacion"/>
                     </setting>
+                    <setting string="Control de operaciones por empleado"
+                             help="Iniciar, pausar y terminar una operación piden el número de empleado y solo lo permiten a los usuarios, empleados y centros de trabajo de Configuración → Permisos de operaciones. Los administradores de Manufactura no tienen control. Apagado: los botones funcionan como siempre.">
+                        <field name="rollos_control_operaciones"/>
+                    </setting>
                 </block>
             </xpath>
         </field>

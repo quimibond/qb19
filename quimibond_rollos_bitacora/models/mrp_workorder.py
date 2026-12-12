@@ -4,6 +4,8 @@ from odoo.exceptions import UserError
 
 # 3.22.0: asistentes de Inspección que se abren aunque la operación siga «bloqueada» con Rama pesando rollos.
 MODELOS_INSPECCION = ('rollo.inspeccion.estacion.wizard', 'rollo.tramos.etiquetar.wizard')
+# 3.35.0: métodos nativos que controla el permiso por empleado.
+METODOS_OPERACION = {'iniciar': 'button_start', 'pausar': 'button_pending', 'terminar': 'button_finish'}
 
 
 class MrpWorkorder(models.Model):
@@ -21,9 +23,59 @@ class MrpWorkorder(models.Model):
         'Empaque tiene rollos que clasificar', related='production_id.clasificacion_disponible',
         help='3.32.0: con liberación parcial, CLASIFICAR se muestra mientras haya un rollo que Empaque pueda clasificar.')
 
+    control_operacion = fields.Boolean(
+        'Operación con control por empleado', compute='_compute_control_operacion',
+        help='3.35.0: con el control de operaciones encendido (Ajustes de Manufactura), iniciar, pausar y terminar piden '
+             'el número de empleado. Los administradores de Manufactura no tienen control.')
+
     liberacion_pendiente = fields.Boolean(
         'Pendiente de liberación de laboratorio', related='production_id.liberacion_lab_pendiente',
         help='3.20.0: la orden en metros tiene rollos PQ por revisar y laboratorio todavía no la libera para Empaque.')
+
+    @api.depends_context('uid')
+    def _compute_control_operacion(self):
+        Permiso = self.env['mrp.operacion.permiso']
+        aplica = Permiso._control_activo() and not Permiso._es_admin()
+        for wo in self:
+            wo.control_operacion = aplica
+
+    def _qb_control_directo(self, clave):
+        """3.35.0: con el control encendido, la interfaz no puede llamar directo a iniciar, pausar o terminar: tiene que
+        pasar por el asistente del número de empleado (que llama con ``qb_op_ok``). Lo interno de Odoo no se bloquea."""
+        if self.env.context.get('qb_op_ok'):
+            return
+        Permiso = self.env['mrp.operacion.permiso']
+        if not Permiso._control_activo() or Permiso._es_admin():
+            return
+        if Permiso._llamada_directa_ui(self._name, tuple(METODOS_OPERACION.values())):
+            raise UserError(_(
+                'Las operaciones se controlan por empleado. Usa los botones ▶ Iniciar, ⏸ Pausar o ✓ Terminar de la '
+                'operación: te piden tu número de empleado.'))
+
+    def _abrir_wizard_operacion(self, accion):
+        self.ensure_one()
+        titulos = {'iniciar': _('Iniciar operación'), 'pausar': _('Pausar operación'), 'terminar': _('Terminar operación')}
+        return {
+            'type': 'ir.actions.act_window',
+            'name': titulos[accion],
+            'res_model': 'mrp.operacion.wizard',
+            'view_mode': 'form',
+            'target': 'new',
+            'context': {'default_workorder_id': self.id, 'default_accion': accion},
+        }
+
+    def action_op_iniciar(self):
+        return self._abrir_wizard_operacion('iniciar')
+
+    def action_op_pausar(self):
+        return self._abrir_wizard_operacion('pausar')
+
+    def action_op_terminar(self):
+        return self._abrir_wizard_operacion('terminar')
+
+    def button_pending(self):
+        self._qb_control_directo('pausar')
+        return super().button_pending()
 
     @api.depends('workcenter_id.name', 'workcenter_id.ft_tipo_id.name')
     def _compute_es_rama(self):
@@ -94,6 +146,7 @@ class MrpWorkorder(models.Model):
                 and bool(self.production_id.rollo_bitacora_ids))
 
     def button_start(self, *args, **kwargs):
+        self._qb_control_directo('iniciar')
         # 3.5.0: el baño recibe su número al empezar su primera operación (Tintorería lo usa al cargar el jet).
         self.production_id.filtered(lambda o: any(o.workorder_ids.mapped('es_rama')))._asignar_numero_bano()
         return super().button_start(*args, **kwargs)
@@ -133,6 +186,7 @@ class MrpWorkorder(models.Model):
                     r=', '.join(sin_clasificar.sorted('secuencia').mapped('name')[:10])))
 
     def button_finish(self):
+        self._qb_control_directo('terminar')
         self._validar_clasificacion_empaque()
         # 3.6.1: Rama de un baño del flujo nuevo no termina sin rollos pesados.
         self.filtered('es_rama').production_id._validar_rollos_pesados()

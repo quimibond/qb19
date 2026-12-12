@@ -20,3 +20,6 @@ class ResConfigSettings(models.TransientModel):
     rollos_ingreso_liberacion = fields.Boolean(
         'Los rollos clasificados entran a Liberación',
         config_parameter='quimibond_rollos_bitacora.ingreso_liberacion', default=False)
+    rollos_control_operaciones = fields.Boolean(
+        'Control por empleado de iniciar, pausar y terminar',
+        config_parameter='quimibond_rollos_bitacora.control_operaciones', default=False)

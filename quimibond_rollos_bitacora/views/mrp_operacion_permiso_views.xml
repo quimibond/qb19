@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_mrp_operacion_permiso_list" model="ir.ui.view">
+        <field name="name">mrp.operacion.permiso.list</field>
+        <field name="model">mrp.operacion.permiso</field>
+        <field name="arch" type="xml">
+            <list string="Permisos de operaciones" create="0" delete="0">
+                <field name="sequence" widget="handle"/>
+                <field name="name"/>
+                <field name="user_ids" widget="many2many_tags"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_mrp_operacion_permiso_form" model="ir.ui.view">
+        <field name="name">mrp.operacion.permiso.form</field>
+        <field name="model">mrp.operacion.permiso</field>
+        <field name="arch" type="xml">
+            <form string="Permisos de operaciones" create="0" delete="0">
+                <sheet>
+                    <h1><field name="name"/></h1>
+                    <div class="alert alert-info" role="status">
+                        Con el control encendido (Ajustes de Manufactura), solo los usuarios de Odoo de la lista pueden
+                        hacer esta acción, y solo con el número de un empleado de la segunda lista en los centros de
+                        trabajo que tenga. Una línea sin centros y sin «Todos los centros» no autoriza nada. Los
+                        administradores de Manufactura no tienen control.
+                    </div>
+                    <notebook>
+                        <page string="Usuarios de Odoo">
+                            <field name="user_ids" widget="many2many_tags" options="{'no_create': True}"/>
+                        </page>
+                        <page string="Empleados y centros de trabajo">
+                            <field name="linea_ids" nolabel="1">
+                                <list editable="bottom">
+                                    <field name="employee_id" options="{'no_create': True}"/>
+                                    <field name="todos_centros"/>
+                                    <field name="workcenter_ids" widget="many2many_tags" options="{'no_create': True}"
+                                           readonly="todos_centros"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_mrp_operacion_permiso" model="ir.actions.act_window">
+        <field name="name">Permisos de operaciones</field>
+        <field name="res_model">mrp.operacion.permiso</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <menuitem id="menu_mrp_operacion_permiso"
+              name="Permisos de operaciones"
+              parent="mrp.menu_mrp_configuration"
+              action="action_mrp_operacion_permiso"
+              groups="mrp.group_mrp_manager"
+              sequence="65"/>
+</odoo>
