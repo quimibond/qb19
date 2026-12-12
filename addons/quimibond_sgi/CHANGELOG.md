@@ -14,6 +14,16 @@ Secciones posibles dentro de una entrada: Agregado, Cambiado, Corregido,
 Retirado, Seguridad, Migración, Datos de producción.
 
 
+## 19.0.57.215.0 — 2026-12-12
+
+### Agregado
+
+- PPAP en el formato del cliente: en el contacto, «Formato de PPAP del cliente» (AIAG o COPO DESDP-008). Con
+  DESDP-008, el PPAP muestra «Formato del cliente», que adjunta el libro de COPO (correo «RE: REVALIDACION
+  PPA'S», 19-ene-2026) con las pestañas INTRO, DIMENSIONAL, PERFORMANCE (tabla de 10 rollos) y GR&R VAR
+  (estudios MSA ligados). Lo que Odoo no guarda (división, laboratorio, apariencia, firmas) queda en blanco; no
+  se manda solo.
+
 ## 19.0.57.214.1 — 2026-12-11
 
 ### Corregido
