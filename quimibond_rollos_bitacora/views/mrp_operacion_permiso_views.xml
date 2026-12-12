@@ -27,7 +27,12 @@
                     </div>
                     <notebook>
                         <page string="Usuarios de Odoo">
-                            <field name="user_ids" widget="many2many_tags" options="{'no_create': True}"/>
+                            <field name="user_ids" nolabel="1" options="{'no_create': True}">
+                                <list>
+                                    <field name="name"/>
+                                    <field name="login"/>
+                                </list>
+                            </field>
                         </page>
                         <page string="Empleados y centros de trabajo">
                             <field name="linea_ids" nolabel="1">

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Quimibond - Taras y Bitácora de Rollos (Tela Acabada)',
-    'version': '19.0.3.35.0',
+    'version': '19.0.3.35.1',
     'category': 'Manufacturing',
     'summary': 'Tabla de taras por producto y operación, bitácora de rollos y pesaje en Rama de la MO en kg',
     'description': """
@@ -80,6 +80,8 @@ Diseño técnico v5.4, §8, §9, §12.1 y §13.
   de empleado (el mismo de «Empleados por botón»), el servidor rechaza la llamada directa a los métodos nativos desde la
   interfaz y se guarda qué empleado inició y quién pausó o terminó. Producir (cierre de la orden) y los administradores de
   Manufactura no tienen control. Apagado por defecto.
+* 3.35.1: en «Permisos de operaciones» los usuarios de Odoo se agregan en una lista con «Agregar una línea» (antes, etiquetas sin un
+  botón visible).
 * 3.30.0: los rollos clasificados entran todos a Toluca/Stock/Liberación (sin transferencias 10 → 14/15/16/17); el lote de cada
   rollo guarda su clasificación y las siglas de sus defectos. Interruptor en Ajustes para volver al flujo anterior.
 """,

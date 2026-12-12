@@ -891,3 +891,8 @@ así que el control real es por número de empleado.
 - **Tableta (Enterprise):** el bloqueo del servidor aplica también ahí, pero sus botones no se pueden cambiar sin ver su vista; con el
   control encendido la tableta mostrará el aviso de usar el asistente. Pendiente de definir con la vista de qbtesting.
 - Pruebas: `tests/test_operaciones.py` (10).
+
+## 3.35.1 (11-dic-2026)
+
+- «Permisos de operaciones»: la pestaña «Usuarios de Odoo» es una lista con «Agregar una línea» (el widget de etiquetas no mostraba
+  dónde agregar).
