@@ -54,6 +54,89 @@ class QualityPoint(models.Model):
         help="Instrumento con el que se mide esta característica. Su calibración "
              "se verifica al registrar la inspección (IATF 7.1.5.2.1).")
 
+    # 57.213.0: columnas del plan de control AIAG que faltaban. Lo que no se
+    # captura sale, en el formato impreso, de lo que el punto ya tiene en Odoo
+    # (paso de la ruta, tolerancias, equipo, frecuencia); si no hay nada, queda vacío.
+    sgi_cp_operation_no = fields.Char(
+        string="Núm. de parte o proceso",
+        help="Número de la operación en el diagrama de flujo (AIAG: Part/Process Number). Ordena el plan.")
+    sgi_cp_operation = fields.Char(
+        string="Nombre del proceso u operación",
+        help="Descripción de la operación (AIAG: Process Name/Operation Description). "
+             "Vacío: se imprime el paso de la ruta o el tipo de operación del punto.")
+    sgi_cp_machine = fields.Char(
+        string="Máquina, dispositivo o herramental",
+        help="Máquina, dispositivo, plantilla o herramienta de manufactura. "
+             "Vacío: se imprime el centro de trabajo del paso.")
+    sgi_cp_char_type = fields.Selection([
+        ('producto', "Producto"),
+        ('proceso', "Proceso"),
+    ], string="Característica de producto o proceso", default='producto',
+        help="En el formato AIAG la característica va en la columna Producto o en la columna Proceso.")
+    sgi_cp_spec = fields.Char(
+        string="Especificación y tolerancia",
+        help="Especificación de producto o proceso con su tolerancia, como la da el cliente o la ficha. "
+             "Vacío: se imprimen la norma y las tolerancias del punto.")
+    sgi_cp_technique = fields.Char(
+        string="Técnica de evaluación o medición",
+        help="Cómo se mide. Vacío: se imprime el equipo de medición o el tipo de prueba.")
+    sgi_cp_sample_size = fields.Char(
+        string="Tamaño de muestra",
+        help="Cuántas piezas o rollos se miden (p. ej. «1 m por rollo»). "
+             "Vacío: con frecuencia «Todos» se imprime 100 %, con «Aleatoria» el porcentaje.")
+    sgi_cp_frequency = fields.Char(
+        string="Frecuencia de muestreo",
+        help="Cada cuánto se mide (p. ej. «rollo 1 y luego cada 2 rollos»). "
+             "Vacío: se imprime la frecuencia de control del punto.")
+    sgi_cp_control_method = fields.Char(
+        string="Método de control",
+        help="Registro con el que se controla (p. ej. «Libro de Inspección, carta X-R»).")
+    sgi_cp_reaction_owner = fields.Char(
+        string="Responsable de la reacción",
+        help="Puesto que ejecuta el plan de reacción. Vacío: se imprime el responsable del punto.")
+
+    def _sgi_cp_row(self):
+        """Renglón del plan de control AIAG: lo capturado y, si falta, lo que el punto ya tiene."""
+        self.ensure_one()
+        op = self.operation_id
+        freq_labels = dict(self._fields['measure_frequency_type']._description_selection(self.env))
+        spec = self.sgi_cp_spec or ''
+        if not spec and self.test_type == 'measure' and (self.tolerance_min or self.tolerance_max):
+            unit = (" %s" % self.norm_unit) if self.norm_unit else ''
+            if self.tolerance_min > 0 and not self.tolerance_max:
+                # «MIN x» de los libros de Calidad: mínima x, máxima 0 = sin máximo.
+                spec = "mín. %s%s" % (self.tolerance_min, unit)
+            else:
+                spec = "%s%s (%s a %s)" % (self.norm, unit, self.tolerance_min, self.tolerance_max)
+        sample = self.sgi_cp_sample_size or ''
+        if not sample and self.measure_frequency_type == 'all':
+            sample = "100 %"
+        elif not sample and self.measure_frequency_type == 'random' and self.measure_frequency_value:
+            sample = "%s %%" % self.measure_frequency_value
+        freq = self.sgi_cp_frequency or ''
+        if not freq and self.measure_frequency_type == 'periodical' and self.measure_frequency_unit:
+            units = dict(self._fields['measure_frequency_unit']._description_selection(self.env))
+            freq = "Cada %s %s" % (self.measure_frequency_unit_value or 1,
+                                   (units.get(self.measure_frequency_unit) or '').lower())
+        elif not freq and self.measure_frequency_type:
+            freq = freq_labels.get(self.measure_frequency_type) or ''
+        characteristic = self.sgi_characteristic or self.title or ''
+        return {
+            'operation_no': self.sgi_cp_operation_no or '',
+            'operation': self.sgi_cp_operation or op.name or ", ".join(self.picking_type_ids.mapped('name')),
+            'machine': self.sgi_cp_machine or op.workcenter_id.name or '',
+            'product': characteristic if self.sgi_cp_char_type != 'proceso' else '',
+            'process': characteristic if self.sgi_cp_char_type == 'proceso' else '',
+            'special': (self.sgi_criticality or '').upper(),
+            'spec': spec,
+            'technique': self.sgi_cp_technique or self.sgi_equipment_id.name or self.test_type_id.name or '',
+            'sample': sample,
+            'frequency': freq,
+            'control_method': self.sgi_cp_control_method or '',
+            'reaction': self.sgi_reaction_plan or '',
+            'owner': self.sgi_cp_reaction_owner or self.user_id.name or '',
+        }
+
 
 class SgiControlPlan(models.Model):
     """Plan de control (P-C11): puntos de control de calidad por producto y fase, con su AMEF.
@@ -82,9 +165,10 @@ class SgiControlPlan(models.Model):
     phase = fields.Selection([
         ('prototipo', "Prototipo"),
         ('prelanzamiento', "Prelanzamiento"),
+        ('lanzamiento_seguro', "Lanzamiento seguro"),
         ('produccion', "Producción"),
     ], string="Fase", default='produccion', required=True, tracking=True,
-        help="Fase del producto: prototipo, prelanzamiento o producción.")
+        help="Fase del producto: prototipo, prelanzamiento, lanzamiento seguro (AIAG 2024) o producción.")
     revision = fields.Char(string="Revisión", default="00", tracking=True)
     state = fields.Selection([
         ('borrador', "Borrador"),
@@ -100,6 +184,69 @@ class SgiControlPlan(models.Model):
     document_id = fields.Many2one('documents.document', string="Especificación del cliente",
                                   help="Especificación del cliente en la que se basa el plan.")
     notes = fields.Text(string="Notas")
+
+    # 57.213.0: encabezado del plan de control AIAG.
+    key_contact_id = fields.Many2one(
+        'res.users', string="Contacto clave", tracking=True,
+        help="Persona de contacto del plan (AIAG: Key Contact/Phone). Se imprime con su teléfono.")
+    team_ids = fields.Many2many(
+        'res.users', 'sgi_control_plan_team_rel', 'plan_id', 'user_id', string="Equipo multidisciplinario",
+        help="Equipo que hizo el plan (AIAG: Core Team).")
+    date_origin = fields.Date(string="Fecha de origen", default=fields.Date.context_today,
+                              help="Fecha en que se hizo el plan por primera vez.")
+    date_revision = fields.Date(string="Fecha de revisión", tracking=True,
+                                help="Fecha de la revisión vigente del plan.")
+    change_level = fields.Char(
+        string="Nivel de cambio de ingeniería",
+        help="Último nivel de cambio del número de parte del cliente (AIAG: Latest Change Level).")
+    supplier_code = fields.Char(
+        string="Código de proveedor", compute='_compute_supplier_code', store=True, readonly=False,
+        help="Número de proveedor que el cliente le dio a Quimibond. Sale del cliente "
+             "(«Código de proveedor en el cliente»); se puede cambiar aquí.")
+    customer_eng_approval = fields.Char(string="Aprobación de ingeniería del cliente",
+                                        help="Nombre de quien aprueba en el cliente, si lo pide.")
+    customer_eng_date = fields.Date(string="Fecha de aprobación de ingeniería del cliente")
+    customer_quality_approval = fields.Char(string="Aprobación de calidad del cliente",
+                                            help="Nombre de quien aprueba en el cliente, si lo pide.")
+    customer_quality_date = fields.Date(string="Fecha de aprobación de calidad del cliente")
+    plant_approval_id = fields.Many2one('res.users', string="Aprobación de planta",
+                                        help="Quien aprueba el plan en Quimibond.")
+    plant_approval_date = fields.Date(string="Fecha de aprobación de planta")
+    other_approval = fields.Char(string="Otra aprobación")
+    other_approval_date = fields.Date(string="Fecha de otra aprobación")
+
+    @api.depends('partner_id')
+    def _compute_supplier_code(self):
+        for plan in self:
+            partner = plan.partner_id.commercial_partner_id
+            code = partner.sgi_supplier_code if partner and 'sgi_supplier_code' in partner._fields else False
+            if code or not plan.supplier_code:
+                plan.supplier_code = code or False
+
+    def _sgi_cp_points(self):
+        """Puntos en el orden del plan: número de operación, secuencia, id."""
+        self.ensure_one()
+        return self.point_ids.sorted(lambda p: ((p.sgi_cp_operation_no or '').zfill(10), p.sequence, p.id))
+
+    _SGI_CP_REQUIRED = (
+        ('operation', "operación"), ('spec', "especificación"), ('technique', "técnica de medición"),
+        ('sample', "tamaño de muestra"), ('frequency', "frecuencia"), ('control_method', "método de control"),
+        ('reaction', "plan de reacción"),
+    )
+
+    def _sgi_cp_missing(self):
+        """{punto: [columnas AIAG vacías]} para lo que ni se capturó ni sale del punto."""
+        self.ensure_one()
+        out = {}
+        for point in self._sgi_cp_points():
+            row = point._sgi_cp_row()
+            empty = [label for key, label in self._SGI_CP_REQUIRED if not row[key]]
+            if empty:
+                out[point] = empty
+        return out
+
+    def action_sgi_print_aiag(self):
+        return self.env.ref('quimibond_sgi.action_report_control_plan').report_action(self)
 
 
     @api.depends('point_ids')

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Quimibond - Nómina (CFDI y centinela de reglas)',
-    'version': '19.0.1.51.1',
+    'version': '19.0.1.56.0',
     'license': 'LGPL-3',
     'category': 'Human Resources/Payroll',
     'summary': 'Registro patronal por contrato, SDI y SBC del recibo y nodo HorasExtra en el CFDI de nómina, '
@@ -74,6 +74,10 @@ resuelve y que hacen falta para timbrar la nómina de Quimibond:
   el fondo de ahorro y los préstamos, y calcula con el recibo de finiquito
   tres escenarios: irrenunciable, legal completo y negociado (neto acordado).
   Deja el recibo en borrador e imprime el convenio. Nunca valida ni timbra.
+* **Vales de despensa a varios** (1.54.0). Columna de vales en la lista de
+  incidencias que «Pasar a recibos» manda a la entrada VALES, cargada con la
+  plantilla «Movimientos a la nómina» de NOI o con el mismo importe a todos;
+  la lista se ordena por número de referencia (S-2 antes que S-10).
     """,
     'author': 'Quimibond',
     'website': 'https://www.quimibond.com',

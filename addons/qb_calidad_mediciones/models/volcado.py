@@ -75,6 +75,7 @@ class QbCalidadVolcado(models.AbstractModel):
     def _qb_completar_datos(self, celdas, tipo, ref_base):
         """Etapa, especificación y datos del rollo en las inspecciones que salieron de este libro."""
         caracteristicas, rollos = lector.leer_captura(celdas)
+        hoy = fields.Date.context_today(self)
         specs = {car['nombre']: car['spec'] or False for car in caracteristicas}
         # Sin seguimiento ni notas en el chatter: son datos del libro, no cambios de una persona.
         checks = self.env['quality.check'].sudo().with_context(tracking_disable=True, mail_notrack=True).search(
@@ -87,7 +88,9 @@ class QbCalidadVolcado(models.AbstractModel):
             vals = {campo: (str(rollo.get(clave)).strip() if rollo.get(clave) not in (None, '') else False)
                     for clave, campo in DATOS_ROLLO.items()}
             vals['qb_etapa'] = tipo
-            vals['qb_fecha_libro'] = rollo['fecha'] if isinstance(rollo.get('fecha'), date) else False
+            # Una fecha futura es de captura (2029 por 2025): queda vacía, como el control_date de Drive (1.0.6).
+            fecha = rollo.get('fecha')
+            vals['qb_fecha_libro'] = fecha if isinstance(fecha, date) and fecha <= hoy else False
             for check, car in por_columna.get(lector.col_a_letras(rollo['columna']), []):
                 nuevos = dict(vals, qb_especificacion=specs.get(car, False))
                 cambio = {k: v for k, v in nuevos.items() if (check[k] or False) != v}

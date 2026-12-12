@@ -473,6 +473,9 @@
     <!-- 57.120.0 (C1, bloque 4): recursos del checklist de factibilidad (vacío hasta que Diseño de Procesos lo defina). -->
     <menuitem id="menu_sgi_config_dev_feasibility" name="Recursos del checklist de factibilidad"
               parent="menu_sgi_config" action="sgi_dev_feasibility_item_action" sequence="100"/>
+    <!-- 57.214.0: tabla AIAG-VDA de Prioridad de Acción (la llena Calidad con el manual). -->
+    <menuitem id="menu_sgi_config_fmea_ap" name="Prioridad de acción del AMEF"
+              parent="menu_sgi_config" action="sgi_fmea_ap_rule_action" sequence="101"/>
 
     <!-- 7.4 Transición (57.113.0, Q2; dentro de Configuración desde 57.183.0): herramientas de una sola vez del Jefe
          MAST (lo que heredaba de Configuración). «Cargar mapa de procesos» de

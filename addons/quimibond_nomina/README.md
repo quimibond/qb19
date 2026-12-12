@@ -1623,7 +1623,7 @@ sigue en Reportes NOI).
 
 * **Periodo**: semanal de lunes a domingo; quincenal del 1 al 15 o del 16 a fin
   de mes (la fecha se ajusta sola). La quincenal no tiene corte de miércoles
-  ni pendientes del periodo anterior: el corte por omisión es el último día.
+  ni pendientes del periodo anterior: el corte por omisión es el último día. Desde 1.53.0 las incidencias van desfasadas (sección 50).
 * **Quién**: la versión vigente al último día del periodo, no semanal y con la
   nómina de su referencia (`Q-` Toluca, `C-` CDMX; sin prefijo, la periodicidad).
 * **Cálculo** (`_calcular_periodo`): las mismas reglas del checador
@@ -1832,3 +1832,64 @@ de salida que calcule todo solo. **Nómina → Incidencias → Bajas y finiquito
 solo existía en producción), se crea al actualizar en lugar de detener la baja con «Faltan tipos de entrada».
 Prueba en main (recibo 5832, Oscar con baja 11-dic): sueldo, premios, vacaciones, aguinaldo y fondo de
 ahorro a 1–3 centavos del finiquito de RH.
+
+### 50. Quincenal con incidencias desfasadas (1.53.0)
+
+RH (10-dic-2026): en NOI la quincenal también va desfasada, como la semanal con su corte
+de miércoles. La quincena se paga completa (del 1 al 15 o del 16 a fin de mes) y las
+incidencias del checador (faltas, retardos, tiempo extra, prima dominical, festivos) se
+cuentan **del 23 del mes anterior al 7** (quincena del 1 al 15) y **del 8 al 22** (quincena
+del 16). Pago del 15 de diciembre de 2026: del 23 de noviembre al 7 de diciembre.
+
+* Campo **Incidencias desde** (`desde`) y el **Corte** (último día) en la lista quincenal,
+  editables en borrador. Por omisión salen del parámetro
+  `quimibond_nomina.incidencias_corte_quincenal` (día de corte de la primera quincena, 7 si
+  no está; la segunda es 15 días después). Con 15 no hay desfase.
+* `_calcular_periodo` corre las reglas semana por semana de «Incidencias desde» al corte; la
+  columna «Días con incidencia» lleva el mes (`25/11 falta, 03/12 I`).
+* Si se genera antes de que termine el corte, los días que faltan salen proyectados sin
+  faltas y el mensaje del chatter pide volver a generarla.
+* Quién sale en la lista y la corrida siguen siendo los del periodo de pago (1–15 / 16–fin).
+  Las ausencias de la app Vacaciones (incapacidad, vacaciones, sin goce) las sigue
+  descontando el recibo por sus fechas; a la lista solo pasan FALTAS, HE, DOM y FESTIVO.
+* `migrations/19.0.1.53.0`: las listas existentes reciben su «Incidencias desde» y las
+  quincenales no pasadas a recibos, el corte nuevo.
+
+**1.53.1:** la migración escribe por SQL. En producción la del 1.53.0 falló (10-dic-2026): hay listas
+semanales viejas con el corte fuera de su semana y el `write` de «Incidencias desde» disparaba la
+validación del corte.
+
+### 51. Vales de despensa a varios trabajadores y Referencia por número (1.54.0)
+
+Lorena (10-dic-2026, semana 51): en NOI los vales se cargan en «Movimientos a la nómina»
+(«Per/Ded a varios trabajadores» o importando su plantilla); en Odoo solo se podían
+capturar recibo por recibo.
+
+* Columna **Vales de despensa** (`vales`) en el renglón de la lista de incidencias, editable
+  hasta que se pasa a recibos. «Pasar a recibos» la escribe en la entrada `VALES` del recibo
+  (la suma la regla `MEAL_VOUCHER_PERIOD`). En cero, la lista no toca los vales que ya tenga el
+  recibo (se siguen pudiendo capturar ahí). Volver a generar desde el checador no la borra.
+* Botón **Vales de despensa** en la lista (`qb.nomina.incidencias.importar`): importa la
+  plantilla de NOI tal cual (.xls, .xlsx o CSV; «Clave trabajador» sin prefijo, `P` 14, «Monto
+  o fórmula»; el prefijo S-/Q-/C- lo pone la nómina de la lista) o pone el mismo importe a
+  todos. Una clave que no está en la lista detiene la carga sin cambiar nada; otros conceptos
+  distintos de P014 se anotan en el chatter y no se cargan. Lectura en `models/movimientos_noi.py`
+  (Python puro, pruebas en `tests_puros/nomina/test_movimientos_noi.py`).
+* La lista se ordena por **Referencia numérica** (S-1, S-2… y no S-1, S-111, S-12): campo
+  guardado `registro_orden` (`S-000002`) y `_order_field_to_sql` que lo usa también al dar clic
+  en la columna «Referencia» de «Por persona». Dentro de la ficha de la lista el orden inicial es
+  el numérico; el clic en el encabezado de esa tabla lo ordena el navegador por texto.
+
+### 52. Asistencias capturadas a mano y «Turno fijo» en la lista de incidencias (1.56.0)
+
+Dos casos de RH en la quincenal de Toluca del 23-nov al 7-dic de 2026 (Jose, 11-dic):
+
+* **Asistencias capturadas a mano.** La lista solo leía las checadas del reloj (`qb.checada`). Si alguien
+  olvidaba checar y RH le capturaba la asistencia en Asistencias, seguía saliendo con falta (Q-126, lunes 23).
+  Ahora `_marcas` suma la entrada de las asistencias que no abrió el checador (`in_mode != 'checador'`) y la
+  salida que no cerró el checador ni el cierre en cero (`out_mode` fuera de `checador`/`technical`, más de un
+  minuto después de la entrada). Una hora a menos de 2 minutos de una checada no se repite.
+* **«Turno fijo» manda el turno de RH.** El checador reconoce el turno de cada semana y ganaba aunque RH
+  tuviera a la persona en otro. Q-91 checó dos jornadas de 12 h esa semana, se midió en el turno 3 (4 de 5
+  días) y de sus dos faltas solo contaba una. Con «Turno fijo» en la ficha la semana se mide con el turno de
+  RH y queda la nota «el checador lo veía en el …». Sin la casilla todo sigue igual.

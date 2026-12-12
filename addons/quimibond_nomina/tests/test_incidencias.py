@@ -60,13 +60,29 @@ class TestIncidenciasCalculo(TransactionCase):
         self.assertEqual(r['he_propuestas'], 0)
         self.assertEqual(r['salidas_antes'], 0)
 
-    def test_falta_quita_el_dia_y_dos_horas(self):
+    def test_falta_quita_las_horas_del_dia(self):
+        # Sin castigo de 2 horas: RH y NOI quitan solo las 10 del martes (semana 51 de 2026).
         marcas = [m for m in _semana_normal() if m.day != 13]
         r = calc.calcular_semana(LUNES, HORARIO, marcas, hoy=HOY)
         self.assertEqual(r['dias'][1], '0')
         self.assertEqual(r['faltas'], 1)
-        self.assertEqual(r['falta_horas'], 12.0)
+        self.assertEqual(r['falta_horas'], 10.0)
         self.assertEqual(r['horas_base'], 38.0)
+
+    def test_falta_en_turno_2_quita_10_horas(self):
+        marcas = [m + timedelta(hours=1) for m in _semana_normal() if m.day != 13]
+        r = calc.calcular_semana(LUNES, HORARIO, marcas, hoy=HOY, turno='2')
+        self.assertEqual((r['faltas'], r['falta_horas']), (1, 10.0))
+
+    def test_falta_en_turno_de_12_quita_12_horas(self):
+        marcas = []
+        for d in (12, 14, 15, 16):
+            marcas += _dia(d, (6, 58), (19, 0))
+        r = calc.calcular_semana(LUNES, HORARIO, marcas, hoy=HOY, turno='3')
+        self.assertEqual(r['faltas'], 0, 'el turno 3 trabaja 4 de sus 5 días')
+        marcas = [m for m in marcas if m.day != 14]
+        r = calc.calcular_semana(LUNES, HORARIO, marcas, hoy=HOY, turno='3')
+        self.assertEqual((r['faltas'], r['falta_horas']), (1, 12.0))
 
     def test_falta_en_viernes_sin_castigo(self):
         marcas = [m for m in _semana_normal() if m.day != 16]
@@ -510,6 +526,39 @@ class TestIncidenciasGenerar(TransactionCase):
         self.assertEqual(linea.he_propuestas, 6, 'turno 4: 6 HE fijas por completar el jueves')
         self.assertIn('Turno 4 según checador', linea.observaciones)
 
+    def test_turno_fijo_manda_el_de_rh(self):
+        """1.56.0 (Jose, 11-dic-2026): con «Turno fijo» la semana se mide con el turno de RH aunque el checador
+        vea otro; queda la nota."""
+        otro = self.env['hr.employee'].create({'name': 'Prueba Turno Fijo', 'registration_number': 'Q-902',
+                                               'qb_turno': '3', 'qb_turno_fijo': True})
+        otro.version_id.write({'schedule_pay': 'weekly', 'contract_date_start': date(2026, 1, 1),
+                               'resource_calendar_id': self.calendario.id})
+        self.env['qb.checada'].create([{
+            'equipo_id': self.equipo.id, 'pin': '2902', 'employee_id': otro.id,
+            'timestamp': m + timedelta(hours=6), 'state': 'emparejada',
+        } for m in _noches((12, 13, 14, 15))])
+        lista = self.env['qb.nomina.incidencias'].create({'fecha_inicio': LUNES, 'corte': date(2026, 10, 18)})
+        lista.action_generar()
+        linea = lista.linea_ids.filtered(lambda l: l.employee_id == otro)
+        self.assertEqual(linea.turno, '3', 'turno fijo: manda el de RH')
+        self.assertIn('el checador lo veía en el 4', linea.observaciones)
+
+    def test_asistencia_capturada_a_mano_quita_la_falta(self):
+        """1.56.0 (RH, 11-dic-2026): quien olvidó checar y RH le captura la asistencia en Asistencias ya no
+        sale con falta (Q-126, lunes 23-nov)."""
+        self.empleado.qb_turno = '1'
+        self._checar([m for m in _semana_normal() if m.day != 13])
+        lista = self.env['qb.nomina.incidencias'].create({'fecha_inicio': LUNES, 'corte': date(2026, 10, 18)})
+        lista.action_generar()
+        linea = lista.linea_ids.filtered(lambda l: l.employee_id == self.empleado)
+        self.assertEqual(linea.faltas, 1)
+        self.env['hr.attendance'].create({
+            'employee_id': self.empleado.id, 'in_mode': 'manual', 'out_mode': 'manual',
+            'check_in': dt(2026, 10, 13, 13, 0), 'check_out': dt(2026, 10, 13, 23, 0),   # 07:00 a 17:00 local
+        })
+        lista.action_generar()
+        self.assertEqual(linea.faltas, 0)
+
     def test_solo_entrada_sin_extra_ni_salidas(self):
         """Vendedor que solo checa entrada: el día con entrada cuenta trabajado, el que no checó es falta,
         y no hay salidas antes ni tiempo extra (el sábado tampoco)."""
@@ -580,7 +629,7 @@ class TestIncidenciasGenerar(TransactionCase):
         linea2 = siguiente.linea_ids.filtered(lambda l: l.employee_id == self.empleado)
         self.assertEqual((linea2.ant_faltas, linea2.ant_he), (1, 6))
         self.assertEqual(linea2.faltas, 1)
-        self.assertEqual(linea2.falta_horas, 8.0, 'el viernes no lleva las 2 horas de castigo')
+        self.assertEqual(linea2.falta_horas, 8.0, 'el viernes quita sus 8 horas')
         self.assertEqual(linea2.he_propuestas, 6, 'el sábado; la del miércoles ya se pagó')
         self.assertIn('Semana anterior (del 15/10 al domingo)', linea2.observaciones)
         self.assertIn('Vi falta', linea2.observaciones)
@@ -613,34 +662,62 @@ class TestIncidenciasGenerar(TransactionCase):
                          'la versión quincenal más nueva manda aunque la semanal siga abierta')
 
     def test_periodo_quincenal(self):
-        """1.45.0: la lista quincenal va del 1 al 15 o del 16 a fin de mes, sin corte de miércoles."""
+        """1.45.0: la lista quincenal paga del 1 al 15 o del 16 a fin de mes. 1.53.0: cuenta las incidencias
+        desfasadas, como NOI (RH, 10-dic-2026): la del 1 al 15 del 23 del mes anterior al 7, la del 16 del 8 al
+        22 (pago del 15 de diciembre: del 23 de noviembre al 7 de diciembre)."""
         Lista = self.env['qb.nomina.incidencias']
         q1 = Lista.create({'nomina': 'quincenal', 'fecha_inicio': date(2026, 10, 9)})
-        self.assertEqual((q1.fecha_inicio, q1.fecha_fin, q1.corte),
-                         (date(2026, 10, 1), date(2026, 10, 15), date(2026, 10, 15)))
+        self.assertEqual((q1.fecha_inicio, q1.fecha_fin, q1.desde, q1.corte),
+                         (date(2026, 10, 1), date(2026, 10, 15), date(2026, 9, 23), date(2026, 10, 7)))
         q2 = Lista.create({'nomina': 'cdmx', 'fecha_inicio': date(2026, 2, 20)})
-        self.assertEqual((q2.fecha_inicio, q2.fecha_fin), (date(2026, 2, 16), date(2026, 2, 28)))
+        self.assertEqual((q2.fecha_inicio, q2.fecha_fin, q2.desde, q2.corte),
+                         (date(2026, 2, 16), date(2026, 2, 28), date(2026, 2, 8), date(2026, 2, 22)))
         self.assertIn('Quincenal CDMX', q2.name)
+        diciembre = Lista.create({'nomina': 'quincenal', 'fecha_inicio': date(2026, 12, 1)})
+        self.assertEqual((diciembre.desde, diciembre.corte), (date(2026, 11, 23), date(2026, 12, 7)))
+        enero = Lista.create({'nomina': 'quincenal', 'fecha_inicio': date(2027, 1, 1)})
+        self.assertEqual((enero.desde, enero.corte), (date(2026, 12, 23), date(2027, 1, 7)))
         semanal = Lista.create({'fecha_inicio': date(2026, 10, 14)})
-        self.assertEqual((semanal.nomina, semanal.fecha_inicio), ('semanal', LUNES))
+        self.assertEqual((semanal.nomina, semanal.fecha_inicio, semanal.desde), ('semanal', LUNES, LUNES))
+        # Con el parámetro en 15 no hay desfase: del 1 al 15 y del 16 a fin de mes.
+        self.env['ir.config_parameter'].sudo().set_param('quimibond_nomina.incidencias_corte_quincenal', '15')
+        sin = Lista.create({'nomina': 'quincenal', 'fecha_inicio': date(2026, 12, 1)})
+        self.assertEqual((sin.desde, sin.corte), (date(2026, 12, 1), date(2026, 12, 15)))
+        sin2 = Lista.create({'nomina': 'quincenal', 'fecha_inicio': date(2026, 12, 16)})
+        self.assertEqual((sin2.desde, sin2.corte), (date(2026, 12, 16), date(2026, 12, 31)))
 
-    def test_generar_quincenal_cuenta_solo_los_dias_del_periodo(self):
+    def test_generar_quincenal_cuenta_las_incidencias_desfasadas(self):
         """La quincenal toma a los Q- con contrato quincenal y corre las reglas semana por semana, solo con los
-        días del periodo: la falta del martes 13 cuenta; el viernes 16 ya es de la otra quincena."""
+        días de incidencias: la falta del martes 13 de octubre la paga la quincena del 16 al 31 (cuenta del 8 al
+        22), no la del 1 al 15 (cuenta del 23 de septiembre al 7 de octubre)."""
         self.empleado.qb_turno = '1'
         self.empleado.version_id.schedule_pay = 'bi-weekly'
         self._checar([m for m in _semana_normal() if m.day != 13])
-        lista = self.env['qb.nomina.incidencias'].create({'nomina': 'quincenal', 'fecha_inicio': date(2026, 10, 1)})
+        Lista = self.env['qb.nomina.incidencias']
+        lista = Lista.create({'nomina': 'quincenal', 'fecha_inicio': date(2026, 10, 16)})
         lista.action_generar()
         linea = lista.linea_ids.filtered(lambda l: l.employee_id == self.empleado)
         self.assertEqual(len(linea), 1)
         self.assertEqual(linea.faltas, 1)
-        self.assertIn('13 falta', linea.dias_periodo)
+        self.assertIn('13/10 falta', linea.dias_periodo)
+        self.assertEqual(lista.corte_aplicado, date(2026, 10, 22))
         self.assertEqual((linea.nomina, linea.periodicidad, linea.sede), ('quincenal', 'quincenal', 'toluca'))
-        semanal = self.env['qb.nomina.incidencias'].create({'fecha_inicio': LUNES})
+        primera = Lista.create({'nomina': 'quincenal', 'fecha_inicio': date(2026, 10, 1)})
+        primera.action_generar()
+        linea = primera.linea_ids.filtered(lambda l: l.employee_id == self.empleado)
+        self.assertEqual(linea.faltas, 0, 'el 13 de octubre ya no es de la quincena del 1 al 15')
+        semanal = Lista.create({'fecha_inicio': LUNES})
         self.assertNotIn(self.empleado, [v.employee_id for v in semanal._contratos()])
-        cdmx = self.env['qb.nomina.incidencias'].create({'nomina': 'cdmx', 'fecha_inicio': date(2026, 10, 1)})
+        cdmx = Lista.create({'nomina': 'cdmx', 'fecha_inicio': date(2026, 10, 1)})
         self.assertNotIn(self.empleado, [v.employee_id for v in cdmx._contratos()])
+
+    def test_corte_quincenal_fuera_del_periodo(self):
+        Lista = self.env['qb.nomina.incidencias']
+        lista = Lista.create({'nomina': 'quincenal', 'fecha_inicio': date(2026, 12, 1)})
+        with self.assertRaises(UserError):
+            lista.corte = date(2026, 12, 16)
+        with self.assertRaises(UserError):
+            lista.desde = date(2026, 12, 8)
 
     def test_semanas_que_paga_el_mes(self):
         Incidencias = self.env['qb.nomina.incidencias']
@@ -688,7 +765,7 @@ class TestIncidenciasPasarARecibos(TransactionCase):
             'amount_select': 'code', 'amount_python_compute': 'result = version.wage',
         })
         InputType = env['hr.payslip.input.type']
-        for code in ('FALTAS', 'HE_DOBLE', 'H_SENCILLA', 'DOM', 'HE_DIAS', 'FESTIVO'):
+        for code in ('FALTAS', 'HE_DOBLE', 'H_SENCILLA', 'DOM', 'HE_DIAS', 'FESTIVO', 'VALES'):
             if not InputType.search([('code', '=', code)], limit=1):
                 InputType.create({'name': code, 'code': code})
         cls.calendario = env['resource.calendar'].create({'name': 'Planta prueba pasar', 'tz': 'America/Mexico_City'})
@@ -766,6 +843,57 @@ class TestIncidenciasPasarARecibos(TransactionCase):
         with self.assertRaises(UserError):
             lista.action_pasar_a_recibos()
         self.assertEqual(lista.state, 'revisada')
+
+    def test_vales_de_la_lista_van_a_la_entrada_vales(self):
+        """1.54.0 (Lorena, semana 51): los vales cargados en la lista pasan a VALES y reemplazan los del recibo;
+        en cero, la lista no toca los que se capturaron en el recibo."""
+        corrida = self.env['hr.payslip.run'].create({'name': 'Semana de vales', 'date_start': LUNES,
+                                                     'date_end': LUNES + timedelta(days=6)})
+        recibo = self.env['hr.payslip'].create({
+            'name': 'Vales', 'employee_id': self.empleado.id, 'version_id': self.empleado.version_id.id,
+            'struct_id': self.struct.id, 'date_from': LUNES, 'date_to': LUNES + timedelta(days=6),
+            'payslip_run_id': corrida.id})
+        vales = self.env['hr.payslip.input.type'].search([('code', '=', 'VALES')], limit=1)
+        self.env['hr.payslip.input'].create({'payslip_id': recibo.id, 'input_type_id': vales.id, 'amount': 600.0})
+        lista = self._lista(payslip_run_id=corrida.id)
+        lista.action_pasar_a_recibos()
+        self.assertAlmostEqual(self._entrada(recibo, 'VALES'), 600.0, msg='en cero no se tocan')
+        lista.action_borrador()
+        lista.linea_ids.vales = 850.0
+        lista.state = 'revisada'
+        lista.action_pasar_a_recibos()
+        self.assertAlmostEqual(self._entrada(recibo, 'VALES'), 850.0, msg='reemplaza, no suma')
+
+    def test_importar_plantilla_de_noi_y_mismo_importe(self):
+        import base64
+        lista = self._lista()
+        lista.state = 'borrador'
+        csv = 'Clave trabajador,Per/Ded,Núm Per/Ded,Monto o fórmula\n905,P,14,850\n'
+        asistente = self.env['qb.nomina.incidencias.importar'].create({
+            'incidencias_id': lista.id, 'modo': 'archivo', 'archivo_nombre': 'vales.csv',
+            'archivo': base64.b64encode(csv.encode())})
+        asistente.action_aplicar()
+        self.assertAlmostEqual(lista.linea_ids.vales, 850.0)
+        malo = self.env['qb.nomina.incidencias.importar'].create({
+            'incidencias_id': lista.id, 'modo': 'archivo', 'archivo_nombre': 'vales.csv',
+            'archivo': base64.b64encode((csv + '999,P,14,850\n').encode())})
+        with self.assertRaises(UserError):
+            malo.action_aplicar()
+        self.assertAlmostEqual(lista.linea_ids.vales, 850.0, 'una clave que no está no carga nada')
+        self.env['qb.nomina.incidencias.importar'].create({
+            'incidencias_id': lista.id, 'modo': 'todos', 'importe': 700.0}).action_aplicar()
+        self.assertAlmostEqual(lista.linea_ids.vales, 700.0)
+
+    def test_referencia_ordena_por_numero(self):
+        Linea = self.env['qb.nomina.incidencias.linea']
+        lista = self._lista()
+        for ref in ('S-911', 'S-97'):
+            liberar_referencias(self.env, ref)
+            emp = self.env['hr.employee'].create({'name': 'Orden ' + ref, 'registration_number': ref})
+            Linea.create({'incidencias_id': lista.id, 'employee_id': emp.id})
+        self.assertEqual(lista.linea_ids.mapped('registro'), ['S-97', 'S-905', 'S-911'])
+        por_columna = Linea.search([('incidencias_id', '=', lista.id)], order='registro desc')
+        self.assertEqual(por_columna.mapped('registro'), ['S-911', 'S-905', 'S-97'])
 
 
 class TestCatalogoTurnos(TransactionCase):

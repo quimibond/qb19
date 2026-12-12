@@ -407,3 +407,11 @@ access_sgi_cron_failure_admin,sgi.cron.failure.admin,model_sgi_cron_failure,grou
 access_sgi_ppap_sample_user,sgi.ppap.sample.user,model_sgi_ppap_sample,group_sgi_user,1,1,1,1
 access_sgi_ppap_sample_quality,sgi.ppap.sample.quality,model_sgi_ppap_sample,quality.group_quality_user,1,1,1,1
 access_sgi_ppap_sample_auditor,sgi.ppap.sample.auditor,model_sgi_ppap_sample,group_sgi_auditor,1,0,0,0
+access_sgi_fmea_ap_rule_user,sgi.fmea.ap.rule.user,model_sgi_fmea_ap_rule,group_sgi_user,1,0,0,0
+access_sgi_fmea_ap_rule_quality,sgi.fmea.ap.rule.quality,model_sgi_fmea_ap_rule,quality.group_quality_user,1,1,1,1
+access_sgi_fmea_ap_rule_manager,sgi.fmea.ap.rule.manager,model_sgi_fmea_ap_rule,group_sgi_manager,1,1,1,1
+access_sgi_fmea_ap_rule_auditor,sgi.fmea.ap.rule.auditor,model_sgi_fmea_ap_rule,group_sgi_auditor,1,0,0,0
+access_sgi_supplier_code_user,sgi.supplier.code.user,model_sgi_supplier_code,group_sgi_user,1,1,1,1
+access_sgi_supplier_code_quality,sgi.supplier.code.quality,model_sgi_supplier_code,quality.group_quality_user,1,1,1,1
+access_sgi_supplier_code_sales,sgi.supplier.code.sales,model_sgi_supplier_code,sales_team.group_sale_salesman,1,1,1,1
+access_sgi_supplier_code_auditor,sgi.supplier.code.auditor,model_sgi_supplier_code,group_sgi_auditor,1,0,0,0

@@ -14,7 +14,7 @@ Secciones posibles dentro de una entrada: Agregado, Cambiado, Corregido,
 Retirado, Seguridad, Migración, Datos de producción.
 
 
-## 19.0.57.211.0 — 2026-12-10
+## 19.0.57.215.0 — 2026-12-12
 
 ### Agregado
 
@@ -23,6 +23,41 @@ Retirado, Seguridad, Migración, Datos de producción.
   PPA'S», 19-ene-2026) con las pestañas INTRO, DIMENSIONAL, PERFORMANCE (tabla de 10 rollos) y GR&R VAR
   (estudios MSA ligados). Lo que Odoo no guarda (división, laboratorio, apariencia, firmas) queda en blanco; no
   se manda solo.
+
+## 19.0.57.214.1 — 2026-12-11
+
+### Corregido
+
+- Plan de control AIAG impreso: un punto con «MIN x» de los libros de Calidad (tolerancia mínima x, máxima 0) se imprimía «(70 a 0)»; ahora dice «mín. 70». En main hay 12 puntos así (elongaciones de Rama).
+
+## 19.0.57.214.0 — 2026-12-11
+
+AMEF con las columnas del manual AIAG-VDA (Jose, 11-dic: «Los dos», después del plan de control).
+
+- Modo de falla: elemento del proceso, tipo 4M y elemento de trabajo, las tres funciones del paso 3, controles de prevención (PC) y de detección (DC) por separado («Controles actuales» se queda y el formato lo usa si no hay DC), característica especial y Prioridad de Acción (AP) antes y después de las acciones.
+- AMEF: cliente, modelo o plataforma, fecha de revisión, responsable del proceso, nivel de confidencialidad y conteo de AP alta.
+- Tabla «Prioridad de acción del AMEF» (SGI → Configuración, modelo `sgi.fmea.ap.rule`): se instala vacía y la llena Calidad con el manual (las plantillas que se recibieron traen la tabla rota, #REF!). Gana el primer renglón que aplica; sin renglón no hay AP. Al cambiar la tabla se recalculan los renglones.
+- Para marcar vigente un AMEF, un modo de falla con AP alta necesita acción o justificación escrita. El candado del NPR sigue igual.
+- El formato impreso del AMEF pasa al formato AIAG-VDA en carta horizontal (también en el paquete PPAP).
+
+## 19.0.57.213.0 — 2026-12-11
+
+Plan de control con el formato del manual AIAG (Jose, 11-dic: «Los dos», primero el plan de control).
+
+- Punto de control: núm. de parte o proceso, nombre de la operación, máquina o herramental, característica de producto o proceso, especificación y tolerancia, técnica de medición, tamaño de muestra, frecuencia, método de control y responsable de la reacción.
+- Plan de control: pestaña «Encabezado AIAG» (contacto clave, equipo, fechas de origen y revisión, nivel de cambio, código de proveedor tomado del cliente, aprobaciones de planta, ingeniería y calidad del cliente) y la fase «Lanzamiento seguro».
+- Botón «Imprimir formato AIAG» (carta horizontal). Lo que no se capturó sale de lo que el punto ya tiene (paso de la ruta, tolerancias, equipo, frecuencia); lo que no hay queda vacío.
+- PPAP: el elemento 7 dice qué columnas AIAG quedan vacías, y el paquete incluye el plan de control impreso.
+
+## 19.0.57.212.0 — 2026-12-11
+
+### Agregado
+
+- Código de proveedor por planta del cliente (Ventas, 11-dic-2026: Saltillo Lamination factura a una razón social,
+  pero cada planta le dio a Quimibond un número de proveedor). En el contacto, «Códigos de proveedor por planta»
+  (planta, código y fuente; lo capturan SGI, Calidad y Ventas). En el PPAP, «Planta del cliente» pasa su código al
+  PSW. Al llenar el PPAP: la planta elegida o la única que haya; con varias y ninguna elegida, el código se queda
+  vacío.
 
 ## 19.0.57.210.2 — 2026-12-10
 
