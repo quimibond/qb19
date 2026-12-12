@@ -896,3 +896,7 @@ así que el control real es por número de empleado.
 
 - «Permisos de operaciones»: la pestaña «Usuarios de Odoo» es una lista con «Agregar una línea» (el widget de etiquetas no mostraba
   dónde agregar).
+
+## 3.35.2 (11-dic-2026)
+
+- Permisos de operaciones: el campo calculado `name` ya no repite la etiqueta «Acción» de `clave` (aviso del servidor al cargar el módulo).

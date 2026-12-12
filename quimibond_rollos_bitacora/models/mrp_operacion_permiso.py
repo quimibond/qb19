@@ -28,7 +28,7 @@ class MrpOperacionPermiso(models.Model):
     _order = 'sequence, id'
 
     clave = fields.Selection(ACCIONES, 'Acción', required=True, readonly=True)
-    name = fields.Char('Acción', compute='_compute_name')
+    name = fields.Char('Nombre de la acción', compute='_compute_name')
     sequence = fields.Integer(default=10)
     user_ids = fields.Many2many(
         'res.users', 'mrp_operacion_permiso_user_rel', 'permiso_id', 'user_id', 'Usuarios de Odoo autorizados',
